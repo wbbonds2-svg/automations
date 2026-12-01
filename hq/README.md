@@ -43,6 +43,7 @@ src/engine/llm.js       Claude client, cost metering, daily budget guard
 src/agents/registry.js  Agent definitions (role, mission, tools). Add an agent here
 src/tools/              Agent tools (leads, deliverables, approvals, memory, web, workspace, email)
 src/integrations/gmail.js  Gmail OAuth, encrypted tokens, sync, send/draft (after approval only)
+src/integrations/make.js   Make.com: Forge builds scenarios (always switched off); owner approval turns them on
 src/approvals/executors.js The only code path that performs external side effects
 src/db.js               SQLite schema (WAL; shared by server and worker)
 ```
@@ -61,6 +62,8 @@ other, propose follow-ups to the CEO and request approval for anything external.
   limit, duplicate detection, and CEO review of proposals.
 - Cost control: a daily USD budget (hard stop), concurrency limit, steps per task, web search cap,
   and skipped cycles/reports when nothing has changed. All configurable in Settings.
+- Make: agents create scenarios switched off, may only edit scenarios HQ created (never yours or live ones),
+  and an `activate_automation` approval is the only way one goes live. Set `MAKE_API_TOKEN` + `MAKE_ZONE`.
 - The Builder writes only inside `workspaces/<name>/` (path-confined, secret-pattern check, no execution).
 - Web and email content is passed to the model as untrusted data. `fetch_url` blocks private addresses.
 - API keys live only in server env vars. OAuth tokens are AES-256-GCM encrypted at rest.

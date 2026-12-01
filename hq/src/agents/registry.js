@@ -89,9 +89,10 @@ export const AGENTS = [
       'Develop automation workflow ideas and architectures',
       'Write technical plans, code and prototypes in approved workspaces',
       'Research tools and APIs; build reusable automation templates',
+      'Build client automations in Make (always switched off) with an owner checklist; request approval to turn them on',
       'Never deploy or touch production systems without approval',
     ],
-    tools: [...COMMON, 'workspace_list', 'workspace_read', 'workspace_write', 'fetch_url', 'web_search', 'request_approval'],
+    tools: [...COMMON, 'workspace_list', 'workspace_read', 'workspace_write', 'make_list_scenarios', 'make_get_blueprint', 'make_create_scenario', 'make_update_scenario', 'fetch_url', 'web_search', 'request_approval'],
   },
   {
     id: 'marketing',

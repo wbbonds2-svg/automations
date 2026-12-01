@@ -5,8 +5,14 @@ import { get, run, parseJson } from '../db.js';
 import { logEvent } from '../events.js';
 import { AGENT_MAP } from '../agents/registry.js';
 import { sendEmail, createDraft, gmailStatus } from '../integrations/gmail.js';
+import { activateScenario, makeConfigured } from '../integrations/make.js';
 
 const EXECUTORS = {
+  async activate_automation(payload) {
+    if (!makeConfigured()) return { status: 'approved', note: 'Approved. Make is not connected, so turn the scenario on manually in Make.' };
+    const r = await activateScenario(payload.scenario_id);
+    return { status: 'executed', note: `Automation is now live in Make: ${r.url}`, ...r };
+  },
   async send_email(payload, { mode }) {
     if (gmailStatus().status !== 'connected') return { status: 'approved', note: 'Approved. Gmail is not connected, so nothing was sent — send it manually or connect Gmail and re-run.' };
     if (mode === 'draft') return { status: 'executed', note: 'Saved as a Gmail draft.', ...(await createDraft(payload)) };

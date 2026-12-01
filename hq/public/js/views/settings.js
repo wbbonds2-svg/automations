@@ -30,7 +30,7 @@ const FIELDS = [
 export async function render(el, { query }) {
   root = el;
   const [d, usage, mem] = await Promise.all([api('/settings'), api('/usage'), api('/memories')]);
-  const s = d.settings; const sys = d.system; const g = sys.integrations.gmail; const c = d.company;
+  const s = d.settings; const sys = d.system; const g = sys.integrations.gmail; const mk = sys.integrations.make; const c = d.company;
   const banner = query?.get('gmail') === 'connected' ? `<div class="notice ok" style="margin-bottom:14px">${icon('check')}<div>Gmail connected. The first sync is running in the background.</div></div>`
     : query?.get('gmail_error') ? `<div class="notice" style="margin-bottom:14px">${icon('alert')}<div>Gmail connection failed: ${esc(query.get('gmail_error'))}</div></div>` : '';
   el.innerHTML = `${banner}
@@ -59,6 +59,15 @@ export async function render(el, { query }) {
             <li>Create an OAuth client ID of type <b>Web application</b> with redirect URI:<br><code>${esc(g.redirect_uri)}</code></li>
             <li>Put <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>hq/.env</code> and restart.</li>
             <li>Click <b>Connect Gmail</b>. Scopes requested: read-only + compose (used only for approved sends/drafts).</li></ol></details>` : ''}</div></div>
+        <div class="row" style="align-items:flex-start"><div class="feed"><div class="av" style="width:36px;height:36px;color:var(--violet)">${icon('bolt')}</div></div>
+          <div class="grow"><div class="row between"><b>Make (automation builder)</b><span class="badge ${mk.status === 'connected' ? 'green' : mk.status === 'error' ? 'red' : 'amber'} dot">${mk.status}</span></div>
+          <div class="small ink2" style="margin-top:4px">${mk.status === 'connected' ? `Connected as <b>${esc(mk.account || '')}</b> · ${esc(mk.team_name || 'team ' + mk.team_id)} · ${mk.created_count} automation(s) built by Forge` : 'Lets Forge build client automations in your Make account. They are always created switched off; turning one on needs your approval.'}</div>
+          ${mk.last_error ? `<div class="small" style="color:var(--amber);margin-top:4px;overflow-wrap:anywhere">${esc(mk.last_error)}</div>` : ''}
+          <div class="row" style="margin-top:10px">${mk.configured ? '<button class="btn sm primary" id="mk-test">Test connection</button>' : '<span class="badge amber">Add MAKE_API_TOKEN to .env</span>'}</div>
+          ${!mk.configured ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">How to set up Make</summary><ol class="small ink2" style="padding-left:18px">
+            <li>Sign up at make.com and note the address in your browser, e.g. <code>us2.make.com</code> → your zone is <code>us2</code>.</li>
+            <li>Click your profile picture → <b>Profile</b> → <b>API</b> tab → <b>Add token</b>. Tick: scenarios read/write/run, teams read, organizations read, user read.</li>
+            <li>Add to <code>hq/.env</code>: <code>MAKE_API_TOKEN=...</code> and <code>MAKE_ZONE=us2</code>. Restart, then click Test connection.</li></ol></details>` : ''}</div></div>
         <div class="row" style="opacity:.7"><div class="feed"><div class="av" style="width:36px;height:36px">${icon('chart')}</div></div><div class="grow"><b>Accounting / payments</b><div class="small mute">Not connected — record actual revenue & expenses in Business Intel. Add an integration module in <code>src/integrations/</code>.</div></div><span class="badge">disconnected</span></div>
         <div class="row" style="opacity:.7"><div class="feed"><div class="av" style="width:36px;height:36px">${icon('megaphone')}</div></div><div class="grow"><b>Social publishing</b><div class="small mute">Not connected — approved content is published manually.</div></div><span class="badge">disconnected</span></div>
       </div></section>
@@ -103,6 +112,7 @@ export async function render(el, { query }) {
   const bulk = async (action) => { for (const id of Object.keys(agentsIndex())) await api(`/agents/${id}/${action}`, { method: 'POST' }); toast(action === 'pause' ? 'All agents paused' : 'All agents resumed'); };
   $('#pause-all', el).onclick = async () => { if (await confirmBox('Pause every agent?', 'Running work finishes its current step; nothing new starts until you resume.', 'Pause all')) bulk('pause'); };
   $('#resume-all', el).onclick = () => bulk('resume');
+  $('#mk-test', el)?.addEventListener('click', async (e) => { e.target.disabled = true; e.target.textContent = 'Testing…'; try { await api('/integrations/make/test', { method: 'POST' }); toast('Make connected'); } catch (err) { toast(err.message, true); } render(el, {}); });
   $('#g-sync', el)?.addEventListener('click', async () => { await api('/commands', { body: { kind: 'email_sync' } }); toast('Sync queued'); });
   $('#g-disc', el)?.addEventListener('click', async () => { if (await confirmBox('Disconnect Gmail?', 'Stored tokens are deleted. Synced emails stay in the local database.', 'Disconnect', true)) { await api('/integrations/gmail/disconnect', { method: 'POST' }); render(el, {}); } });
   $('#km-add', el).onclick = async () => { const v = $('#km', el).value.trim(); if (!v) return; await api('/agents/company/memories', { body: { content: v, kind: 'fact' } }); render(el, {}); };

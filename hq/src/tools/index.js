@@ -13,11 +13,12 @@ import { getSettings } from '../settings.js';
 import { companySnapshot, financeSummary } from '../engine/snapshot.js';
 import { fetchUrlText } from './web.js';
 import { wsList, wsRead, wsWrite } from './workspace.js';
+import * as make from '../integrations/make.js';
 
 const agentName = (id) => AGENT_MAP[id]?.name || id;
 const str = (v, max = 20000) => (v == null ? null : String(v).slice(0, max));
 
-const APPROVAL_TYPES = ['send_email', 'publish_content', 'spend_money', 'purchase_subscription', 'deploy_code', 'client_commitment', 'modify_external_system', 'delete_data'];
+const APPROVAL_TYPES = ['send_email', 'activate_automation', 'publish_content', 'spend_money', 'purchase_subscription', 'deploy_code', 'client_commitment', 'modify_external_system', 'delete_data'];
 const DELIVERABLE_KINDS = ['outreach_draft', 'social_post', 'campaign', 'content_calendar', 'case_study', 'sop', 'research_report', 'build_plan', 'prototype', 'financial_analysis', 'pricing', 'positioning', 'doc', 'other'];
 const LEAD_STATUSES = ['new', 'researching', 'qualified', 'outreach_drafted', 'contacted', 'negotiating', 'won', 'lost', 'disqualified'];
 const EMAIL_CATEGORIES = ['lead', 'client', 'partnership', 'invoice', 'expense', 'task', 'newsletter', 'personal', 'notification', 'spam', 'other'];
@@ -119,7 +120,7 @@ def('create_deliverable', 'working',
 def('request_approval', 'waiting_approval',
   'Ask the owner to approve an external action. REQUIRED for: sending any email, publishing content, spending money, purchasing subscriptions, ' +
   'deploying code, making commitments to clients, modifying external systems, deleting important data. Nothing happens until the owner approves. ' +
-  'For send_email the payload must be {to, subject, body, thread_id?}. For publish_content: {channel, content}. Otherwise describe the exact action in payload.details.',
+  'For send_email the payload must be {to, subject, body, thread_id?}. For activate_automation: {scenario_id, checklist}. For publish_content: {channel, content}. Otherwise describe the exact action in payload.details.',
   {
     action_type: { type: 'string', enum: APPROVAL_TYPES },
     title: { type: 'string' }, summary: { type: 'string', description: 'Why this is worth doing and any risks.' },
@@ -129,6 +130,7 @@ def('request_approval', 'waiting_approval',
     if (!APPROVAL_TYPES.includes(i.action_type)) throw new Error('Unknown action_type.');
     const p = i.payload || {};
     if (i.action_type === 'send_email' && (!p.to || !p.subject || !p.body)) throw new Error('send_email payload needs to, subject and body.');
+    if (i.action_type === 'activate_automation' && !p.scenario_id) throw new Error('activate_automation payload needs scenario_id.');
     const id = insert('approvals', {
       action_type: i.action_type, title: str(i.title, 200), summary: str(i.summary, 4000), payload: p,
       requested_by: ctx.agentId, task_id: ctx.task?.id ?? null,
@@ -365,6 +367,50 @@ def('save_email_analysis', 'working',
     if (['lead', 'partnership'].includes(i.category) || i.priority === 'urgent')
       logEvent('email_flagged', `${agentName(ctx.agentId)} flagged ${i.priority === 'urgent' ? 'an urgent' : 'a'} ${i.category} email: ${str(e.subject, 100)}`, { agent: ctx.agentId, task: ctx.task?.id, data: { email_id: e.id } });
     return 'Saved.';
+  });
+
+// ---------------------------------------------------------------- Make.com automations
+const MAKE_GUIDE = 'Blueprint format: {"name": "...", "flow": [ {"id": 1, "module": "<app>:<ModuleName>", "version": 1, "parameters": {...}, "mapper": {...}} , ... ]}. ' +
+  'Module identifiers must be exact Make identifiers (e.g. "google-email:TriggerWatchEmails", "google-sheets:addRow", "json:ParseJSON", "util:SetVariable2", "builtin:BasicRouter"). ' +
+  'If you are not sure of an identifier or its fields, call make_get_blueprint on an existing scenario that uses that app and copy its structure. ' +
+  'Leave connection fields (e.g. "__IMTCONN__") empty: the owner connects accounts in Make. Map values with {{1.field}} syntax.';
+
+def('make_list_scenarios', 'building',
+  'List automations (scenarios) in the owner\'s Make account, with whether each is live and whether HQ created it.',
+  {}, [],
+  async () => make.listScenarios());
+
+def('make_get_blueprint', 'building',
+  'Get the full blueprint JSON of a Make scenario. Use this to learn exact module identifiers and field names from scenarios the owner built as templates.',
+  { scenario_id: { type: 'integer' } }, ['scenario_id'],
+  async (i) => JSON.stringify(await make.getBlueprint(i.scenario_id)).slice(0, 25000));
+
+def('make_create_scenario', 'building',
+  'Create a new automation in the owner\'s Make account. It is always created SWITCHED OFF. ' + MAKE_GUIDE +
+  ' After creating it, write a short owner checklist (accounts to connect, how to test) and, when it is ready, call request_approval with action_type "activate_automation".',
+  {
+    name: { type: 'string', description: 'Client name + what it does, e.g. "Brightpath – rental inquiry intake".' },
+    blueprint: { type: 'object', description: 'Make blueprint object with a "flow" array.' },
+    interval_minutes: { type: 'integer', description: 'Run every N minutes once live (min 15). Omit for on-demand/instant triggers.' },
+    checklist: { type: 'string', description: 'Markdown steps for the owner: connections to add, test steps, what to check.' },
+  }, ['name', 'blueprint', 'checklist'],
+  async (i, ctx) => {
+    const r = await make.createScenario(i);
+    insert('deliverables', {
+      kind: 'prototype', title: `Make automation: ${str(i.name, 150)}`, agent_id: ctx.agentId, task_id: ctx.task?.id ?? null, project_id: ctx.task?.project_id ?? null,
+      body: `**Status:** created in Make, switched off\n\n**Open in Make:** ${r.url}\n\n## Owner checklist\n${str(i.checklist, 8000)}`,
+    });
+    logEvent('build', `${agentName(ctx.agentId)} built a Make automation (switched off): ${str(i.name, 120)}`, { agent: ctx.agentId, task: ctx.task?.id, data: r });
+    return r;
+  });
+
+def('make_update_scenario', 'building',
+  'Replace the blueprint of a switched-off scenario that HQ created (e.g. to fix an error). ' + MAKE_GUIDE,
+  { scenario_id: { type: 'integer' }, blueprint: { type: 'object' }, note: { type: 'string' } }, ['scenario_id', 'blueprint'],
+  async (i, ctx) => {
+    const r = await make.updateScenario(i.scenario_id, { blueprint: i.blueprint });
+    logEvent('build', `${agentName(ctx.agentId)} updated Make automation #${i.scenario_id}${i.note ? `: ${str(i.note, 100)}` : ''}`, { agent: ctx.agentId, task: ctx.task?.id, data: r });
+    return r;
   });
 
 // web_search is an Anthropic server tool, declared specially by the runner.

@@ -3,8 +3,8 @@ import { icon } from '../icons.js';
 import { api, esc, $, $$, modal, toast, agentChip, ago, fmtDate, emptyState, md } from '../ui.js';
 
 let root; let tab = 'pending';
-const LABEL = { send_email: 'Send email', publish_content: 'Publish content', spend_money: 'Spend money', purchase_subscription: 'Purchase subscription', deploy_code: 'Deploy code', client_commitment: 'Client commitment', modify_external_system: 'Modify external system', delete_data: 'Delete data' };
-const ICON = { send_email: 'mail', publish_content: 'megaphone', spend_money: 'chart', purchase_subscription: 'chart', deploy_code: 'code', client_commitment: 'user', modify_external_system: 'gear', delete_data: 'alert' };
+const LABEL = { send_email: 'Send email', activate_automation: 'Turn on automation', publish_content: 'Publish content', spend_money: 'Spend money', purchase_subscription: 'Purchase subscription', deploy_code: 'Deploy code', client_commitment: 'Client commitment', modify_external_system: 'Modify external system', delete_data: 'Delete data' };
+const ICON = { send_email: 'mail', activate_automation: 'bolt', publish_content: 'megaphone', spend_money: 'chart', purchase_subscription: 'chart', deploy_code: 'code', client_commitment: 'user', modify_external_system: 'gear', delete_data: 'alert' };
 
 export async function render(el) {
   root = el;

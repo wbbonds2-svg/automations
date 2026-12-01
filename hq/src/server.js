@@ -16,6 +16,7 @@ import { financeSummary } from './engine/snapshot.js';
 import { REPORT_KINDS } from './engine/ceo.js';
 import { decideApproval } from './approvals/executors.js';
 import * as gmail from './integrations/gmail.js';
+import * as make from './integrations/make.js';
 import { listWorkspaces, wsRead } from './tools/workspace.js';
 
 seed();
@@ -82,7 +83,7 @@ function systemStatus() {
     autonomy: s.autonomy_enabled,
     budget: { daily: s.daily_budget_usd, spent_today: Number(spendToday().toFixed(4)) },
     next_ceo_cycle: lastCycle ? new Date(new Date(lastCycle).getTime() + s.ceo_cycle_minutes * 60000).toISOString() : null,
-    integrations: { gmail: gmail.gmailStatus() },
+    integrations: { gmail: gmail.gmailStatus(), make: make.makeStatus() },
   };
 }
 
@@ -429,6 +430,8 @@ app.get('/api/integrations/gmail/callback', async (req, res) => {
     res.redirect('/#/settings?gmail_error=' + encodeURIComponent(e.message));
   }
 });
+app.post('/api/integrations/make/test', wrap(async (req, res) => res.json(await make.testConnection())));
+app.get('/api/integrations/make/scenarios', wrap(async (req, res) => res.json(await make.listScenarios())));
 app.post('/api/integrations/gmail/disconnect', wrap((req, res) => { gmail.disconnect(); res.json({ ok: true }); }));
 
 app.get('/api/usage', wrap((req, res) => res.json({

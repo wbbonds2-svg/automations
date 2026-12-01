@@ -42,6 +42,12 @@ function script(body) {
       tu('upsert_lead', { lead_id: 1, status: 'outreach_drafted' })];
     return [tu('complete_task', { outcome: 'completed', summary: 'Outreach drafted and queued for approval.', result: 'Draft saved; approval requested.' })];
   }
+  if (agent === 'Forge' && first.includes('Make automation')) {
+    if (turn === 0) return [tu('make_create_scenario', { name: 'Brightpath – inquiry intake', blueprint: { flow: [{ module: 'google-email:TriggerWatchEmails', parameters: {} }, { module: 'google-sheets:addRow', mapper: { values: { 0: '{{1.subject}}' } } }] }, checklist: '1. Connect Gmail\n2. Connect Sheets' }),
+      tu('make_update_scenario', { scenario_id: 999, blueprint: { flow: [] } })];
+    if (turn === 1) { const sid = JSON.parse(prev[0]).scenario_id; return [tu('request_approval', { action_type: 'activate_automation', title: 'Turn on Brightpath intake', summary: 'Tested.', payload: { scenario_id: sid } })]; }
+    return [tu('complete_task', { outcome: 'completed', summary: 'Built intake automation in Make (off).', result: 'ok' })];
+  }
   if (agent === 'Forge') {
     if (turn === 0) return [tu('workspace_write', { workspace: 'lead-intake-template', path: 'README.md', content: '# Lead intake template\n' }), tu('workspace_write', { workspace: 'x', path: '../escape.txt', content: 'nope' })];
     return [tu('complete_task', { outcome: 'completed', summary: 'Wrote template README.', result: 'ok' })];
