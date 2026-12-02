@@ -1,13 +1,18 @@
 // Approval executors: what happens after the owner approves an action. This is the ONLY code
 // path that performs external side effects. Action types without a connected integration are
 // marked approved with a clear "do this manually" note instead of pretending they ran.
-import { get, run, parseJson } from '../db.js';
+import { get, run, insert, parseJson } from '../db.js';
 import { logEvent } from '../events.js';
 import { AGENT_MAP } from '../agents/registry.js';
 import { sendEmail, createDraft, gmailStatus } from '../integrations/gmail.js';
 import { activateScenario, makeConfigured } from '../integrations/make.js';
 
 const EXECUTORS = {
+  async owner_decision(payload, { note }) {
+    insert('memories', { agent_id: 'company', kind: 'directive', importance: 5,
+      content: `OWNER DIRECTIVE (${new Date().toISOString().slice(0, 10)}): APPROVED — ${payload.question}${payload.recommendation ? ` Recommendation approved: ${payload.recommendation}` : ''}${note ? ` Owner note: ${note}` : ''}` });
+    return { status: 'executed', note: 'Decision recorded — all agents will follow it.' };
+  },
   async activate_automation(payload) {
     if (!makeConfigured()) return { status: 'approved', note: 'Approved. Make is not connected, so turn the scenario on manually in Make.' };
     const r = await activateScenario(payload.scenario_id);
@@ -38,11 +43,14 @@ export async function decideApproval(id, { decision, note, payload, mode }) {
 
   if (decision === 'reject') {
     run(`UPDATE approvals SET status='rejected', decision_note=?, decided_at=datetime('now') WHERE id=?`, note || null, a.id);
+    const q = parseJson(a.payload, {}).question;
+    if (a.action_type === 'owner_decision') insert('memories', { agent_id: 'company', kind: 'directive', importance: 5, content: `OWNER DIRECTIVE (${new Date().toISOString().slice(0, 10)}): REJECTED — ${q || a.title}${note ? ` Owner says instead: ${note}` : ''}` });
+    else if (note) insert('memories', { agent_id: a.requested_by, kind: 'lesson', importance: 4, content: `Owner rejected "${a.title}": ${note}` });
     logEvent('approval_rejected', `Owner rejected: ${a.title}`, { target: a.requested_by, task: a.task_id, data: { approval_id: a.id, note } });
   } else {
     let outcome;
     try {
-      outcome = EXECUTORS[a.action_type] ? await EXECUTORS[a.action_type](finalPayload, { mode }) : { status: 'approved', note: MANUAL_NOTE[a.action_type] || 'Approved — action manually.' };
+      outcome = EXECUTORS[a.action_type] ? await EXECUTORS[a.action_type](finalPayload, { mode, note }) : { status: 'approved', note: MANUAL_NOTE[a.action_type] || 'Approved — action manually.' };
     } catch (e) {
       outcome = { status: 'failed', note: `Execution failed: ${e.message}` };
     }

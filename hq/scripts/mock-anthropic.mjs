@@ -26,6 +26,7 @@ function script(body) {
         tu('create_task', { title: 'Loop-guard probe: no rationale', description: 'x', objective: 'x', assigned_agent: 'research', expected_value: 1 }),
         tu('create_task', { title: 'Research 3 agencies with heavy inbox load', description: 'dup', objective: 'dup', assigned_agent: 'research', expected_value: 1, value_rationale: 'dup' })];
     }
+    if (turn === 3) return [tu('request_approval', { action_type: 'owner_decision', title: 'Approve founding pricing', summary: 'Needed before outreach.', payload: { question: 'Use $750 setup + $300/mo?', recommendation: 'Yes' } })];
     return [tu('complete_task', { outcome: 'completed', summary: 'Launched the founding client sprint with research → outreach.', result: '## Decisions\n- Research first, then outreach.' })];
   }
   if (agent === 'Commander' && first.startsWith('# Write the')) {

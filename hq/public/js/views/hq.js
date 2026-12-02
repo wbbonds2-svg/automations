@@ -1,7 +1,7 @@
 // HQ Overview: the living floor plan + company pulse.
 // Every animation here is driven by real agent status and real events from the worker.
 import { icon } from '../icons.js';
-import { api, esc, $, $$, avatar, STATUS_LABEL, feedItem, money, num, agentChip, ago, emptyState, agentsIndex } from '../ui.js';
+import { api, esc, $, $$, avatar, STATUS_LABEL, feedItem, money, num, agentChip, ago, emptyState, agentsIndex, toast } from '../ui.js';
 import { store } from '../app.js';
 
 // Station layout in % of the floor.
@@ -56,12 +56,22 @@ export async function render(el) {
           <div class="panel-b">${s.goals.length ? s.goals.map((g) => { const pct = Math.min(100, Math.round((g.current / g.target) * 100)); return `<div style="margin-bottom:14px"><div class="row between"><span style="font-weight:600">${esc(g.title)}</span><span class="mono small">${num(g.current)} / ${num(g.target)} <span class="mute">${esc(g.unit || '')}</span></span></div><div class="progress" style="margin-top:6px"><i style="width:${pct}%"></i></div></div>`; }).join('') : emptyState('No goals set', 'Add goals in Business Intel.')}</div></section>
       </div>
     </div>
-    <aside class="panel" style="align-self:start;position:sticky;top:76px;max-height:calc(100vh - 96px);display:flex;flex-direction:column">
+    <div class="col" style="gap:16px;align-self:start;position:sticky;top:76px">
+    <section class="panel"><div class="panel-h"><h3>Tell Commander</h3><span class="act tiny mute">final decisions · all agents follow</span></div>
+      <div class="panel-b col"><textarea class="in" id="directive" rows="3" placeholder="e.g. Pricing is approved as in the company profile. Start outreach: queue the 10 best emails for my approval."></textarea>
+      <div class="row between"><span class="tiny mute">Saved as an owner directive · triggers a CEO review</span><button class="btn primary sm" id="directive-send">${icon('send')}Send</button></div></div></section>
+    <aside class="panel" style="max-height:calc(100vh - 300px);display:flex;flex-direction:column">
       <div class="panel-h"><h3>Live activity</h3><span class="badge green dot" style="margin-left:auto">LIVE</span></div>
       <div style="overflow-y:auto;flex:1"><ul class="feed" id="hq-feed">${s.events.length ? s.events.map(feedItem).join('') : ''}</ul>${s.events.length ? '' : emptyState('No activity yet', 'Events appear here the moment agents act.')}</div>
       <div class="panel-h" style="border-top:1px solid var(--line);border-bottom:0"><a class="small" href="#/activity">Full activity log →</a></div>
     </aside>
+    </div>
   </div>`;
+  $('#directive-send', el).onclick = async () => {
+    const t = $('#directive', el).value.trim(); if (!t) return;
+    try { const r = await api('/directives', { body: { text: t } }); $('#directive', el).value = ''; toast(r.cycle_queued ? 'Sent — Commander is reviewing it now.' : 'Saved — agents will follow it.'); }
+    catch (e) { toast(e.message, true); }
+  };
   $$('.station, .ceo-office', el).forEach((n) => n.addEventListener('click', () => { location.hash = `#/agents/${n.dataset.agent}`; }));
   updateSummary(agents);
 }

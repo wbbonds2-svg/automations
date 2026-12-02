@@ -18,7 +18,7 @@ import * as make from '../integrations/make.js';
 const agentName = (id) => AGENT_MAP[id]?.name || id;
 const str = (v, max = 20000) => (v == null ? null : String(v).slice(0, max));
 
-const APPROVAL_TYPES = ['send_email', 'activate_automation', 'publish_content', 'spend_money', 'purchase_subscription', 'deploy_code', 'client_commitment', 'modify_external_system', 'delete_data'];
+const APPROVAL_TYPES = ['send_email', 'owner_decision', 'activate_automation', 'publish_content', 'spend_money', 'purchase_subscription', 'deploy_code', 'client_commitment', 'modify_external_system', 'delete_data'];
 const DELIVERABLE_KINDS = ['outreach_draft', 'social_post', 'campaign', 'content_calendar', 'case_study', 'sop', 'research_report', 'build_plan', 'prototype', 'financial_analysis', 'pricing', 'positioning', 'doc', 'other'];
 const LEAD_STATUSES = ['new', 'researching', 'qualified', 'outreach_drafted', 'contacted', 'negotiating', 'won', 'lost', 'disqualified'];
 const EMAIL_CATEGORIES = ['lead', 'client', 'partnership', 'invoice', 'expense', 'task', 'newsletter', 'personal', 'notification', 'spam', 'other'];
@@ -120,7 +120,7 @@ def('create_deliverable', 'working',
 def('request_approval', 'waiting_approval',
   'Ask the owner to approve an external action. REQUIRED for: sending any email, publishing content, spending money, purchasing subscriptions, ' +
   'deploying code, making commitments to clients, modifying external systems, deleting important data. Nothing happens until the owner approves. ' +
-  'For send_email the payload must be {to, subject, body, thread_id?}. For activate_automation: {scenario_id, checklist}. For publish_content: {channel, content}. Otherwise describe the exact action in payload.details.',
+  'For send_email the payload must be {to, subject, body, thread_id?}. For activate_automation: {scenario_id, checklist}. For owner_decision (a question only the owner can answer): {question, options, recommendation}. For publish_content: {channel, content}. Otherwise describe the exact action in payload.details.',
   {
     action_type: { type: 'string', enum: APPROVAL_TYPES },
     title: { type: 'string' }, summary: { type: 'string', description: 'Why this is worth doing and any risks.' },
@@ -130,6 +130,7 @@ def('request_approval', 'waiting_approval',
     if (!APPROVAL_TYPES.includes(i.action_type)) throw new Error('Unknown action_type.');
     const p = i.payload || {};
     if (i.action_type === 'send_email' && (!p.to || !p.subject || !p.body)) throw new Error('send_email payload needs to, subject and body.');
+    if (i.action_type === 'owner_decision' && !p.question) throw new Error('owner_decision payload needs question.');
     if (i.action_type === 'activate_automation' && !p.scenario_id) throw new Error('activate_automation payload needs scenario_id.');
     const id = insert('approvals', {
       action_type: i.action_type, title: str(i.title, 200), summary: str(i.summary, 4000), payload: p,

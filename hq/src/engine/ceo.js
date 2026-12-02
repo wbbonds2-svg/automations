@@ -7,6 +7,11 @@ import { runAgentSession } from './runner.js';
 
 const sqlNow = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 
+function directivesBlock() {
+  const d = all(`SELECT content FROM memories WHERE agent_id = 'company' AND kind = 'directive' ORDER BY id DESC LIMIT 15`);
+  return d.length ? `# OWNER DIRECTIVES (final decisions, newest first)\n${d.map((x) => `- ${x.content}`).join('\n')}\n\n` : '';
+}
+
 export async function runCeoCycle(trigger = 'schedule') {
   const s = getSettings();
   const cycleId = insert('cycles', { kind: 'ceo_review', trigger });
@@ -26,7 +31,9 @@ You are running a periodic CEO review. Work through these steps using real data 
 9. Update project progress and goals where evidence supports it.
 10. Identify the next highest-value actions and record them in your result.
 
-Rules for this cycle:
+${directivesBlock()}Rules for this cycle:
+- Follow the OWNER DIRECTIVES above. They override the company profile and anything in earlier reports.
+- If something is blocked on an owner decision that has not been asked yet, ask it now with request_approval (action_type "owner_decision", payload {question, options, recommendation}). Never just report that you are waiting.
 - Do NOT create work for its own sake. If agents already have enough valuable work queued, create nothing new — that is a good outcome.
 - Every new task needs a concrete objective, a dollar value estimate and a rationale. Prefer tasks that move toward paying clients.
 - Avoid duplicates of open or recently completed tasks. Sequence dependent work with depends_on.
@@ -89,6 +96,8 @@ Use ONLY the data below and what you can look up with your tools. Clearly separa
 Write in clear Markdown with headings. Address the owner directly. Keep it skimmable.
 When done, call complete_task with summary = one-line headline and result = the full report.
 Do not create tasks while writing a report.
+Respect these owner directives and do not describe already-decided items as pending:
+${directivesBlock() || '(none)'}
 
 # Period data
 \`\`\`json

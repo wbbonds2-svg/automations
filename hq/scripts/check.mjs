@@ -60,11 +60,18 @@ try {
   ok(r.status === 'completed' && r.result.includes('Brightpath'), 'research task completed with result');
   const leads = await api('/leads');
   ok(leads.length === 1 && leads[0].status === 'outreach_drafted', 'lead created and advanced to outreach_drafted');
-  const appr = await api('/approvals');
-  ok(appr.length === 1 && appr[0].action_type === 'send_email', 'send_email approval requested (nothing sent)');
+  const allAppr = await api('/approvals');
+  const appr = allAppr.filter((a) => a.action_type === 'send_email');
+  ok(appr.length === 1, 'send_email approval requested (nothing sent)');
+  const dq = allAppr.find((a) => a.action_type === 'owner_decision');
+  ok(!!dq, 'CEO asked the owner a decision via Approvals');
+  await api(`/approvals/${dq.id}/approve`, { note: 'go' });
+  ok((await api('/memories')).some((m) => m.kind === 'directive' && m.content.includes('APPROVED')), 'approved decision recorded as an owner directive');
+  const dir = await api('/directives', { text: 'Target CPA firms first.', run_cycle: false });
+  ok(dir.id && (await api('/memories')).some((m) => m.content.includes('Target CPA firms first.')), 'Tell Commander saves a directive');
   ok((await api('/deliverables')).some((d) => d.kind === 'outreach_draft'), 'outreach draft saved to library');
   ok((await api('/agents/sales')).messages.some((m) => m.from_agent === 'research'), 'research → sales message delivered');
-  ok((await api('/memories')).length === 1, 'company memory saved');
+  ok((await api('/memories')).some((m) => m.kind === 'insight'), 'company memory saved');
 
   const dec = await api(`/approvals/${appr[0].id}/approve`, { note: 'looks good' });
   ok(dec.status === 'approved' && /not connected/i.test(dec.execution_result.note), 'approval recorded honestly (Gmail not connected → manual)');

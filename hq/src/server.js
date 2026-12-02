@@ -206,6 +206,14 @@ app.post('/api/agents/:id/memories', wrap((req, res) => {
   res.json({ id: insert('memories', { agent_id: a.id, kind: req.body.kind || 'preference', content: String(req.body.content).slice(0, 2000), importance: 4 }) });
 }));
 app.delete('/api/memories/:id', wrap((req, res) => { run('DELETE FROM memories WHERE id = ?', Number(req.params.id)); res.json({ ok: true }); }));
+app.post('/api/directives', wrap((req, res) => {
+  const text = String(req.body?.text || '').trim().slice(0, 2000);
+  if (!text) throw new Error('text required');
+  const id = insert('memories', { agent_id: 'company', kind: 'directive', importance: 5, content: `OWNER DIRECTIVE (${new Date().toISOString().slice(0, 10)}): ${text}` });
+  logEvent('directive', `Owner → Commander: ${text.slice(0, 160)}`, { target: 'ceo' });
+  if (aiConfigured() && req.body?.run_cycle !== false) insert('commands', { kind: 'run_ceo_cycle', payload: {} });
+  res.json({ id, cycle_queued: aiConfigured() });
+}));
 app.get('/api/memories', wrap((req, res) => res.json(all(`SELECT * FROM memories WHERE agent_id = 'company' ORDER BY importance DESC, id DESC`))));
 
 // ---------------------------------------------------------------- tasks

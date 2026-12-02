@@ -3,8 +3,8 @@ import { icon } from '../icons.js';
 import { api, esc, $, $$, modal, toast, agentChip, ago, fmtDate, emptyState, md } from '../ui.js';
 
 let root; let tab = 'pending';
-const LABEL = { send_email: 'Send email', activate_automation: 'Turn on automation', publish_content: 'Publish content', spend_money: 'Spend money', purchase_subscription: 'Purchase subscription', deploy_code: 'Deploy code', client_commitment: 'Client commitment', modify_external_system: 'Modify external system', delete_data: 'Delete data' };
-const ICON = { send_email: 'mail', activate_automation: 'bolt', publish_content: 'megaphone', spend_money: 'chart', purchase_subscription: 'chart', deploy_code: 'code', client_commitment: 'user', modify_external_system: 'gear', delete_data: 'alert' };
+const LABEL = { owner_decision: 'Decision needed', send_email: 'Send email', activate_automation: 'Turn on automation', publish_content: 'Publish content', spend_money: 'Spend money', purchase_subscription: 'Purchase subscription', deploy_code: 'Deploy code', client_commitment: 'Client commitment', modify_external_system: 'Modify external system', delete_data: 'Delete data' };
+const ICON = { owner_decision: 'crown', send_email: 'mail', activate_automation: 'bolt', publish_content: 'megaphone', spend_money: 'chart', purchase_subscription: 'chart', deploy_code: 'code', client_commitment: 'user', modify_external_system: 'gear', delete_data: 'alert' };
 
 export async function render(el) {
   root = el;
@@ -38,7 +38,8 @@ function card(a) {
 async function review(a) {
   const pending = a.status === 'pending';
   const email = a.action_type === 'send_email';
-  const body = email ? `
+  const decision = a.action_type === 'owner_decision';
+  const body = decision ? `<div class="md"><h3>Question</h3>${await md(a.payload.question || '')}${a.payload.options ? `<h3>Options</h3>${await md(Array.isArray(a.payload.options) ? a.payload.options.map((o) => '- ' + (typeof o === 'string' ? o : JSON.stringify(o))).join('\n') : String(a.payload.options))}` : ''}${a.payload.recommendation ? `<h3>Agent recommendation</h3>${await md(String(a.payload.recommendation))}` : ''}</div><div class="small mute" style="margin-top:10px">Approve = go with the recommendation. Reject = say what you want instead in the note below.</div>` : email ? `
     <div class="form-grid">
       <label class="f">To<input class="in" id="e-to" value="${esc(a.payload.to || '')}" ${pending ? '' : 'disabled'}></label>
       <label class="f">Subject<input class="in" id="e-subj" value="${esc(a.payload.subject || '')}" ${pending ? '' : 'disabled'}></label>
@@ -48,7 +49,7 @@ async function review(a) {
     title: esc(a.title), wide: true,
     body: `<div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="badge amber">${esc(LABEL[a.action_type])}</span>${agentChip(a.requested_by)}<span class="small mute">${fmtDate(a.created_at)}</span></div>
       <div class="md" style="margin-bottom:14px">${await md(a.summary)}</div>${body}
-      ${pending ? '<label class="f" style="margin-top:14px">Decision note (optional)<input class="in" id="d-note" placeholder="Feedback for the agent"></label>' : ''}`,
+      ${pending ? '<label class="f" style="margin-top:14px">Note to the team (optional; if you reject a decision, write what you want instead)<input class="in" id="d-note" placeholder="Feedback for the agent"></label>' : ''}`,
     actions: pending ? `<button class="btn danger" id="rej">${icon('x')}Reject</button>${email ? `<button class="btn blue" id="draft">${icon('doc')}Approve as Gmail draft</button>` : ''}<button class="btn primary" id="ok">${icon('check')}${email ? 'Approve & send' : 'Approve'}</button>` : '<button class="btn" data-close>Close</button>',
     onMount: (m, close) => {
       if (!pending) return;
