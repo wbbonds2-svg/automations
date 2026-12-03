@@ -8,7 +8,7 @@ paying client. Start a new Claude session, point it at this file, and say "help 
 **Google Form "Contact Us"** (looprightautomations@gmail.com), published to "Anyone with the link".
 Questions: Name\*, Email\*, Phone, Company, How can we help?\* (paragraph). \* = required.
 
-**Google Sheet "Contact Us (Responses)"**, tab renamed to **Leads**.
+**Google Sheet "Contact Us (Responses)"**, tab **Form Responses 1** (the data is formatted as a table named "Leads"; both scenarios use the Form Responses 1 tab — don't rename it or the scenarios break).
 Columns: Timestamp | Name | Email | Phone | Company | How can we help? | Status | Received At | Follow-up Sent | Follow-up Date
 
 **Make scenario 1: "Instant Lead Response"** (built with Maia, runs every 15 minutes)
@@ -18,7 +18,7 @@ Columns: Timestamp | Name | Email | Phone | Company | How can we help? | Status 
    `https://calendar.app.google/ui4pxzuHVjG7BnZf6`)
 4. Gmail — Alert business owner (all lead details to looprightautomations@gmail.com)
 
-**Make scenario 2: "Daily follow-up"** (to build; prompt below). Runs daily at 9:00 AM, finds rows with
+**Make scenario 2: "Daily Lead Follow-up"** (built and tested). Runs daily at 12:00 PM Eastern (= 9:00 AM Pacific). Search Rows → filter "Older than 2 days" → Gmail Send Follow-up → Update row. Finds rows with
 Status = New, Follow-up Sent = No, Received At older than 2 days → sends a follow-up → sets
 Follow-up Sent = Yes and Follow-up Date = today.
 
@@ -60,7 +60,9 @@ On the call
 
 Known quirks
 - Google Forms must be **published** before it accepts responses.
-- Rename the response tab from "Form Responses 1" to "Leads" and add the 4 extra column headers first.
+- Add the 4 extra column headers (Status, Received At, Follow-up Sent, Follow-up Date) right after the form columns before building.
+- To test the follow-up without waiting, set a test row's Received At to 3 days ago in the same format, then Run once. A second run must send nothing.
+- The owner changes Status from "New" to "Contacted"/"Booked" once they've spoken to a lead, so the follow-up skips them.
 - Personal @gmail.com accounts may require a custom Google OAuth client in Make for Gmail. Lucas has a
   Google Cloud project ("Loopright HQ") that can host it.
 - Make API tokens need a paid plan; until then, the HQ's Builder agent writes build plans and blueprints
