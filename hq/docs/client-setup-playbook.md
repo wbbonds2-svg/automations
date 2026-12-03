@@ -26,6 +26,12 @@ Maia prompt used for both parts:
 > Build me a lead follow-up system for a small business using Google Forms, Google Sheets and Gmail…
 > (Part 1 instant response, Part 2 daily 9 AM follow-up after 2 days; skip leads whose Status isn't "New".)
 
+**Make scenario 3: "Invoice Reminders"** (demo, built and tested, kept switched off).
+Google Sheet "Invoices" (first tab): Client Name | Client Email | Invoice Number | Amount | Due Date (YYYY-MM-DD) | Status | Reminder 1 Sent | Reminder 2 Sent | Reminder 3 Sent.
+Daily 12:00 PM Eastern: Search Rows (Status = Unpaid) → Router: Reminder 1 (due within 3 days), Reminder 2 (due today), Reminder 3 (7+ days overdue, firmer) → Gmail email → write today's date in the matching Reminder column, so no reminder is sent twice. Paid invoices are never emailed.
+Test data uses looprightautomations+a/+b/+c/+d@gmail.com. Pitch to accountants and bookkeepers: "Get paid faster without chasing clients."
+Free plan allows 2 active scenarios: switch on only what a client actually uses.
+
 ## What we sell
 "You'll never lose a lead again": every inquiry gets an instant reply from the business's own email,
 the owner is alerted immediately, and anyone not answered gets an automatic follow-up after 2 days.
