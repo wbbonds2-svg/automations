@@ -1,0 +1,67 @@
+# Loopwright: Lead Follow-up System — build notes & client setup playbook
+
+This is the record of the first sellable automation built in Make, and the steps to set it up for a
+paying client. Start a new Claude session, point it at this file, and say "help me set this up for <client>".
+
+## What is built (demo, in Lucas's Make account — us2.make.com, free plan)
+
+**Google Form "Contact Us"** (looprightautomations@gmail.com), published to "Anyone with the link".
+Questions: Name\*, Email\*, Phone, Company, How can we help?\* (paragraph). \* = required.
+
+**Google Sheet "Contact Us (Responses)"**, tab renamed to **Leads**.
+Columns: Timestamp | Name | Email | Phone | Company | How can we help? | Status | Received At | Follow-up Sent | Follow-up Date
+
+**Make scenario 1: "Instant Lead Response"** (built with Maia, runs every 15 minutes)
+1. Google Sheets — Watch New Rows (Leads tab, "new rows only")
+2. Google Sheets — Update a Row → Status = New, Received At = now, Follow-up Sent = No
+3. Gmail — Send an email to the lead (personal thank-you + booking link
+   `https://calendar.app.google/ui4pxzuHVjG7BnZf6`)
+4. Gmail — Alert business owner (all lead details to looprightautomations@gmail.com)
+
+**Make scenario 2: "Daily follow-up"** (to build; prompt below). Runs daily at 9:00 AM, finds rows with
+Status = New, Follow-up Sent = No, Received At older than 2 days → sends a follow-up → sets
+Follow-up Sent = Yes and Follow-up Date = today.
+
+Maia prompt used for both parts:
+> Build me a lead follow-up system for a small business using Google Forms, Google Sheets and Gmail…
+> (Part 1 instant response, Part 2 daily 9 AM follow-up after 2 days; skip leads whose Status isn't "New".)
+
+## What we sell
+"You'll never lose a lead again": every inquiry gets an instant reply from the business's own email,
+the owner is alerted immediately, and anyone not answered gets an automatic follow-up after 2 days.
+
+Pricing (owner-approved): $750 setup per automation (first one FREE for founding clients),
+$300/month per automation or $750/month for up to 3, founding clients 30% off monthly for life.
+No long-term contract.
+
+## Demo call script (short)
+1. Ask: How many inquiries do you get a month? How fast do you usually reply? What's a client worth per year?
+2. Have the owner fill in the demo form on their phone during the call → they receive the reply email
+   within ~15 minutes (free plan polling) → show the row in the sheet with Status = New.
+3. Money math: "If faster replies win one extra client a month at $1,500, this pays for itself 5x."
+4. Offer: first automation free (founding), then $300/month. Book the setup call.
+
+## Client setup checklist (≈1 hour, on a call / in person)
+Before the call
+- [ ] Upgrade Make if needed (free plan limits: 2 active scenarios, 15-min minimum interval, 1,000 ops/month).
+- [ ] Get from the client: business name, the email address replies should come from, booking link
+      (or create a Google Calendar appointment schedule / Calendly), alert email, reply tone.
+- [ ] Decide the lead source: (a) our Google Form embedded/linked on their site, or (b) their existing
+      website form (Wix/Squarespace/WordPress → webhook or form-notification email), or (c) their inbox.
+
+On the call
+- [ ] In Make: clone "Instant Lead Response" (scenario menu → Clone) and rename "<Client> – Lead Response".
+- [ ] Create a copy of the form + sheet for the client (or use their own), keep the exact column names.
+- [ ] Client signs in to connect THEIR Google account (Sheets + Gmail). Never ask for passwords.
+- [ ] Edit the lead email wording, sender name, booking link and owner alert address.
+- [ ] Test: submit a form entry → Run once → check reply email, owner alert, Status = New.
+- [ ] Switch the scenario ON. Clone + configure the daily follow-up scenario the same way.
+- [ ] Record the client in the HQ (Business Intel → Pipeline → status "won"; record revenue when paid).
+
+Known quirks
+- Google Forms must be **published** before it accepts responses.
+- Rename the response tab from "Form Responses 1" to "Leads" and add the 4 extra column headers first.
+- Personal @gmail.com accounts may require a custom Google OAuth client in Make for Gmail. Lucas has a
+  Google Cloud project ("Loopright HQ") that can host it.
+- Make API tokens need a paid plan; until then, the HQ's Builder agent writes build plans and blueprints
+  that are imported by hand.
