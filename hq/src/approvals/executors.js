@@ -19,6 +19,9 @@ const EXECUTORS = {
     return { status: 'executed', note: `Automation is now live in Make: ${r.url}`, ...r };
   },
   async send_email(payload, { mode }) {
+    const m = String(payload.to || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    if (!m) throw new Error(`"${String(payload.to || '').slice(0, 80)}" is not an email address. Edit the To field to a real address (name@company.com), or reject this one and use the company's contact form by hand.`);
+    payload.to = m[0];
     if (gmailStatus().status !== 'connected') return { status: 'approved', note: 'Approved. Gmail is not connected, so nothing was sent — send it manually or connect Gmail and re-run.' };
     if (mode === 'draft') return { status: 'executed', note: 'Saved as a Gmail draft.', ...(await createDraft(payload)) };
     return { status: 'executed', note: 'Email sent via Gmail.', ...(await sendEmail(payload)) };
@@ -52,7 +55,9 @@ export async function decideApproval(id, { decision, note, payload, mode }) {
     try {
       outcome = EXECUTORS[a.action_type] ? await EXECUTORS[a.action_type](finalPayload, { mode, note }) : { status: 'approved', note: MANUAL_NOTE[a.action_type] || 'Approved — action manually.' };
     } catch (e) {
-      outcome = { status: 'failed', note: `Execution failed: ${e.message}` };
+      // Leave it pending so the owner can correct it (e.g. the To address) and approve again.
+      run(`UPDATE approvals SET payload=?, execution_result=? WHERE id=?`, JSON.stringify(finalPayload), JSON.stringify({ status: 'failed', note: e.message }), a.id);
+      throw new Error(`Not sent: ${e.message}`);
     }
     run(`UPDATE approvals SET status=?, payload=?, decision_note=?, execution_result=?, decided_at=datetime('now') WHERE id=?`,
       outcome.status, JSON.stringify(finalPayload), note || null, JSON.stringify(outcome), a.id);

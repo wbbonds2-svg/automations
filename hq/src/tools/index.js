@@ -16,6 +16,10 @@ import { wsList, wsRead, wsWrite } from './workspace.js';
 import * as make from '../integrations/make.js';
 
 const agentName = (id) => AGENT_MAP[id]?.name || id;
+export function cleanEmail(v) {
+  const m = String(v || '').match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  return m ? m[0] : null;
+}
 const str = (v, max = 20000) => (v == null ? null : String(v).slice(0, max));
 
 const APPROVAL_TYPES = ['send_email', 'owner_decision', 'activate_automation', 'publish_content', 'spend_money', 'purchase_subscription', 'deploy_code', 'client_commitment', 'modify_external_system', 'delete_data'];
@@ -130,6 +134,11 @@ def('request_approval', 'waiting_approval',
     if (!APPROVAL_TYPES.includes(i.action_type)) throw new Error('Unknown action_type.');
     const p = i.payload || {};
     if (i.action_type === 'send_email' && (!p.to || !p.subject || !p.body)) throw new Error('send_email payload needs to, subject and body.');
+    if (i.action_type === 'send_email') {
+      const addr = cleanEmail(p.to);
+      if (!addr) throw new Error(`"${String(p.to).slice(0, 80)}" is not an email address. Only queue emails for leads with a real address (name@company.com). For contact-form-only leads, list them in your result for the owner to submit by hand.`);
+      p.to = addr;
+    }
     if (i.action_type === 'owner_decision' && !p.question) throw new Error('owner_decision payload needs question.');
     if (i.action_type === 'activate_automation' && !p.scenario_id) throw new Error('activate_automation payload needs scenario_id.');
     const id = insert('approvals', {
