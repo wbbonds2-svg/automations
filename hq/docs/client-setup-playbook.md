@@ -32,6 +32,11 @@ Daily 12:00 PM Eastern: Search Rows (Status = Unpaid) → Router: Reminder 1 (du
 Test data uses looprightautomations+a/+b/+c/+d@gmail.com. Pitch to accountants and bookkeepers: "Get paid faster without chasing clients."
 Free plan allows 2 active scenarios: switch on only what a client actually uses.
 
+**Make scenario 4: "Monthly Results Report"** (id 7350614; built by Claude via the Make connector, switched off, not yet test-run).
+Monthly on the 1st at 12:00 PM Eastern: reads all rows in Form Responses 1 → keeps rows with Received At in the last 30 days (Array aggregator)
+→ emails a results table (leads received, instant replies, follow-ups sent, Contacted, Booked, still New) to looprightautomations@gmail.com.
+For a client: change the recipient to the client owner. Note: if there were zero leads in the period, no email is sent.
+
 ## Survival rules (why automations keep running for years)
 Every client automation must have all of these before it counts as "done":
 1. **A named owner gets failure alerts**: Lucas AND one named person at the client (never a shared inbox).
