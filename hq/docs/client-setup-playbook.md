@@ -32,6 +32,29 @@ Daily 12:00 PM Eastern: Search Rows (Status = Unpaid) → Router: Reminder 1 (du
 Test data uses looprightautomations+a/+b/+c/+d@gmail.com. Pitch to accountants and bookkeepers: "Get paid faster without chasing clients."
 Free plan allows 2 active scenarios: switch on only what a client actually uses.
 
+## Survival rules (why automations keep running for years)
+Every client automation must have all of these before it counts as "done":
+1. **A named owner gets failure alerts**: Lucas AND one named person at the client (never a shared inbox).
+   Every scenario gets an error-handler route that emails both, and appears in the daily health check.
+2. **Edge cases collected before building**: use the audit questions below. If the client can't describe
+   how the task goes wrong, it's too early to automate it.
+3. **Start with a high-frequency task** (runs many times a day), so a break gets noticed within hours.
+   Lead response is the default first build; monthly reports are never a first build.
+4. **Human approval for the first month.** Track how often the client approves without changing anything;
+   once that passes 95%, remove approval for that task type only.
+5. **No building during a system change.** If the client is switching CRM, email or accounting software
+   in the next 60 days, wait or build after the switch.
+6. **Report visible results, not "hours saved"**: monthly results email (leads answered, average reply time,
+   follow-ups sent, invoices collected in $).
+
+## Audit call questions (edge cases & readiness)
+- Walk me through the last 5 times this task happened. What was different each time?
+- How does it go wrong today? What's the weirdest case you've had?
+- Who does it now, and who should get an alert if the automation breaks? (name + email/phone)
+- What should never be sent automatically?
+- Are you changing any software (CRM, email, accounting, website) in the next 2 months?
+- How many times a day/week does this happen? What does one lost lead or late invoice cost you?
+
 ## What we sell
 "You'll never lose a lead again": every inquiry gets an instant reply from the business's own email,
 the owner is alerted immediately, and anyone not answered gets an automatic follow-up after 2 days.
