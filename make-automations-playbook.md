@@ -1,3 +1,5 @@
+> Upload this file to the **Loopright Make Automations** Claude project. (The HQ is a separate project; see hq-project-notes.md.)
+
 # Loopwright: Lead Follow-up System — build notes & client setup playbook
 
 This is the record of the first sellable automation built in Make, and the steps to set it up for a
