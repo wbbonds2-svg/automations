@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Loopright · Live demo: Instant Lead Response</title>
+<meta name="description" content="Fill in the form and watch a personal reply land in your inbox in seconds."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#161513;--ink2:#4a463f;--mute:#7d776c;--line:#d9d2c3;--acc:#ff5b1f;--ok:#1f8a4c}
+@media (prefers-color-scheme:dark){:root{--bg:#121110;--card:#1e1c1a;--ink:#f2eee6;--ink2:#c2bcb0;--mute:#8f887c;--line:#33302b;--acc:#ff6a33;--ok:#4cc982}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 'Inter Tight',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 24px 64px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:40px}
+.logo{font-weight:700;font-size:19px;letter-spacing:-.02em;text-decoration:none;color:inherit}
+.eyebrow{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.eyebrow b{color:var(--acc);font-weight:500}
+h1{font:400 clamp(40px,5.6vw,68px)/1 'Instrument Serif',Georgia,serif;letter-spacing:-.02em;margin:14px 0 16px}
+h1 em{color:var(--acc)}
+.lede{color:var(--ink2);font-size:19px;max-width:560px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;margin-top:40px;align-items:start}
+form,.side{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);margin-bottom:14px}
+input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;outline:none}
+input:focus,textarea:focus{border-color:var(--acc)}
+textarea{min-height:96px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{width:100%;border:0;border-radius:999px;background:var(--acc);color:#fff;font:600 16px 'Inter Tight',sans-serif;padding:15px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.hp{position:absolute;left:-9999px}
+.steps{list-style:none;display:grid;gap:10px}
+.steps li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);opacity:.45;transition:opacity .3s,border-color .3s}
+.steps li.on{opacity:1;border-color:var(--acc)}
+.steps li.done{opacity:1}
+.steps .ic{font-size:18px}
+.steps b{display:block;font-size:15px}
+.steps span{font:12.5px/1.4 'JetBrains Mono',monospace;color:var(--mute)}
+.steps .t{margin-left:auto;align-self:center;font:500 12px 'JetBrains Mono',monospace;color:var(--ok)}
+.clock{font:500 44px 'JetBrains Mono',monospace;margin:18px 0 4px}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+.msg{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:15px}
+.msg.err{display:block;border:1px solid var(--acc)}
+.cta{margin-top:20px;font-size:15px;color:var(--ink2)}
+.cta a{color:var(--acc)}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="logo" href="./">Loopright</a>
+    <span class="eyebrow"><b>●</b> Live demo</span>
+  </div>
+
+  <span class="eyebrow">Instant Lead Response</span>
+  <h1>Hit submit. <em>Check your inbox.</em></h1>
+  <p class="lede">Pretend you're a new client reaching out to your firm. Fill this in with your real email. A personal reply, written by AI from what you typed, lands in your inbox in about 10 seconds. Your leads could get the same thing at 2am on a Sunday.</p>
+
+  <div class="grid">
+    <form id="demo" novalidate>
+      <div class="row">
+        <label>Your name<input name="name" autocomplete="name" required/></label>
+        <label>Your email<input type="email" name="email" autocomplete="email" required/></label>
+      </div>
+      <div class="row">
+        <label>Firm / company<input name="company" autocomplete="organization" placeholder="e.g. Harbor CPA"/></label>
+        <label>Industry<input name="industry" placeholder="e.g. accounting, bookkeeping"/></label>
+      </div>
+      <label>What do you need help with?
+        <textarea name="message" placeholder="e.g. I need to get my 2026 return done and I'm not sure what documents to send."></textarea>
+      </label>
+      <div class="hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"/></div>
+      <button type="submit">Send it →</button>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <p class="note">Your info only goes to Loopright. One email back, no list.</p>
+    </form>
+
+    <div class="side">
+      <span class="eyebrow">What's happening right now</span>
+      <div class="clock" id="clock">0.0s</div>
+      <ul class="steps" id="steps">
+        <li><span class="ic">📥</span><div><b>Inquiry received</b><span>form → automation, instantly</span></div><span class="t"></span></li>
+        <li><span class="ic">🧠</span><div><b>AI reads it</b><span>who you are, what you asked</span></div><span class="t"></span></li>
+        <li><span class="ic">✍️</span><div><b>Personal reply written</b><span>in the firm's voice, not a template</span></div><span class="t"></span></li>
+        <li><span class="ic">✉️</span><div><b>Reply sent to you</b><span>+ owner alerted, lead logged</span></div><span class="t"></span></li>
+      </ul>
+      <p class="cta" id="cta" hidden>Got it? That's the whole point: no lead waits until Monday. <a href="https://calendar.app.google/ui4pxzuHVjG7BnZf6">Book a free automation audit →</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+var ENDPOINT = 'https://hook.us2.make.com/4im9rwj4tj8d5pus8s3x3fc56e758m3u';
+var form = document.getElementById('demo'), msg = document.getElementById('msg');
+var btn = form.querySelector('button'), clock = document.getElementById('clock');
+var steps = document.querySelectorAll('#steps li');
+// Approximate stage timings (seconds) from real test runs; the email itself is the proof.
+var marks = [0.3, 1.5, 5.5, 8.5];
+
+form.addEventListener('submit', function(e){
+  e.preventDefault();
+  msg.className = 'msg'; msg.textContent = '';
+  var fd = new FormData(form);
+  if ((fd.get('_gotcha') || '').trim()) return;
+  var email = (fd.get('email') || '').trim(), name = (fd.get('name') || '').trim();
+  if (!name) { msg.className = 'msg err'; msg.textContent = 'Add your name so the reply can greet you.'; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = 'msg err'; msg.textContent = 'Enter a real email so you can see the reply.'; return; }
+  var body = new URLSearchParams();
+  ['name','email','company','industry','message'].forEach(function(k){ body.append(k, (fd.get(k) || '').toString().trim()); });
+  if (!body.get('message')) body.set('message', 'Just testing the instant reply demo.');
+  body.append('source', 'demo');
+  body.append('page', location.href);
+
+  btn.disabled = true; btn.textContent = 'Sent. Watch your inbox…';
+  steps.forEach(function(s){ s.className = ''; s.querySelector('.t').textContent = ''; });
+  var t0 = performance.now(), stage = 0;
+  var timer = setInterval(function(){
+    var t = (performance.now() - t0) / 1000;
+    clock.textContent = t.toFixed(1) + 's';
+    while (stage < marks.length && t >= marks[stage]) {
+      if (stage > 0) steps[stage-1].className = 'done';
+      steps[stage].className = 'on';
+      steps[stage].querySelector('.t').textContent = t.toFixed(1) + 's';
+      stage++;
+    }
+    if (stage === marks.length && t >= marks[marks.length-1] + 0.6) {
+      steps[stage-1].className = 'done';
+      clearInterval(timer);
+      document.getElementById('cta').hidden = false;
+      btn.disabled = false; btn.textContent = 'Send another';
+    }
+  }, 100);
+
+  fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body: body }).catch(function(){
+    clearInterval(timer);
+    msg.className = 'msg err'; msg.textContent = 'Couldn’t reach the automation. Check your connection and try again.';
+    btn.disabled = false; btn.textContent = 'Send it →';
+  });
+});
+</script>
+</body>
+</html>
