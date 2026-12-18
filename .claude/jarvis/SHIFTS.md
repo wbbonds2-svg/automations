@@ -60,3 +60,24 @@ Step 1 of morning ops only, for mail since the morning shift. Then refresh `agen
 - `agents/outreach.auto`: queue approved leads for the 7 AM send without asking.
 - `agents/scout.useApollo`: allow Apollo searches (credits).
 - Approving leads (`leads.status = approved`) and batches (`agents/outreach.batch.approved = true`).
+
+## Jobs (work Lucas hands to Jarvis)
+
+Lucas queues jobs from the Jarvis page by voice or text ("finish the PSSC site", "do what Ashlyn asked"), with optional attachments. On 2026-12-18 he asked that these get done end to end without him coming back to a chat. Run them when a job turn arrives, or when he says "run my Jarvis jobs".
+
+| Path | Shape |
+|---|---|
+| `jobs/<id>` | `{title, request, attachments: [{name, type, size, assetId}], status: "queued"\|"dispatched"\|"running"\|"needs_input"\|"done"\|"failed"\|"cancelled", at, log: [{at, text}], messages: [{from: "lucas", text, at}], question?, result?, links?: [{title, url}], finishedAt?}` |
+
+1. Read the job (`db_get jobs/<id>`); set `status: running` and add a log line.
+2. Attachments: read each with the claude-artifacts `read_asset` tool (asset id).
+3. Do the work as if Lucas typed it in this session:
+   - Client websites: follow the client-site-ops runbook (find the repo with `list_repos`, `add_repo` with push access, edit the live HTML, push to main, verify the deploy with curl). Put the live URL in `links`.
+   - Email requests: read the thread, do what it asks, and draft the reply as `mail/<threadId>` for Lucas to send from Jarvis. Send email or messages only if the job text explicitly says send.
+   - Make automations: build them inactive unless the job says to switch them on.
+4. Append short log lines as you go (keep 30 at most).
+5. Finish with one of:
+   - `done`: `result` in 3-6 spoken-style lines (what changed, where), `links`, `finishedAt`.
+   - `needs_input`: one clear `question`. His answer arrives in `messages` and the job is queued again.
+   - `failed`: `result` says why and what he can do.
+6. Send Lucas a one-line push notification when it finishes or needs him.

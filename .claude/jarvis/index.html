@@ -214,6 +214,12 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
 .agt:hover{border-color:var(--acc)}
 .play{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:40px;padding:0 14px;border-radius:999px;background:#1ed760;color:#06140b;font:600 13px var(--sans);text-decoration:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #install{margin-top:8px}
+.clip{display:flex;align-items:center;justify-content:center;width:46px;border:1px solid var(--line2);border-radius:6px;background:rgba(255,255,255,.05);cursor:pointer;font-size:17px}
+.clip:hover{border-color:var(--acc)}
+.atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.achip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:999px;padding:3px 4px 3px 10px;font:400 12px var(--sans);color:var(--ink);max-width:100%}
+.achip i{font-style:normal;color:var(--mute);font-size:11px}
+.achip button{min-width:28px;min-height:28px;border:0;background:none;color:var(--mute);font-size:15px;border-radius:999px}
 @media (max-width:1180px){#app{grid-template-columns:260px minmax(0,1fr) 300px;gap:0 18px}}
 @media (max-width:960px){
   body{overflow:auto}
@@ -299,7 +305,8 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <div class="voice"><button class="talk" id="talk" type="button">Tap to talk</button></div>
       <div class="small">Claude dictation · Jarvis &amp; Astra voices</div>
       <div class="hintt" id="vhint">Tap to talk, then tap again to send. Escape cancels.</div>
-      <form class="askrow" id="askf"><textarea id="q" name="q" rows="1" placeholder="Ask Jarvis…" aria-label="Ask Jarvis or Astra"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
+      <form class="askrow" id="askf"><label class="clip" title="Attach files" aria-label="Attach files">📎<input type="file" id="files" multiple hidden></label><textarea id="q" name="q" rows="1" placeholder="Ask Jarvis…" aria-label="Ask Jarvis or Astra"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
+      <div class="atts" id="att" hidden></div>
       <div class="row2"><button class="link" id="openT2" type="button">Open transcript</button><label class="tog"><input type="checkbox" id="speakAll"> Speak every reply</label></div>
       <div class="note">Everything you tell Jarvis or Astra feeds the brain. Say "Jarvis, give me an update" or "Astra, give me ideas".</div>
     </div>
@@ -347,9 +354,9 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
-let db=null,mcp=null,sample=null,dict=null,tts=null,dictBase='',askAC=null,wq=Promise.resolve();
+let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
 const live=()=>S.mem.filter(m=>!m.archived);
 const write=fn=>(wq=wq.then(fn).catch(e=>{console.warn(e);if(e&&e.code==='quota_exceeded')toast('The brain is full. Archive old memories.')}),wq);
@@ -362,7 +369,8 @@ const AGENTS={
   {id:'scout',name:'Scout',job:'Finds high-fit firms to sell your automations to.'},
   {id:'followup',name:'Follow-ups',job:'Tracks replies, callbacks and who to nudge.'},
   {id:'agenda',name:'Agenda',job:'Builds your day from the calendar, directives and overnight work.'},
-  {id:'memory',name:'Memory',job:'Files everything into the brain and cleans it up every night.'}],
+  {id:'memory',name:'Memory',job:'Files everything into the brain and cleans it up every night.'},
+  {id:'jobs',name:'Jobs',job:'Takes real work off your plate: site edits, builds, email requests, research. Claude Code does it and reports back here.'}],
  astra:[
   {id:'ideas',name:'Idea Lab',job:'Brainstorms new offers and the next big thing.'},
   {id:'autolab',name:'Automation Lab',job:'Designs automations you can sell or run yourself.'},
@@ -372,6 +380,7 @@ const AGENTS={
 };
 const AG=Object.fromEntries([...AGENTS.jarvis.map(a=>[a.id,{...a,persona:'jarvis'}]),...AGENTS.astra.map(a=>[a.id,{...a,persona:'astra'}])]);
 function agentCount(id){switch(id){
+  case 'jobs':return S.jobs.filter(j=>['queued','dispatched','running','needs_input'].includes(j.status)).length;
   case 'inbox':return S.mail.filter(m=>m.status==='open').length;
   case 'scout':return S.leads.filter(l=>l.status==='new').length;
   case 'outreach':return S.leads.filter(l=>l.status==='approved').length;
@@ -380,7 +389,7 @@ function agentCount(id){switch(id){
   case 'content':return S.ideas.filter(i=>i.status==='new'&&i.kind==='content').length;
   case 'radar':return S.wire&&S.wire.items?S.wire.items.length:0;
   default:{const a=S.agents[id];return a&&Number(a.newCount)||0}}}
-function agentBusy(id){return !!(S.running[id]||(S.agents[id]&&S.agents[id].status==='working'&&Date.now()-new Date(S.agents[id].last||0)<2*36e5))}
+function agentBusy(id){if(id==='jobs')return S.jobs.some(j=>j.status==='running');return !!(S.running[id]||(S.agents[id]&&S.agents[id].status==='working'&&Date.now()-new Date(S.agents[id].last||0)<2*36e5))}
 
 /* =============== FX: particle core (interactive) =============== */
 const FX=(()=>{
@@ -709,6 +718,8 @@ const TOOLS=[
    return ((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};return {threadId:t.id,from:n.displayName||m.sender,subject:m.subject,snippet:textOf(m.snippet).slice(0,200),date:m.date,unread:(m.labelIds||[]).includes('UNREAD')}})}},
  {name:'get_overnight_report',description:'What the overnight and daytime shifts (Jarvis and Astra\'s agents) did recently.',inputSchema:{type:'object',properties:{}},execute:()=>S.runs.slice(0,4).map(r=>({shift:r.shift,persona:r.persona,at:r.at,summary:String(r.summary||'').slice(0,1200)}))},
  {name:'get_queues',description:'What is waiting on the user: emails needing a reply (with drafts), new leads to approve, approved leads waiting for the next send, and new ideas.',inputSchema:{type:'object',properties:{}},execute:()=>({emails:S.mail.filter(m=>m.status==='open').slice(0,10).map(m=>({from:m.from,subject:m.subject,why:m.why,draft:String(m.draft||'').slice(0,300)})),newLeads:S.leads.filter(l=>l.status==='new').slice(0,10).map(l=>({firm:l.firm,city:l.city,score:l.score,gap:l.gap})),approvedLeads:S.leads.filter(l=>l.status==='approved').length,ideas:S.ideas.filter(i=>i.status==='new').slice(0,8).map(i=>({title:i.title,kind:i.kind,pitch:String(i.pitch||'').slice(0,200)})),outreach:(S.agents.outreach&&S.agents.outreach.note)||''})},
+ {name:'start_job',description:'Hand real work to Claude Code, which does it end to end and reports back in Jarvis: editing and publishing their client websites, doing what a client asked for in an email, building a Make automation, writing a document or research deliverable, any multi-step task you cannot finish with your own tools here. Write complete instructions: what, which site or client, where the details are (e.g. which email), and what done looks like. Files they attached are included automatically.',inputSchema:{type:'object',properties:{title:{type:'string',description:'Short name, e.g. "PSSC site: finish the services page"'},instructions:{type:'string'}},required:['title','instructions']},execute:async i=>{const j=await createJob(i.title,i.instructions,S.curAttach||[]);return {jobId:j.id,status:j.status,note:j.status==='dispatched'?'Claude Code is picking it up now.':'Queued. It runs as soon as the job runner picks it up.'}}},
+ {name:'get_jobs',description:'Jobs handed to Claude Code: status, progress, results and any question waiting for them.',inputSchema:{type:'object',properties:{}},execute:()=>S.jobs.slice(0,12).map(j=>({title:j.title,status:j.status,result:String(j.result||'').slice(0,500),question:j.question||'',last:(j.log||[]).slice(-1)[0]||null,at:j.at}))},
  {name:'run_agent',description:'Start one of the HQ agents now: inbox (triage email and draft replies), scout (find new leads), ideas (brainstorm offers), autolab (design automations), content (content ideas), radar (AI news), memory (clean up the brain).',inputSchema:{type:'object',properties:{agent:{type:'string',enum:['inbox','scout','ideas','autolab','content','radar','memory']}},required:['agent']},execute:i=>{const id=String(i.agent);if(!AG[id])throw new Error('Unknown agent');setTimeout(()=>runAgent(id),50);return {started:AG[id].name,note:'Running in the background; results appear in its panel.'}}},
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
@@ -717,6 +728,8 @@ function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
   :`You are JARVIS (he/him), ${NAME()}'s AI chief of operations. Voice: crisp, composed and dryly witty, a British butler-engineer in the spirit of Tony Stark's JARVIS: loyal, direct, never fawning. You run the Inbox, Outreach, Scout, Follow-ups, Agenda and Memory agents. ASTRA (she/her) handles strategy, ideas, automation designs, research and content.`}
 function overnightBlock(){const rs=S.runs.filter(r=>Date.now()-new Date(r.at)<36*36e5).slice(0,3);return rs.map(r=>`- ${r.persona||'jarvis'} · ${r.shift||'shift'} · ${new Date(r.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})}: ${String(r.summary||'').slice(0,700)}`).join('\n')||'- No shift has reported yet. Shifts run at 1:37 AM (Astra night lab), 5:41 AM (Jarvis morning ops) and 12:47 PM (inbox sweep).'}
+function jobsBlock(){const a=S.jobs.filter(j=>!['done','cancelled','failed'].includes(j.status)).slice(0,6),d=S.jobs.filter(j=>j.status==='done'&&Date.now()-new Date(j.finishedAt||j.at)<36*36e5).slice(0,4);
+  return [...a.map(j=>`- ${j.title}: ${j.status}${j.question?` (question for them: ${j.question})`:''}`),...d.map(j=>`- DONE ${j.title}: ${String(j.result||'').slice(0,200)}`)].join('\n')||'- none'}
 function queuesBlock(){const m=S.mail.filter(x=>x.status==='open'),l=S.leads.filter(x=>x.status==='new'),ap=S.leads.filter(x=>x.status==='approved'),id=S.ideas.filter(x=>x.status==='new');
   return `Emails waiting: ${m.length}${m.length?' ('+m.slice(0,4).map(x=>`${x.from}: ${x.subject}`).join('; ')+')':''}\nNew leads to approve: ${l.length}; approved and waiting for the next send: ${ap.length}\nNew ideas in the lab: ${id.length}${id.length?' ('+id.slice(0,3).map(x=>x.title).join('; ')+')':''}\nOutreach: ${(S.agents.outreach&&S.agents.outreach.note)||'no report yet'}`}
 function sysPrompt(q,p){
@@ -739,6 +752,10 @@ ${memBlock(q)||'- (brain is empty so far)'}
 WHAT THE SHIFTS DID (overnight and today):
 ${overnightBlock()}
 
+JOBS (Claude Code does these and reports back):
+${jobsBlock()}
+When they ask you to DO something you can't finish with your tools here (fix or update one of their websites, handle what a client asked for in an email, build an automation, produce a deliverable), call start_job with complete instructions, then tell them it's on it. Don't start a job for things you can answer or do here.
+
 WAITING ON THEM:
 ${queuesBlock()}
 
@@ -760,12 +777,15 @@ async function ask(q,opts={}){
   const tier=opts.tier||route(q,p);const via=opts.via||'text';stopSpeak();
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
-  const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:q}];
+  const att=await prepAttachments();S.curAttach=att.list;
+  const qx=q+(att.note?`\n\n${att.note}`:'');
+  const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:qx}];
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
     const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true)}};
     if(useTools&&db)o.tools=TOOLS;
     if(opts.web)o.webSearch=true;
+    if(att.images.length&&!opts.web)o.images=att.images;
     const r=await sample(opts.web?`${q}\n\nWrite for a solo founder running an AI automation agency for small businesses. Plain text, short sections, end with "What to do".`:msgs,o);
     const text=plain(r.text||'');
     showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
@@ -780,8 +800,64 @@ async function ask(q,opts={}){
   }catch(e){
     if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent=(e.text?plain(e.text)+'\n':'')+'(stopped)'}
     else{setState('error');$('#ra').textContent=(e&&e.text?plain(e.text)+'\n\n':'')+errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}
-  }finally{$('#rstop').hidden=true;$('#sendb').disabled=false}
+  }finally{$('#rstop').hidden=true;$('#sendb').disabled=false;S.curAttach=null;clearAttach()}
 }
+
+/* =============== attachments =============== */
+const TEXTY=/^(text\/|application\/(json|xml|javascript|x-javascript|csv))|\.(txt|md|csv|json|html?|css|js|xml)$/i,IMG=/^image\/(png|jpe?g|webp|gif)$/i;
+function renderAttach(){const el=$('#att');el.hidden=!S.attach.length;el.innerHTML=S.attach.map((a,i)=>`<span class="achip">${esc(a.name)}<i>${esc(a.size>1048576?(a.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(a.size/1024))+' KB')}</i><button type="button" data-rm="${i}" aria-label="Remove ${esc(a.name)}">×</button></span>`).join('')}
+function addFiles(files){for(const f of files){if(S.attach.length>=6){toast('Six files at a time');break}if(f.size>32*1048576){toast(`${f.name} is over 32 MB`);continue}S.attach.push({file:f,name:f.name,type:f.type||'application/octet-stream',size:f.size})}renderAttach()}
+function clearAttach(){S.attach=[];renderAttach()}
+async function prepAttachments(){
+  const out={list:[],images:[],note:''};if(!S.attach.length)return out;const notes=[];
+  const canImg=S.limits&&S.limits.images;
+  for(const a of S.attach){const rec={name:a.name,type:a.type,size:a.size};
+    if(assets&&!a.assetId){try{const u=await assets.upload(a.file);a.assetId=u.id;a.url=u.url}catch(e){a.err=e&&e.message||'upload failed'}}
+    if(a.assetId){rec.assetId=a.assetId;rec.url=a.url}
+    if(IMG.test(a.type)&&canImg&&out.images.length<4)out.images.push(a.file);
+    let line=`- ${a.name} (${a.type}, ${Math.round(a.size/1024)} KB)${a.assetId?`, stored as asset ${a.assetId}`:''}${IMG.test(a.type)&&canImg?', image attached for you to see':''}`;
+    if(TEXTY.test(a.type)||TEXTY.test(a.name)){try{const t=(await a.file.text()).slice(0,15000);line+=`\n  CONTENT:\n----\n${t}\n----`}catch(e){}}
+    notes.push(line);out.list.push(rec)}
+  out.note=`ATTACHED FILES (from them):\n${notes.join('\n')}`;return out}
+$('#files').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('#att').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){S.attach.splice(+b.dataset.rm,1);renderAttach()}});
+document.addEventListener('paste',e=>{const fs=[...((e.clipboardData&&e.clipboardData.files)||[])];if(fs.length){addFiles(fs);toast('Attached')}});
+document.addEventListener('dragover',e=>{if([...((e.dataTransfer&&e.dataTransfer.types)||[])].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{const fs=[...((e.dataTransfer&&e.dataTransfer.files)||[])];if(fs.length){e.preventDefault();addFiles(fs);toast('Attached. Now tell Jarvis what to do with it.')}});
+
+/* =============== jobs: Claude Code does the work =============== */
+async function findRunner(){if(S.runner)return S.runner;if(!mcp)return null;try{const r=await mcp.listTools();for(const sv of (r.servers||[])){if((sv.tools||[]).some(t=>t.name==='fire_trigger')){S.runner=sv.server;return sv.server}}}catch(e){}return null}
+async function dispatchJob(id){
+  const trig=S.meta.jobTrigger;if(!trig||!mcp)return 'queued';
+  const server=await findRunner();if(!server)return 'queued';
+  try{await mcp.callTool(server,'fire_trigger',{trigger_id:trig,text:`Jarvis job ${id}`});await write(()=>db.doc('jobs/'+id).update({status:'dispatched',dispatchedAt:nowIso()}));return 'dispatched'}
+  catch(e){await write(()=>db.doc('jobs/'+id).update({note:'Couldn\'t reach Claude Code: '+((e&&e.code)||'error')}));return 'queued'}}
+async function createJob(title,instructions,attach){
+  if(!db)throw new Error('Jobs need the brain store');
+  const ref=db.collection('jobs').doc();const j={title:String(title||'Job').slice(0,120),request:String(instructions||'').slice(0,8000),attachments:(attach||[]).filter(a=>a.assetId).slice(0,6),status:'queued',at:nowIso(),log:[],persona:S.persona,by:'jarvis'};
+  await write(()=>ref.set(j));const st=await dispatchJob(ref.id);FX.burst();return {id:ref.id,status:st}}
+async function jobAction(a,id){const j=S.jobs.find(x=>x.id===id);if(!j)return;
+  if(a==='jcancel'){await write(()=>db.doc('jobs/'+id).update({status:'cancelled',finishedAt:nowIso()}));return}
+  if(a==='jrerun'){await write(()=>db.doc('jobs/'+id).update({status:'queued',note:''}));const st=await dispatchJob(id);toast(st==='dispatched'?'Sent to Claude Code':'Queued');return}
+  if(a==='janswer'){const ta=document.querySelector(`[data-jans="${CSS.escape(id)}"]`);const t=((ta&&ta.value)||'').trim();if(!t){toast('Type your answer');return}
+    const msgs=[...(j.messages||[]),{from:'lucas',text:t.slice(0,2000),at:nowIso()}];await write(()=>db.doc('jobs/'+id).update({messages:msgs,question:'',status:'queued'}));const st=await dispatchJob(id);toast(st==='dispatched'?'Answer sent':'Answer saved; it runs when the job runner picks it up')}}
+async function newJobFromDrawer(){const t=$('#jnew').value.trim();if(!t){toast('Describe the job');return}const att=await prepAttachments();
+  const title=t.split(/[.\n]/)[0].slice(0,80);const j=await createJob(title,t,att.list);$('#jnew').value='';clearAttach();toast(j.status==='dispatched'?'Claude Code is on it':'Job queued')}
+function jobsSnapshot(list){
+  const prev=S.jobSeen;S.jobSeen={};for(const j of list)S.jobSeen[j.id]=j.status;if(!prev)return;
+  for(const j of list){const was=prev[j.id];if(was&&was!==j.status&&(j.status==='done'||j.status==='needs_input'||j.status==='failed')){
+    const line=j.status==='done'?`Done: ${j.title}. ${String(j.result||'').split('\n')[0]}`:j.status==='needs_input'?`Question on ${j.title}: ${j.question||''}`:`Job failed: ${j.title}. ${j.result||''}`;
+    toast(line.slice(0,140));caption(line.slice(0,180));if(S.lastVia==='voice'||$('#speakAll').checked)speak(line,'jarvis')}}}
+function jobCard(j){const st=j.status||'queued',open=['queued','dispatched','running','needs_input'].includes(st);
+  const lab={queued:'Queued',dispatched:'Sent to Claude Code',running:'Working',needs_input:'Needs you',done:'Done',failed:'Failed',cancelled:'Cancelled'}[st]||st;
+  return `<div class="card"><div class="h"><span>${esc(j.title)}</span><span class="tagx">${esc(lab)}</span></div><div class="s">${esc(ago(j.at))}${j.finishedAt?` · finished ${esc(ago(j.finishedAt))}`:''}</div>
+  <details><summary class="s" style="cursor:pointer">The ask</summary><p style="white-space:pre-wrap">${esc(j.request||'')}</p></details>
+  ${(j.attachments||[]).map(a=>`<a class="s" style="display:block" href="/_blob/${encodeURIComponent(a.assetId)}" target="_blank" rel="noopener">📎 ${esc(a.name)}</a>`).join('')}
+  ${(j.log||[]).slice(-5).map(l=>`<div class="s">· ${esc((l&&l.text)||l)}</div>`).join('')}
+  ${j.result?`<p style="white-space:pre-wrap">${esc(j.result)}</p>`:''}${(j.links||[]).filter(l=>/^https:\/\//.test(l.url||'')).map(l=>`<a style="display:block;font:12.5px var(--sans)" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||l.url)}</a>`).join('')}
+  ${j.note?`<div class="s">${esc(j.note)}</div>`:''}
+  ${st==='needs_input'?`<p><b>${esc(j.question||'')}</b></p><textarea class="inp" rows="3" data-jans="${esc(j.id)}" aria-label="Your answer"></textarea>`:''}
+  <div class="brow">${st==='needs_input'?`<button class="btn p" type="button" data-act="janswer" data-id="${esc(j.id)}">Send answer</button>`:''}${open?`<button class="btn" type="button" data-act="jcancel" data-id="${esc(j.id)}">Cancel</button>`:''}${st==='queued'||st==='failed'?`<button class="btn" type="button" data-act="jrerun" data-id="${esc(j.id)}">${st==='failed'?'Try again':'Send now'}</button>`:''}</div></div>`}
 
 /* =============== agent runs (in the page; the shifts run them on a schedule too) =============== */
 async function setAgent(id,patch){S.agents[id]={...(S.agents[id]||{}),...patch};if(S.drawer==='agent'&&S.agentId===id)renderDrawer();if(db)await write(()=>db.doc('agents/'+id).set({...S.agents[id]}))}
@@ -840,6 +916,7 @@ async function specIdea(id){const it=S.ideas.find(x=>x.id===id);if(!it||!sample)
 async function runAgent(id){
   const a=AG[id];if(!a||S.running[id])return;
   if(a.persona!==S.persona)setPersona(a.persona);
+  if(id==='jobs'){openAgent(id);setTimeout(()=>$('#jnew')&&$('#jnew').focus(),60);return}
   if(id==='outreach'){openAgent(id);toast('Outreach sends through Make in the 5:41 AM shift. Approve leads here.');return}
   if(id==='memory'){consolidate(true);return}
   if(id==='radar'){refreshWire(true);openAgent(id);return}
@@ -1033,6 +1110,11 @@ function agentBody(id){
   if(id==='radar'){return `<h3>AI wire</h3>${(S.wire&&S.wire.items||[]).map(w=>`<div class="card"><div class="h"><span>${esc(w.title)}</span></div>${w.why?`<p>${esc(w.why)}</p>`:''}${/^https:\/\//.test(w.url||'')?`<a href="${esc(w.url)}" target="_blank" rel="noopener" style="font:12px var(--sans)">Source</a>`:''}</div>`).join('')||'<p class="note">Run it to scan the news.</p>'}`}
   if(id==='memory'){return `<h3>Brain</h3><p class="note">${live().length} memories · v${S.meta.version||1}${S.meta.consolidatedAt?` · cleaned ${ago(S.meta.consolidatedAt)}`:''}${S.inbox.length?` · ${S.inbox.length} notes waiting to be filed`:''}</p><div class="brow"><button class="btn" type="button" data-act="openbrain">Open the brain</button></div>`}
   if(id==='strategy'){const r=S.reports.find(x=>/weekly review/i.test(x.title||''));return r?`<h3>${esc(r.title)} · ${esc(ago(r.at))}</h3><div class="prof" style="background:none">${esc(r.text)}</div>`:'<p class="note">No review yet. Run it on Sundays.</p>'}
+  if(id==='jobs'){const runner=!!S.meta.jobTrigger;
+    return `<h3>New job</h3><textarea class="inp" id="jnew" rows="4" placeholder="e.g. Finish the PSSC site: add the services section from the attached doc, then publish it."></textarea>
+    <div class="brow"><button class="btn p" type="button" data-act="jstart">Start job</button><span class="note">Attach files with the 📎 next to the ask box first.</span></div>
+    ${runner?'':'<p class="note">The job runner isn\'t switched on yet, so new jobs wait in the queue. To run them now, tell Claude Code: "run my Jarvis jobs".</p>'}
+    <h3>Jobs</h3>${S.jobs.filter(j=>j.status!=='cancelled').slice(0,25).map(jobCard).join('')||'<p class="note">No jobs yet. Tell Jarvis what you need done, by voice or text.</p>'}`}
   if(id==='agenda'){const r=S.runs.find(x=>x.shift==='morning');return r?`<h3>This morning's report · ${esc(hm(new Date(r.at)))}</h3><div class="prof" style="background:none">${esc(r.summary||'')}</div>`:'<p class="note">The 5:41 AM shift writes this every morning. Tap Run now for a live update.</p>'}
   return '';
 }
@@ -1058,7 +1140,7 @@ function renderDrawer(){
     const id=S.agentId,a=AG[id],s=S.agents[id]||{},busy=agentBusy(id);
     $('#drT').textContent=a.name.toUpperCase();$('#drS').textContent=`${a.persona==='astra'?'Astra':'Jarvis'}'s agent · ${busy?'working':'idle'}${s.last?` · last run ${ago(s.last)}`:''}`;
     B.innerHTML=`<p class="job">${esc(a.job)}</p>${s.note?`<div class="prof">${esc(s.note)}</div>`:''}${s.items&&s.items.length?`<h3>From the last shift</h3>${itemsList(s.items)}`:''}
-      <div class="brow">${id==='outreach'?'':`<button class="btn p" type="button" data-act="run" data-id="${id}"${busy?' disabled':''}>${busy?'Working…':'Run now'}</button>`}<button class="btn" type="button" data-act="hq">All agents</button></div>${agentBody(id)}`;
+      <div class="brow">${id==='outreach'||id==='jobs'?'':`<button class="btn p" type="button" data-act="run" data-id="${id}"${busy?' disabled':''}>${busy?'Working…':'Run now'}</button>`}<button class="btn" type="button" data-act="hq">All agents</button></div>${agentBody(id)}`;
   }else if(k==='hq'){
     $('#drT').textContent='HQ';$('#drS').textContent='Jarvis runs operations · Astra runs strategy';
     const tile=a=>{const s=S.agents[a.id]||{},c=agentCount(a.id),busy=agentBusy(a.id);return `<button class="agt" type="button" data-agent="${a.id}"><b>${esc(a.name)}${c?` <i>${c}</i>`:''}</b><span>${busy?'working…':s.last?'ran '+esc(ago(s.last)):'not run yet'}</span><span class="j">${esc(a.job)}</span></button>`};
@@ -1113,6 +1195,8 @@ $('#drB').addEventListener('click',async e=>{
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
   const b=e.target.closest('button[data-act]');if(!b)return;const id=b.dataset.id,a=b.dataset.act;
   if(a==='run')runAgent(id);
+  else if(a==='jstart')newJobFromDrawer();
+  else if(a==='jcancel'||a==='jrerun'||a==='janswer')jobAction(a,id);
   else if(a==='hq')openDrawer('hq');
   else if(a==='openbrain')openDrawer('brain');
   else if(a==='send'||a==='gdraft'||a==='dismiss')mailAction(a,id,b);
@@ -1224,10 +1308,12 @@ else{
     on(d.collection('runs').orderBy('at','desc').limit(20),s=>{S.runs=s.docs.map(x=>({id:x.id,...x.data()}));renderOvernight();if(S.drawer==='hq'||S.drawer==='agent')renderDrawer()});
     on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
     on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer()});
   }).catch(()=>{});
   C.use('mcp').then(m=>{mcp=m;if(!m){S.calErr='Calendar isn\'t available in this view.';renderToday();renderSched();return}startCal();loadUnread()}).catch(()=>{});
   C.use('sample').then(async s=>{sample=s;if(!s){$('#vhint').textContent='Claude isn\'t available in this view, so Jarvis can\'t answer here.';return}try{S.limits=await s.limits()}catch(e){}maybeAuto()}).catch(()=>{});
+  C.use('assets').then(a=>{assets=a}).catch(()=>{});
   C.use('tts').then(t=>{tts=t;if(!t)return;t.onState(({state})=>{if(state==='speaking')setState('speaking');else if(S.state==='speaking')setState('idle')})}).catch(()=>{});
   C.use('dictation').then(d=>{dict=d;
     if(!d){$('#stVoice').textContent='Voice · output only';$('#vhint').textContent='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Tap-to-talk works in the Claude desktop app and Chrome.';return}
