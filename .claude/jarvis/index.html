@@ -582,7 +582,7 @@ const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','Geo
   astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',neural:'bf_emma',speed:1.0,pitch:1.04,rate:1.0}};
 const NVOICES={jarvis:[['bm_george','George · British'],['bm_fable','Fable · British'],['bm_lewis','Lewis · British']],
   astra:[['bf_emma','Emma · British'],['af_heart','Heart · American']]};
-const ENGN={eleven:'ElevenLabs voice',neural:'on-device voice',claude:'Claude voice',web:'system voice'};
+const ENGN={fish:'Fish Audio voice',eleven:'ElevenLabs voice',neural:'on-device voice',claude:'Claude voice',web:'system voice'};
 // Ears: in the installed app Jarvis listens on this PC. The speech model and runtime aren't part of the page;
 // the app downloads them once (Hugging Face, jsDelivr) into ~/.jarvis-voice with its file access, and reads them from there.
 // The on-device neural voice (voice/tts-worker.js) stays off: it is slow to start on most PCs.
@@ -660,7 +660,7 @@ const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,e
   // instant replies: short phrases rendered once in each persona's voice, played the moment they're needed
   acks:{},ackWait:{},ackLast:{},
   nvKey(p,t){return neuralVoice(p)+'|'+t},
-  ackKey(p,t){return XI.primary()?'xi:'+XI.pick(p)+'|'+t:this.nvKey(p,t)},
+  ackKey(p,t){return FISH.primary()?'xi:'+FISH.pick(p)+'|'+t:XI.primary()?'xi:'+XI.pick(p)+'|'+t:this.nvKey(p,t)},
   hasAcks(p,kind){return ACKS[p][kind].some(t=>this.acks[this.ackKey(p,t)])},
   async renderAcks(){if(this.ackBusy)return;this.ackBusy=true;try{for(const p of ['jarvis','astra'])for(const k in ACKS[p])for(const t of ACKS[p][k]){const key=this.nvKey(p,t);if(this.acks[key]||!this.w)continue;
       await new Promise(res=>{this.ackWait[key]=res;this.w.postMessage({type:'render',key,text:t,voice:neuralVoice(p),speed:vSpeed(p)});setTimeout(res,30000)})}}finally{this.ackBusy=false}},
@@ -695,9 +695,10 @@ const NOACK=/^(?:pause|stop the music|resume|unpause|next|skip|previous|go back|
 const hsh=t=>([...String(t)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7)>>>0).toString(36);
 /* speak while Claude is still writing: whole sentences go to the voice as soon as they are complete */
 function voiceStream(p){const ord=engineOrder(),eng=ord[0];
-  const nvOk=()=>ord.includes('neural')&&NV.ready&&NV.w;if(!(eng==='eleven'&&XI.ok())&&!(eng==='neural'&&nvOk()))return null;
+  const nvOk=()=>ord.includes('neural')&&NV.ready&&NV.w;if(!(eng==='eleven'&&XI.ok())&&!(eng==='fish'&&FISH.ok())&&!(eng==='neural'&&nvOk()))return null;
   stopSpeak();const id=S.speakId=(S.speakId||0)+1;let sent=0,all='',used='neural',h=null;
   const onStart=()=>{if(id===S.speakId){setState('speaking');VX.speaking(true)}};
+  if(eng==='fish'){h=FISH.open(p,onStart);used='fish'}
   if(eng==='eleven'){h=XI.open(p,onStart);used='eleven'}
   if(!h&&nvOk()){h=NV.open(neuralVoice(p),vSpeed(p),onStart);used='neural'}
   if(!h)return null;
@@ -720,9 +721,9 @@ function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[
 // legacy drawer option: a saved claude:/system voice name picks that engine first
 function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
   if(pref!=='auto')out.push(pref);
-  const nvOn=NEURAL()&&(NV.ready||NV.loading);for(const e of ['eleven',...(nvOn?['neural','claude','web']:['claude','web','neural'])])if(!out.includes(e))out.push(e);
+  const nvOn=NEURAL()&&(NV.ready||NV.loading);for(const e of ['fish','eleven',...(nvOn?['neural','claude','web']:['claude','web','neural'])])if(!out.includes(e))out.push(e);
   if(inApp()&&nvOn&&pref!=='web'){const i=out.indexOf('web');if(i>=0)out.splice(i,1)}
-  return out.filter(e=>e==='eleven'?XI.ok():e==='neural'?NEURAL()&&(NV.ready||NV.loading):e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
+  return out.filter(e=>e==='fish'?FISH.ok():e==='eleven'?XI.ok():e==='neural'?NEURAL()&&(NV.ready||NV.loading):e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
 function pickVoice(p){const e=engineOrder()[0];if(!e)return null;return e==='web'?{engine:'web',v:pickWeb(p)}:{engine:e,voice:e==='claude'?claudeVoice(p):neuralVoice(p)}}
 function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
 function speechText(text){return plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>|`]/g,'').replace(/\s+/g,' ').trim().slice(0,2400)}
@@ -740,11 +741,11 @@ async function speakNeural(t,p,id){for(let i=0;i<180&&NV.loading&&!NV.ready&&id=
 async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;S.lastSpoken=t;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
   const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
-  for(const e of order){if(id!==S.speakId)return used;const ok=e==='eleven'?await XI.speak(t,p,id).catch(()=>false):e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
+  for(const e of order){if(id!==S.speakId)return used;const ok=e==='fish'?await FISH.speak(t,p,id).catch(()=>false):e==='eleven'?await XI.speak(t,p,id).catch(()=>false):e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
   if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&(/\?\s*$/.test(t)||S.convo))VX.follow(p)}
   if(!used&&id===S.speakId){if(NEURAL()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
   return used}
-function stopSpeak(){S.speakId=(S.speakId||0)+1;XI.stop();try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
+function stopSpeak(){S.speakId=(S.speakId||0)+1;XI.stop();FISH.stop();try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
 async function soundCheck(){const out=[];const c=audioCtx();
   out.push(['Speakers',c&&c.state==='running'&&tone([523,659,784],.13,.14)?'A three-note chime just played. If you didn\'t hear it, check the volume and output device.':'This view blocked audio until you click in it. Click once, then run the check again.']);
   out.push(['On-device voice',NV.ready?'Ready':NV.loading?`Downloading · ${NV.pct}%`:NV.err?'Didn\'t load: '+NV.err:'Not set up yet']);
@@ -904,6 +905,31 @@ const XI={key:null,voices:[],dead:false,src:null,
         let have=false;try{have=(await desk.fs.stat(f)).size>500}catch(e){}
         if(!have&&await this.tts(t,vid,f,'-ack')!==200)continue;try{NV.acks[key]=trimBuf(await this.decode(f),.01,.06)}catch(e){}}}}finally{this.ackBusy=false}},
   stop(){try{this.src&&this.src.stop()}catch(e){}(this.srcs||[]).forEach(s=>{try{s.stop()}catch(e){}});this.srcs=[];this.src=null;this.rid=(this.rid||0)+1}};
+/* Fish Audio voice: same streaming, cached instant replies and fallback as ElevenLabs. The key and the voice IDs
+   stay on this PC (~/.jarvis-voice); curl sends them, so they never pass through the page or Jarvis's database. */
+const fishId=v=>{const m=String(v||'').match(/[0-9a-f]{32}/i);return m?m[0].toLowerCase():''};
+const FISH={...XI,key:null,voices:[],dead:false,src:null,srcs:[],rid:0,ackBusy:false,lastErr:'',cfg:{},
+  ok(){return EARS()&&!!this.key&&!!this.pick('jarvis')&&!this.dead&&(S.perm||{})['full-access']==='granted'},
+  async load(){if(!EARS())return;try{this.key=(await desk.fs.readFile(await voicePath('fish.key'),'utf8')).trim()||null}catch(e){this.key=null}
+    try{this.cfg=JSON.parse(await desk.fs.readFile(await voicePath('fish.json'),'utf8'))||{}}catch(e){this.cfg={}}if(this.ok())this.renderAcks().catch(()=>{});renderVoiceUI()},
+  async curl(args,out){const win=S.vsep==='\\';const hdr=await voicePath('fish.hdr');
+    const r=await desk.childProcess.exec(`${win?'curl.exe':'curl'} -s -o "${out}" -w "%{http_code}" -H @"${hdr}" ${args}`,{timeout:60000});return Number(String(r.stdout||'').trim().slice(-3))||0},
+  async save(k,jv,av,model){const dir=await voicePath('');await desk.fs.mkdir(dir,{recursive:true}).catch(()=>{});
+    if(k!=null){k=String(k).trim();await desk.fs.writeFile(await voicePath('fish.key'),k,'utf8');await desk.fs.writeFile(await voicePath('fish.hdr'),k?'Authorization: Bearer '+k+'\n':'','utf8');this.key=k||null}
+    this.cfg={...this.cfg,...(jv!=null?{jarvis:fishId(jv)}:{}),...(av!=null?{astra:fishId(av)}:{}),...(model?{model}:{})};await desk.fs.writeFile(await voicePath('fish.json'),JSON.stringify(this.cfg),'utf8');
+    this.dead=false;this.lastErr='';for(const k2 of Object.keys(NV.acks))if(k2.startsWith('xi:'))delete NV.acks[k2];
+    if(this.key&&this.pick('jarvis')){const out=await voicePath('fish-test.mp3');const code=await this.tts('Fish Audio is on.',this.pick('jarvis'),out,'-test');
+      toast(code===200?'Fish Audio on. Jarvis speaks with it until the credit runs out.':`Fish Audio didn't take it (${this.lastErr||code}). Check the key and voice ID.`);if(code===200)this.renderAcks().catch(()=>{})}
+    renderDrawer()},
+  async listVoices(){return 0},
+  pick(p){return (this.cfg&&(this.cfg[p]||(p==='astra'?'':this.cfg.jarvis)))||''},
+  primary(){return this.ok()&&engineOrder()[0]==='fish'},
+  async tts(t,vid,out,tag){const req=await voicePath(`fish-req${tag||''}.json`);
+    await desk.fs.writeFile(req,JSON.stringify({text:t.slice(0,1500),reference_id:vid,format:'mp3',mp3_bitrate:128,latency:'balanced',normalize:true,chunk_length:200}),'utf8');
+    const code=await this.curl(`-X POST -H "Content-Type: application/json" -H "model: ${(this.cfg&&this.cfg.model)||'s1'}" --data-binary @"${req}" "https://api.fish.audio/v1/tts"`,out);
+    if(code!==200){let why='';try{why=await desk.fs.readFile(out,'utf8')}catch(e){}this.lastErr=(code+' '+why.replace(/\s+/g,' ')).slice(0,180);
+      if(code===401||code===402||/balance|credit|quota|insufficient|payment/i.test(why)){if(!this.dead)toast('Fish Audio is out of credit or refused the key. Back to the British voice.');this.dead=true}}
+    return code}};
 /* =============== on this PC: instant commands, timers, open apps and sites, look at the screen =============== */
 // Things that need no thinking are done here at once, without a round trip to Claude.
 const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,'forty-five':45,fifty:50,sixty:60,ninety:90};
@@ -2378,6 +2404,10 @@ function renderDrawer(){
     const st=x=>x.ready?'Ready':x.loading?`Downloading · ${x.pct||0}%`:x.err?esc(x.err):'Not set up';
     const chk=S.voiceCheck?`<div class="vchk">${S.voiceCheck.out.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}${'used' in S.voiceCheck?`<b>Result</b><span>${S.voiceCheck.used?'Spoke with the '+esc(ENGN[S.voiceCheck.used]):'Nothing could play'}</span>`:''}</div>`:'';
     B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
+      ${EARS()?`<h3>Fish Audio</h3>${FISH.key?`<div class="vchk"><b>Status</b><span>${FISH.dead?'Out of credit or key refused: using the free British voice':FISH.pick('jarvis')?'On: Jarvis speaks with Fish Audio'+(FISH.pick('astra')?' and so does Astra':' (Astra keeps her own voice until you give her one)'):'Key saved: add a voice ID for Jarvis'}${FISH.lastErr?' · last error: '+esc(FISH.lastErr):''}</span></div>`:`<p class="note">Paste your Fish Audio API key (fish.audio → API keys) and the voice you want: open the voice on fish.audio and paste its page link or ID. Saved only on this PC.</p>`}
+        <div class="brow"><input class="inp" id="fishkey" type="password" autocomplete="off" placeholder="${FISH.key?'API key (saved)':'Fish Audio API key'}" style="flex:1"></div>
+        <div class="brow"><input class="inp" id="fishj" autocomplete="off" placeholder="Jarvis voice: link or ID" value="${esc(FISH.pick('jarvis'))}" style="flex:1"><input class="inp" id="fisha" autocomplete="off" placeholder="Astra voice (optional)" value="${esc(FISH.cfg&&FISH.cfg.astra||'')}" style="flex:1"></div>
+        <div class="brow"><select class="inp" id="fishm" aria-label="Fish Audio model">${['s1','s2-pro'].map(m=>`<option value="${m}"${((FISH.cfg&&FISH.cfg.model)||'s1')===m?' selected':''}>Model ${m}</option>`).join('')}</select><button class="btn p" type="button" data-act="fishsave">Save and test</button>${FISH.key?'<button class="btn" type="button" data-act="fishoff">Remove key</button>':''}</div>`:''}
       ${EARS()?`<h3>ElevenLabs</h3>${XI.key?`<div class="vchk"><b>Status</b><span>${XI.dead?'Out of credits or key refused: using the free British voice':'On: Jarvis and Astra speak with ElevenLabs until the credits run out'}</span></div>${['jarvis','astra'].map(p=>`<label class="note">${p==='astra'?'Astra':'Jarvis'}</label><select class="inp" data-xivoice="${p}" aria-label="${p} ElevenLabs voice">${XI.voices.map(v=>`<option value="${esc(v.id)}"${XI.pick(p)===v.id?' selected':''}>${esc(v.name)}${v.accent?' · '+esc(v.accent):''}</option>`).join('')}</select>`).join('')}<div class="brow"><button class="btn" type="button" data-act="xioff">Remove key</button></div>`
         :`<p class="note">Paste your ElevenLabs API key (elevenlabs.io → Developers → API keys). It's saved only on this PC, never in Jarvis's database. Free plan: about 10 minutes of speech a month; when it runs out Jarvis switches back to the free British voice.</p><div class="brow"><input class="inp" id="xikey" type="password" autocomplete="off" placeholder="ElevenLabs API key" style="flex:1"><button class="btn p" type="button" data-act="xisave">Save</button></div>`}`:''}
       ${EARS()?`<h3>Spotify on your TV</h3>${SPOT.ready()?`<div class="vchk"><b>Status</b><span>Connected${SPOT.devices.length?' · devices: '+esc(SPOT.devices.map(d=>d.name).join(', ')):''}</span></div><div class="brow"><button class="btn" type="button" data-act="spdev">Refresh devices</button><button class="btn" type="button" data-act="spoff">Disconnect</button></div>${SPOT.oldScopes()?`<p class="note">Reconnect once so Jarvis can find your private playlists and Liked Songs by name.</p><div class="brow"><button class="btn p" type="button" data-act="spre">Reconnect Spotify</button></div>`:''}`
@@ -2387,7 +2417,7 @@ function renderDrawer(){
         :`<p class="note">Lets Jarvis turn the TV on and open Spotify on it by himself. One time: turn the TV on. On the TV, turn on Quick Start+ and "Turn on via Wi-Fi" (Settings → General → Devices → TV Management or Mobile TV On; the names vary by year). Then press Set up and accept the prompt on the TV.</p>`}
         <div class="brow"><input class="inp" id="tvip" autocomplete="off" placeholder="TV IP address (optional)" style="flex:1"><button class="btn${LGTV.ready()?'':' p'}" type="button" data-act="tvsetup"${LGTV.busy?' disabled':''}>${LGTV.busy?'Working…':LGTV.ready()?'Pair again':'Set up'}</button></div>
         ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
-      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: Fish Audio or ElevenLabs (if set), then the British voice, then Claude, then system'],['fish','Fish Audio'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${LAT.list.length?`<div class="vchk"><b>Speed</b><span>${esc(LAT.summary())}</span></div>`:''}
       <h3>Jarvis's brain</h3><select class="inp" id="vbrain" aria-label="Model for answers">${[['default','Sonnet: smart and quick (recommended)'],['complex','Opus: smartest, a little slower'],['quick','Haiku: fastest, more mistakes']].map(([v,n])=>`<option value="${v}"${(S.meta.brainTier||'default')===v?' selected':''}>${n}</option>`).join('')}</select>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vwake"${S.meta.wakeReply==='voice'?' checked':''}> Say "Yes, boss?" when you only say his name (off: a quick chime, like Siri, so you can talk straight away)</label>
@@ -2477,6 +2507,8 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='spoff'){SPOT.cfg={};SPOT.save().then(renderDrawer)}
   else if(a==='xisave'){const k=$('#xikey').value;$('#xikey').value='';if(k.trim())XI.save(k).catch(e=>toast('Couldn\'t save the key: '+(e.message||e)))}
   else if(a==='xioff'){XI.save('').catch(()=>{})}
+  else if(a==='fishsave'){const k=$('#fishkey').value.trim();$('#fishkey').value='';FISH.save(k||null,$('#fishj').value,$('#fisha').value,$('#fishm').value).catch(e=>toast('Couldn\'t save Fish Audio: '+(e.message||e)))}
+  else if(a==='fishoff'){FISH.save('',null,null,null).catch(()=>{})}
   else if(a==='micagain'){VX.err='';S.micDiag='';VX.handsFree(true).then(ok=>{if(ok){VX.load();toast('Mic on. Say "Jarvis".')}else toast(VX.err)});renderDrawer()}
   else if(a==='vperm'){desk.permissions.manage().catch(()=>{})}
   else if(a==='vtest'){const p=id;speak(p==='astra'?'Hi, I\'m Astra. Ideas, automations and the big picture are mine.':'Good evening. Jarvis here. Your inbox, outreach and schedule are handled.',p)}
@@ -2630,8 +2662,8 @@ else{
   C.use('desktop').then(async d=>{if(!d)return;desk=d;
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
-      const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted')XI.load();if(!EARS()||!S.meta.voiceSetup)return;
-        const fa=await ensureFA();if(fa){XI.load();SPOT.load();LGTV.load();regShortcut();setTimeout(()=>{if(S.vsep==='\\')PCCTL.start().catch(()=>{})},8000)}// warm the PC helper so the first command is instant too
+      const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted'){XI.load();FISH.load()}if(!EARS()||!S.meta.voiceSetup)return;
+        const fa=await ensureFA();if(fa){XI.load();FISH.load();SPOT.load();LGTV.load();regShortcut();setTimeout(()=>{if(S.vsep==='\\')PCCTL.start().catch(()=>{})},8000)}// warm the PC helper so the first command is instant too
         if(S.meta.earsMode!=='remote'){if(!fa){VX.err='Jarvis needs Full access to use his ears: click Allow when the Claude app asks, or turn it on under Voices → App permissions.';renderVoiceUI();return}
           const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
         VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}

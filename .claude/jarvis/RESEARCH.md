@@ -86,5 +86,5 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] Siri-style wake chime; spoken "Yes, boss?" muted the mic and cut off questions
 - [x] Voice prompt: answer what was meant despite mishearings; never claim an action without a tool result
 - [x] Spotify 403 was always reported as "Premium only": now retries on the device and gives Spotify's reason
-- [ ] Fish Audio as a voice option (like ElevenLabs, key on his PC): waiting on Lucas's yes
+- [x] Fish Audio as a voice option (Lucas said yes): key and voice IDs on his PC, streams, cached instant replies, falls back on 402
 - [ ] Check `sys/latency` and `brain/meta.earsGpu`/`earsGpuWhy` after he uses this build
