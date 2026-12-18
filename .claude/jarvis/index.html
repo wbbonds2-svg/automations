@@ -735,11 +735,11 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
     if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=2){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
   async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
-    if(!WINEARS.p&&!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
+    if(!WINEARS.p&&!WINMIC.p&&!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
     clearTimeout(this.pttT);this.pttT=setTimeout(()=>{if(this.mode==='ptt')this.stopPTT()},20000)},
   stopPTT(){if(this.mode==='ptt'&&this.w)this.w.postMessage({type:'flush'})},
-  endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree&&!WINEARS.p)this.close();if(S.state==='listening')setState('idle');renderTalk()},
-  async handsFree(on){if(on){await ensureFA();if(!this.ready)this.load();if(!(await this.mic())){if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
+  endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree&&!WINEARS.p&&!WINMIC.p)this.close();if(S.state==='listening')setState('idle');renderTalk()},
+  async handsFree(on){if(on){await ensureFA();if(!this.ready)this.load();if(!(await this.mic())){if(WINMIC.can()&&await WINMIC.start()){this.err='';this.setMode('wake');renderVoiceUI();toast('Listening. Say "Jarvis".');return true}if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();WINMIC.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
 function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
 async function micDiag(){try{S.micPerm=(await navigator.permissions.query({name:'microphone'})).state}catch(e){S.micPerm='n/a'}try{S.micCount=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').length}catch(e){S.micCount='?'}renderVoiceUI()}
@@ -763,6 +763,22 @@ const XI={key:null,voices:[],dead:false,src:null,
     if(id!==S.speakId)return true;const c=audioCtx();if(!c)return false;const b=await desk.fs.readFile(out);const buf=await c.decodeAudioData(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
     if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start()})},
   stop(){try{this.src&&this.src.stop()}catch(e){}this.src=null}};
+/* Windows mic: the Claude app won't give its installed apps the microphone, so the app records it with a small
+   PowerShell helper (voice/winmic.ps1, Windows' own waveIn API) and feeds 16 kHz audio to the on-device engine. */
+function b64pcm(b){const bin=atob(b),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return f}
+const WINMIC={p:null,buf:'',acc:new Float32Array(0),err:'',
+  can(){return EARS()&&S.vsep==='\\'&&(S.perm||{})['full-access']==='granted'},
+  feed(f){const a=new Float32Array(this.acc.length+f.length);a.set(this.acc);a.set(f,this.acc.length);let o=0;for(;o+512<=a.length;o+=512)VX.frame(a.slice(o,o+512));this.acc=a.slice(o)},
+  async start(){if(this.p)return true;this.err='';
+    try{const src=await (await fetch(new URL('voice/winmic.ps1',location.href))).text();const path=await voicePath('winmic.ps1');await desk.fs.writeFile(path,src,'utf8');
+      this.p=desk.childProcess.spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path])}catch(e){this.err=String(e&&e.message||e);return false}
+    return await new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};setTimeout(()=>fin(!!S.winMic),15000);
+      this.p.stdout.on('data',c=>{this.buf+=c;let i;while((i=this.buf.indexOf('\n'))>=0){const line=this.buf.slice(0,i).trim();this.buf=this.buf.slice(i+1);
+        if(line.startsWith('A:'))this.feed(b64pcm(line.slice(2)));else if(line==='READY'){S.winMic=true;renderVoiceUI();fin(true)}}});
+      this.p.stderr.on('data',c=>{this.err=(this.err+c).slice(-300);renderVoiceUI()});
+      this.p.on('error',e=>{this.err=String(e&&e.message||e);this.p=null;S.winMic=false;renderVoiceUI();fin(false)});
+      this.p.on('exit',()=>{this.p=null;S.winMic=false;renderVoiceUI();fin(false)})})},
+  stop(){if(this.p){this.p.kill().catch(()=>{});this.p=null;S.winMic=false}}};
 /* Windows ears: when the Claude app won't give this window the mic, Windows' own speech recognizer listens
    in a PowerShell process the app starts (needs Full access; Windows: "Let desktop apps access your microphone"). */
 const WINEARS={p:null,buf:'',err:'',
@@ -789,7 +805,7 @@ async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}VX.err='';
   try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){S.vdl=null;VX.err=String(e&&e.message||e);renderVoiceUI();toast(VX.err);return}
   S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true,earsMode:'disk'});VX.load();NV.start();
   // download first, mic last: if Windows blocks the mic, everything else is ready and "Try the mic again" finishes it
-  if(!(await VX.mic())&&!(WINEARS.can()&&WINEARS.start())){renderVoiceUI();toast(VX.err);return}VX.err='';VX.setMode('wake');renderVoiceUI();
+  if(!(await VX.mic())&&!(WINMIC.can()&&await WINMIC.start())&&!(WINEARS.can()&&WINEARS.start())){renderVoiceUI();toast(VX.err);return}VX.err='';VX.setMode('wake');renderVoiceUI();
   toast('Ears on. Say "Hey Jarvis" any time the app is open.');speak('Ears on. Say my name whenever you need me.','jarvis')}
 async function regShortcut(){if(!desk||!desk.globalShortcut||S.shortcutOn)return;try{const st=await desk.permissions.state('shortcuts');if(st!=='granted')return;
   S.shortcutOn=await desk.globalShortcut.register('Control+Shift+J',()=>{desk.window.show().catch(()=>{});talk()})}catch(e){}}
@@ -804,7 +820,7 @@ function renderVoiceUI(){
   if(app&&!EARS()){hint=S.voiceTyping?'Listening through Windows voice typing. Talk, then pause: Jarvis sends it and answers out loud.':'Tap to talk, then press Windows + H and speak. Jarvis sends it when you pause and answers out loud. Ctrl+Shift+J works from anywhere.';st=S.voiceTyping?'Voice · listening':'Voice · ready'}
   else if(app){
     if(S.vdl)hint=`Downloading Jarvis's ears to this PC, once · ${S.vdl.done}/${S.vdl.total} files`;else if(VX.err)hint=VX.err;else if(VX.needGesture&&VX.stream)hint='Click anywhere in Jarvis once to start listening.';else if(VX.loading||NV.loading)hint=`Downloading voice models once, then they live on this computer · ${[dl(VX,'ears'),dl(NV,'voice')].filter(Boolean).join(' · ')}`;
-    else if(S.winEars&&VX.mode==='wake')hint='Hands-free through Windows speech: say "Jarvis" or "Astra", then your request.';else if(VX.mode==='wake')hint='Hands-free: say "Jarvis" or "Astra" and then your request. Ctrl+Shift+J or tap to talk also works.';
+    else if(S.winMic&&VX.mode==='wake')hint='Hands-free: say "Jarvis" or "Astra", then your request. Jarvis records the mic itself.';else if(S.winEars&&VX.mode==='wake')hint='Hands-free through Windows speech: say "Jarvis" or "Astra", then your request.';else if(VX.mode==='wake')hint='Hands-free: say "Jarvis" or "Astra" and then your request. Ctrl+Shift+J or tap to talk also works.';
     else if(VX.ready)hint='Tap to talk. Turn on hands-free to just say "Jarvis".';
     st=S.vdl?'Voice · downloading':VX.loading?'Voice · starting':VX.mode==='wake'?'Voice · hands-free':VX.ready?'Voice · ready':S.meta.voiceSetup?'Voice · starting':'Voice · set up';
   }else if(!dict){st='Voice · output only';hint='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Hands-free voice works in the installed Jarvis app.'}
@@ -1037,7 +1053,7 @@ async function ask(q,opts={}){
   const p=opts.persona||S.persona;if(p!==S.persona)setPersona(p);
   if(!sample){showResp(q,'Jarvis needs Claude, which isn\'t available in this view. Open this page on claude.ai.','');return}
   if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;
-  const tier=opts.tier||route(q,p);const via=opts.via||'text';stopSpeak();
+  const via=opts.via||'text';const tier=opts.tier||(via==='voice'&&route(q,p)!=='complex'?'quick':route(q,p));stopSpeak();
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
   const att=await prepAttachments();S.curAttach=att.list;
@@ -1757,8 +1773,8 @@ function renderDrawer(){
         :`<p class="note">Paste your ElevenLabs API key (elevenlabs.io → Developers → API keys). It's saved only on this PC, never in Jarvis's database. Free plan: about 10 minutes of speech a month; when it runs out Jarvis switches back to the free British voice.</p><div class="brow"><input class="inp" id="xikey" type="password" autocomplete="off" placeholder="ElevenLabs API key" style="flex:1"><button class="btn p" type="button" data-act="xisave">Save</button></div>`}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winEars?'Windows speech':'off'}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
-      <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&S.meta.voiceSetup&&!VX.stream&&!S.winEars?'<button class="btn p" type="button" data-act="micagain">Try the mic again</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
+      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
+      <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&S.meta.voiceSetup&&!VX.stream&&!S.winEars&&!S.winMic?'<button class="btn p" type="button" data-act="micagain">Try the mic again</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
       ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL()?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
       <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
   }else if(k==='mission'){renderMission();
