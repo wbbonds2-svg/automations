@@ -54,7 +54,7 @@ export function createSTT({ getFile, emit }) {
     srT = new T.Tensor('int64', [SR], []);
     resetVad();
     asr = engine === 'whisper'
-      ? await T.pipeline('automatic-speech-recognition', WHISPER_ID, { dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, device: 'webgpu' })
+      ? await T.pipeline('automatic-speech-recognition', WHISPER_ID, { dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, device: (opts && opts.device) || 'webgpu' })
       : await T.pipeline('automatic-speech-recognition', ASR_ID, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm' });
     await asr(new Float32Array(SR / 2));   // first run compiles the GPU shaders
     ready = true;
