@@ -66,7 +66,7 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 
 ## Next ideas (not started)
 
-- Type what you say into the app you're using ("Jarvis, type…" / dictation mode)
+- [x] "Jarvis, type: …" puts the words into the app in front (paste, clipboard restored). Continuous dictation mode: not yet.
 - Window control: "move this to the other screen", "close this window"
 - Routines Lucas defines himself ("when I say movie time: dim, TV on, Netflix")
 - Spoken morning brief at a set time even if the app wasn't just opened

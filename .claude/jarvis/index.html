@@ -688,7 +688,7 @@ function fillKind(t){t=String(t||'').toLowerCase();
   return 'wait'}
 // requests that are things to do get "On it." right away; questions get a filler only if the answer is slow
 const ACTRX=/^(?:please\s+|can you\s+|could you\s+)?(?:play|put on|queue|pause|stop|skip|next|resume|turn|send|email|text|reply|call|book|schedule|set|remind|open|launch|start|run|make|build|create|draft|write|add|save|remember|note|research|look up|find|check|update|fix|cancel|move|show|archive|mark)\b/i;
-const NOACK=/^(?:pause|stop the music|resume|unpause|next|skip|previous|go back|volume|louder|quieter|softer|(?:turn|crank) (?:it|the music|the volume|spotify|the computer|my computer|the pc) |shuffle|repeat|loop|mute|unmute|lock|stop listening|go to sleep|copy (?:that|this|it)|show (?:me )?(?:the |my )?desktop|minimi[sz]e|say (?:that|it) again|repeat (?:that|it|yourself)|good ?night|i'?m (?:home|back|heading out|leaving))\b/i;
+const NOACK=/^(?:pause|stop the music|resume|unpause|next|skip|previous|go back|volume|louder|quieter|softer|(?:turn|crank) (?:it|the music|the volume|spotify|the computer|my computer|the pc) |shuffle|repeat|loop|mute|unmute|lock|stop listening|go to sleep|copy (?:that|this|it)|type\b|show (?:me )?(?:the |my )?desktop|minimi[sz]e|say (?:that|it) again|repeat (?:that|it|yourself)|good ?night|i'?m (?:home|back|heading out|leaving))\b/i;
 const hsh=t=>([...String(t)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7)>>>0).toString(36);
 /* speak while Claude is still writing: whole sentences go to the voice as soon as they are complete */
 function voiceStream(p){const ord=engineOrder(),eng=ord[0];
@@ -1014,7 +1014,7 @@ const HELP_TEXT=`Music: "play Get Lucky by Daft Punk on the basement TV" · "pla
 TV: "turn on the TV" · "open Netflix on the TV" · "turn off the TV"
 Time: "set a 10 minute timer for the pizza" · "remind me at 3 to call Pam" · "what are my reminders" · "what time is it"
 Your day: "what's on my calendar today" · "what's my next meeting" · "give me an update" · "good night" · "I'm heading out" · "I'm home"
-Your PC: "open YouTube" · "open Excel" · "look at my screen, what does this error mean" · "take a screenshot" · "copy that" · "show the desktop" · "mute" · "lock my computer" · "how's my computer doing"
+Your PC: "open YouTube" · "open Excel" · "type: thanks, talk soon" (into the app you're in) · "look at my screen, what does this error mean" · "take a screenshot" · "copy that" · "show the desktop" · "mute" · "lock my computer" · "how's my computer doing"
 Talking: "let's talk" (no name needed until "that's all") · "say that again" · "talk slower" · "stop listening" · "Jarvis, stop"
 Anything else goes to Claude: questions, email, research, jobs for Claude Code, projects with Astra.`;
 const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|office|garage|pc|computer|laptop|phone|echo|sonos|chromecast|roku|xbox|playstation|webos|desk)\b/i;
@@ -1042,6 +1042,9 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
     if((m=s.match(/^(?:open|launch|start|pull up|put)\s+(.+?)\s+on\s+(?:the\s+|my\s+)?((?:[a-z]+\s+)?(?:tv|television))$/i))&&!/^(some|music|a song)\b/i.test(m[1])){
       const app=m[1].replace(/^(the|my)\s+/i,'').replace(/\s+app$/i,'');setState('working');caption(`Opening ${app} on the TV…`,true);
       LGTV.up(app,m[2]).then(r=>sayQuick(v,r.error||`${r.launched||app} is on the TV.`,via));return true}}
+  // "type …": into the app in front (Jarvis steps aside first if he has the focus)
+  if((m=s.match(/^type(?:\s+this|\s+out)?\s*[:,]?\s+([\s\S]+)$/i))&&EARS()){const text=m[1].trim();(async()=>{if(document.hasFocus()){await desk.window.hide().catch(()=>{});await new Promise(r=>setTimeout(r,450))}
+    const r=await PCCTL.run('paste '+btoa(unescape(encodeURIComponent(text))));if(r.error)sayQuick(v,r.error,via);else{setState('idle');showResp(v,'Typed: '+text,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`)}})();return true}
   // clipboard, desktop, screenshots, searches that open in the browser
   if(/^(copy (that|this|it)( to (my |the )?clipboard)?|put (that|it) on (my |the )?clipboard)$/.test(l)&&EARS()){const t=String($('#ra').textContent||S.lastSpoken||'').trim();
     if(!t||t==='(stopped)'){sayQuick(v,'There\'s nothing to copy yet.',via);return true}PCCTL.run('clip '+btoa(unescape(encodeURIComponent(t)))).then(r=>{if(r.error)sayQuick(v,r.error,via);else{setState('idle');toast('Copied. Paste it anywhere with Ctrl+V.');if(via==='voice')speak('Copied.',S.persona)}});return true}

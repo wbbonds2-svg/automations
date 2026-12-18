@@ -7,6 +7,7 @@
 #   status            CPU, memory, battery, disk C:, uptime
 #   clip <base64>     put text on the clipboard
 #   desktop           minimize every window (show the desktop)
+#   paste <base64>    type text into the app in front (pastes it, then puts the clipboard back)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -45,6 +46,7 @@ public static class JarvisPc {
 
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   public static void Key(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
+  public static void Paste() { keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); }
   [DllImport("user32.dll")] public static extern bool LockWorkStation();
 }
 '@
@@ -76,6 +78,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       }
       'lock' { [void][JarvisPc]::LockWorkStation(); Answer $id @{ done = 'lock' } }
       'clip' { $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a)); Set-Clipboard -Value $text; Answer $id @{ done = 'clip'; chars = $text.Length } }
+      'paste' {
+        $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a)); $old = $null
+        try { $old = Get-Clipboard -Raw -ErrorAction Stop } catch { }
+        Set-Clipboard -Value $text; Start-Sleep -Milliseconds 80; [JarvisPc]::Paste(); Start-Sleep -Milliseconds 450
+        if ($null -ne $old) { Set-Clipboard -Value $old }
+        Answer $id @{ done = 'paste'; chars = $text.Length }
+      }
       'desktop' { (New-Object -ComObject Shell.Application).MinimizeAll(); Answer $id @{ done = 'desktop' } }
       'status' {
         $os = Get-CimInstance Win32_OperatingSystem
