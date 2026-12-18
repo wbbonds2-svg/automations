@@ -8,6 +8,7 @@
 #   clip <base64>     put text on the clipboard
 #   desktop           minimize every window (show the desktop)
 #   paste <base64>    type text into the app in front (pastes it, then puts the clipboard back)
+#   win close|max|min|left|right|screen   act on the window in front (screen = move it to the other monitor)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -46,6 +47,15 @@ public static class JarvisPc {
 
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   public static void Key(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
+  // the window in front: close (like clicking X, so apps still ask to save), maximize, minimize, snap, other screen
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string FrontTitle() { var sb = new System.Text.StringBuilder(256); GetWindowText(GetForegroundWindow(), sb, 256); return sb.ToString(); }
+  public static void Close() { PostMessage(GetForegroundWindow(), 0x0010, IntPtr.Zero, IntPtr.Zero); }
+  public static void Show(int cmd) { ShowWindow(GetForegroundWindow(), cmd); }
+  public static void Combo(byte[] keys) { foreach (byte k in keys) keybd_event(k, 0, 0, UIntPtr.Zero); for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, 2, UIntPtr.Zero); }
   public static void Paste() { keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 0, UIntPtr.Zero); keybd_event(0x56, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); }
   [DllImport("user32.dll")] public static extern bool LockWorkStation();
 }
@@ -84,6 +94,19 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         Set-Clipboard -Value $text; Start-Sleep -Milliseconds 80; [JarvisPc]::Paste(); Start-Sleep -Milliseconds 450
         if ($null -ne $old) { Set-Clipboard -Value $old }
         Answer $id @{ done = 'paste'; chars = $text.Length }
+      }
+      'win' {
+        $t = [JarvisPc]::FrontTitle(); $known = $true
+        switch ($a) {
+          'close'  { [JarvisPc]::Close() }
+          'max'    { [JarvisPc]::Show(3) }
+          'min'    { [JarvisPc]::Show(6) }
+          'left'   { [JarvisPc]::Combo([byte[]](0x5B, 0x25)) }
+          'right'  { [JarvisPc]::Combo([byte[]](0x5B, 0x27)) }
+          'screen' { [JarvisPc]::Combo([byte[]](0x5B, 0x10, 0x27)) }
+          default  { $known = $false }
+        }
+        if ($known) { Answer $id @{ done = $a; window = $t } } else { Answer $id @{ error = "unknown window command $a" } }
       }
       'desktop' { (New-Object -ComObject Shell.Application).MinimizeAll(); Answer $id @{ done = 'desktop' } }
       'status' {
