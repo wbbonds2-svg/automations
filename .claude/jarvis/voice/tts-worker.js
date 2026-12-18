@@ -1,69 +1,55 @@
-// Jarvis voice: Kokoro-82M text-to-speech running on this computer.
-// Speaks sentence by sentence so the first words play while the rest renders.
-import { setup } from './loader.js';
-import { KokoroTTS } from './kokoro.js';
+// Jarvis's British voice: Kokoro-82M on this PC. Model and voice files come from ~/.jarvis-voice via the page
+// (the installed app downloads them once); the libraries load from jsDelivr.
+import { TJS } from './stt-core.js';
 
 const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
-let tts = null, loading = null, current = 0;
+let n = 0, tts = null, loading = null, current = 0;
+const waits = new Map();
 const post = (m, t) => self.postMessage(m, t || []);
+const getFile = rel => new Promise((res, rej) => { const id = ++n; waits.set(id, { res, rej }); post({ type: 'need', id, rel }); });
 
 function sentences(text) {
-  const out = [];
   const parts = String(text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?…])\s+(?=[A-Z0-9"'(])/);
-  let cur = '';
-  for (const s of parts) {
-    if (!cur) { cur = s; continue; }
-    // keep the first chunk short so speech starts fast; later chunks can be longer
-    const lim = out.length === 0 ? 90 : 240;
-    if ((cur + ' ' + s).length <= lim) cur += ' ' + s; else { out.push(cur); cur = s; }
-  }
+  const out = []; let cur = '';
+  for (const s of parts) { if (!cur) { cur = s; continue; } if ((cur + ' ' + s).length <= (out.length ? 240 : 90)) cur += ' ' + s; else { out.push(cur); cur = s; } }
   if (cur) out.push(cur);
-  // break any very long sentence at commas
   const list = out.flatMap(s => s.length <= 300 ? [s] : s.split(/(?<=[,;:])\s+/));
-  // the first piece decides how soon speech starts: keep it to a few words
-  if (list.length && list[0].length > 60) {
-    const f = list[0], cut = f.slice(0, 60).search(/[,;:—-]\s[^,;:]*$/);
-    const at = cut > 15 ? cut + 1 : f.lastIndexOf(' ', 45);
-    if (at > 10) list.splice(0, 1, f.slice(0, at).trim(), f.slice(at).trim());
-  }
+  // a short first piece makes speech start sooner
+  if (list.length && list[0].length > 50) { const f = list[0], c = f.slice(0, 50).search(/[,;:]\s[^,;:]*$/), at = c > 12 ? c + 1 : f.lastIndexOf(' ', 38); if (at > 10) list.splice(0, 1, f.slice(0, at).trim(), f.slice(at).trim()); }
   return list.filter(Boolean);
 }
-
 async function load() {
   if (tts) return tts;
   if (!loading) loading = (async () => {
-    await setup(p => post({ type: 'progress', ...p }));
-    tts = await KokoroTTS.from_pretrained(MODEL, {
-      dtype: 'q8', device: 'wasm',
-      progress_callback: p => { if (p.status === 'progress') post({ type: 'progress', file: p.file, loaded: p.loaded, total: p.total }); },
-    });
+    const T = await import(TJS), env = T.env;
+    env.allowLocalModels = true; env.allowRemoteModels = false; env.useBrowserCache = false; env.useCustomCache = true;
+    env.localModelPath = 'https://jarvis-voice.local/models/';
+    env.customCache = { async match(key) { const s = String((key && key.url) || key), i = s.indexOf('/models/'); if (i < 0) return undefined;
+      try { const b = await getFile('models/' + s.slice(i + 8).split('?')[0]); return new Response(b, { headers: { 'content-length': String(b.byteLength) } }); } catch (e) { return undefined; } }, async put() {} };
+    env.backends.onnx.wasm.numThreads = 1; env.backends.onnx.wasm.proxy = false;
+    env.backends.onnx.wasm.wasmBinary = new Uint8Array(await getFile('ort/ort-wasm-simd-threaded.jsep.wasm'));
+    // kokoro.js reads voices through this stand-in for Node's fs
+    globalThis.__kokoroFS = { readFile: async p => new Uint8Array(await getFile('models/' + MODEL + '/voices/' + String(p).split('/').pop())) };
+    const { KokoroTTS } = await import('./kokoro.js');
+    tts = await KokoroTTS.from_pretrained(MODEL, { dtype: 'q8', device: 'wasm' });
     return tts;
   })();
   return loading;
 }
-
 async function speak(m) {
   const id = m.id; current = id;
-  const t = await load();
-  const list = sentences(m.text);
-  for (let i = 0; i < list.length; i++) {
+  const t = await load(), list = sentences(m.text);
+  for (let i = 0; i < list.length && current === id; i++) {
+    const t0 = performance.now(), a = await t.generate(list[i], { voice: m.voice || 'bm_george', speed: m.speed || 1 });
     if (current !== id) break;
-    const t0 = performance.now();
-    const audio = await t.generate(list[i], { voice: m.voice || 'bm_george', speed: m.speed || 1 });
-    if (current !== id) break;
-    const pcm = audio.audio;
-    post({ type: 'audio', id, i, n: list.length, sr: audio.sampling_rate, pcm, ms: Math.round(performance.now() - t0) }, [pcm.buffer]);
+    post({ type: 'audio', id, i, n: list.length, sr: a.sampling_rate, pcm: a.audio, ms: Math.round(performance.now() - t0) }, [a.audio.buffer]);
   }
   post({ type: 'done', id, cancelled: current !== id });
 }
-
-self.onmessage = (e) => {
+self.onmessage = e => {
   const m = e.data || {};
-  if (m.type === 'init') {
-    load().then(() => post({ type: 'ready' })).catch(err => post({ type: 'error', where: 'init', message: String(err && err.message || err) }));
-  } else if (m.type === 'speak') {
-    speak(m).catch(err => post({ type: 'error', where: 'speak', id: m.id, message: String(err && err.message || err) }));
-  } else if (m.type === 'cancel') {
-    current = -1;
-  }
+  if (m.type === 'file') { const w = waits.get(m.id); waits.delete(m.id); if (w) m.error ? w.rej(new Error(m.error)) : w.res(m.bytes); return; }
+  if (m.type === 'init') load().then(() => post({ type: 'ready' })).catch(err => post({ type: 'error', where: 'init', message: String((err && err.message) || err) }));
+  else if (m.type === 'speak') speak(m).catch(err => post({ type: 'error', where: 'speak', id: m.id, message: String((err && err.message) || err) }));
+  else if (m.type === 'cancel') current = -1;
 };

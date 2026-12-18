@@ -64,13 +64,15 @@ At most 3 a shift. Nothing for routine progress.
 | `sys/sessions` | `{at, items: [{id, title, status, updated, waiting, needs?}]}` |
 | `projects/<id>` | `{title, goal, due: "YYYY-MM-DD", status: "planning"\|"proposed"\|"active"\|"paused"\|"delivered"\|"cancelled", source: "lucas"\|"astra"\|"jarvis"\|"deeplab", plan, progress: [{who: "jarvis"\|"astra"\|"lucas", text, at}], deliverables: [{title, url}], at, approvedAt?, deliveredAt?}` |
 | `brain/weather` | `{city, at, src: "open-meteo"\|"web", now: {temp, code, desc}, today: {hi, lo, pop}, tomorrow}` (°F) |
+| `brain/meta.spotifyScenario` | 7500200, Make "Jarvis · Play on TV (Spotify)", on-demand, inputs `query`, `device` (exact Spotify device name). Inactive: Make's free plan has 2 live slots. Switch it on only if Lucas upgrades Make or a slot is free; never swap out the lead-response or sender scenarios for it. |
 | `brain/xpulse` | `{at, items: [{title, why, url?}]}`: what's hot on X from Grok |
 | `meetings/<eventId>` | `{who, email, when, title, source: "booked"\|"accepted"\|"jarvis", notifiedAt}`: so a meeting is announced once |
 | `wire/latest`, `mem/*`, `inbox/*`, `brain/profile`, `tasks/*`, `jobs/*` | as before |
 
 ## Night lab (1:37 AM) — Astra
 
-1. **Memory**: file every `inbox/*` note into `mem` (one standalone third-person sentence each, skip duplicates, kind from profile, goal, project, business, person, preference, decision, idea, fact, routine), then delete the inbox note. If 5+ memories were added since `brain/profile.at`, rewrite `brain/profile` (labeled lines, under 230 words).
+1. **Ideas**: every `inbox/*` note that is one of Lucas's ideas (a business, offer, add-on, automation, content or feature idea) also goes into `ideas` as `{title, pitch, kind, status: "new", by: "lucas", source: "claude-chat", at}` (skip near-duplicates). He wants every idea he mentions anywhere caught; they show under Mission Control → Ideas.
+   **Memory**: file every `inbox/*` note into `mem` (one standalone third-person sentence each, skip duplicates, kind from profile, goal, project, business, person, preference, decision, idea, fact, routine), then delete the inbox note. If 5+ memories were added since `brain/profile.at`, rewrite `brain/profile` (labeled lines, under 230 words).
 2. **Idea Lab**: 3 new offers or bets for Loopright (one bold). Read `brain/profile` and recent `ideas`; no repeats. kind `offer`.
 3. **Automation Lab**: 2 automation designs to sell to CPA, bookkeeping or marketing firms, or to run himself. kind `automation`. Write a build spec for up to 2 `liked` ideas without one.
 4. **Market Radar**: web-search the last 48 hours of AI and automation news that matters to a solo AI-automation agency. 6 items to `wire/latest`.

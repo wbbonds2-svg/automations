@@ -19,6 +19,11 @@ export function createSTT({ getFile, emit }) {
     if (ready) { emit({ type: 'ready', asr: 'moonshine' }); return; }
     T = await import(TJS);
     const env = T.env;
+    env.backends.onnx.wasm.numThreads = 1;
+    env.backends.onnx.wasm.proxy = false;
+    if (!getFile) { // no file access: let the library fetch from Hugging Face itself (works only where the app allows it)
+      env.allowLocalModels = false; env.allowRemoteModels = true; env.useBrowserCache = true;
+    } else {
     env.allowLocalModels = true; env.allowRemoteModels = false;
     env.localModelPath = 'https://jarvis-voice.local/models/';
     env.useBrowserCache = false; env.useCustomCache = true;
@@ -31,9 +36,8 @@ export function createSTT({ getFile, emit }) {
       },
       async put() {},
     };
-    env.backends.onnx.wasm.numThreads = 1;
-    env.backends.onnx.wasm.proxy = false;
     env.backends.onnx.wasm.wasmBinary = new Uint8Array(await getFile('ort/ort-wasm-simd-threaded.jsep.wasm'));
+    }
     vad = await T.AutoModel.from_pretrained(VAD_ID, { config: { model_type: 'custom' }, dtype: 'fp32', device: 'wasm' });
     srT = new T.Tensor('int64', [SR], []);
     resetVad();

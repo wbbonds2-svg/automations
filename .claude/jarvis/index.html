@@ -576,19 +576,20 @@ let capT=0;function caption(t,hold){const c=$('#caption');c.classList.remove('fa
 //  claude · Claude's own voices (tts capability)
 //  web    · the system's voices (speechSynthesis)
 const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','George','Microsoft Ryan','Microsoft George','Microsoft Thomas','Microsoft Guy','Rishi','Aaron','Alex','Fred'],claude:'rounded',neural:'bm_george',speed:1.05,pitch:.9,rate:1.0},
-  astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',neural:'af_heart',speed:1.0,pitch:1.04,rate:1.0}};
-const NVOICES={jarvis:[['bm_george','George · British'],['bm_fable','Fable · British'],['bm_lewis','Lewis · British'],['bm_daniel','Daniel · British']],
-  astra:[['af_heart','Heart · American'],['bf_emma','Emma · British'],['bf_isabella','Isabella · British'],['af_bella','Bella · American'],['af_nicole','Nicole · American']]};
+  astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',neural:'bf_emma',speed:1.0,pitch:1.04,rate:1.0}};
+const NVOICES={jarvis:[['bm_george','George · British'],['bm_fable','Fable · British'],['bm_lewis','Lewis · British']],
+  astra:[['bf_emma','Emma · British'],['af_heart','Heart · American']]};
 const ENGN={neural:'on-device voice',claude:'Claude voice',web:'system voice'};
 // Ears: in the installed app Jarvis listens on this PC. The speech model and runtime aren't part of the page;
 // the app downloads them once (Hugging Face, jsDelivr) into ~/.jarvis-voice with its file access, and reads them from there.
 // The on-device neural voice (voice/tts-worker.js) stays off: it is slow to start on most PCs.
-const NEURAL=false;
+const NEURAL=()=>EARS()&&!!S.meta.voiceSetup&&S.meta.earsMode!=='remote';
 const EARS=()=>inApp()&&!!(desk&&desk.fs&&desk.childProcess);
 const HFR='https://huggingface.co/',MSH=HFR+'onnx-community/moonshine-base-ONNX/resolve/main/',VPART=15*1048576;
 const VFILES=[['ort/ort-wasm-simd-threaded.jsep.wasm','https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/ort-wasm-simd-threaded.jsep.wasm',21596019],
   ['models/onnx-community/silero-vad/onnx/model.onnx',HFR+'onnx-community/silero-vad/resolve/main/onnx/model.onnx',2243022],
-  ...[['config.json',922],['generation_config.json',147],['preprocessor_config.json',128],['tokenizer.json',3761754],['tokenizer_config.json',135735],['onnx/encoder_model_quantized.onnx',20513063],['onnx/decoder_model_merged_quantized.onnx',42498870]].map(([f,n])=>['models/onnx-community/moonshine-base-ONNX/'+f,MSH+f,n])];
+  ...[['config.json',922],['generation_config.json',147],['preprocessor_config.json',128],['tokenizer.json',3761754],['tokenizer_config.json',135735],['onnx/encoder_model_quantized.onnx',20513063],['onnx/decoder_model_merged_quantized.onnx',42498870]].map(([f,n])=>['models/onnx-community/moonshine-base-ONNX/'+f,MSH+f,n]),
+  ...[['config.json',44],['tokenizer.json',3497],['tokenizer_config.json',113],['onnx/model_quantized.onnx',92361116],['voices/bm_george.bin',522240],['voices/bm_fable.bin',522240],['voices/bm_lewis.bin',522240],['voices/bf_emma.bin',522240],['voices/af_heart.bin',522240]].map(([f,n])=>['models/onnx-community/Kokoro-82M-v1.0-ONNX/'+f,HFR+'onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/'+f,n])];
 const vparts=([rel,url,size])=>Array.from({length:Math.max(1,Math.ceil(size/VPART))},(_,i)=>({rel,url,path:size>VPART?rel+'.part'+i:rel,from:i*VPART,to:Math.min(size,(i+1)*VPART)-1}));
 async function voicePath(p){if(!S.vhome){const h=await desk.os.homedir();S.vsep=(await desk.os.platform())==='win32'?'\\':'/';S.vhome=h.replace(/[\\/]+$/,'')+S.vsep+'.jarvis-voice'}return S.vhome+S.vsep+p.split('/').join(S.vsep)}
 async function voiceMissing(){const out=[];for(const f of VFILES)for(const p of vparts(f)){const abs=await voicePath(p.path);let ok=false;try{ok=(await desk.fs.stat(abs)).size===p.to-p.from+1}catch(e){}if(!ok)out.push({...p,abs})}return out}
@@ -620,7 +621,8 @@ const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,e
   start(){if(this.w||this.ready)return;if(!window.Worker){this.err='This view can\'t run the voice engine.';return}
     try{this.w=new Worker(new URL('voice/tts-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the voice engine.';renderVoiceUI();return}
     this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The voice engine stopped.';this.w=null;renderVoiceUI()};this.w.postMessage({type:'init'});renderVoiceUI()},
-  msg(m){if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;VX.prog('voice',m);return}
+  msg(m){if(m.type==='need'){const w=this.w;readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
+    if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;VX.prog('voice',m);return}
     if(m.type==='ready'){this.ready=true;this.loading=false;this.pct=100;renderVoiceUI();return}
     if(m.type==='error'){if(m.where==='init'){this.loading=false;this.err=m.message;this.w=null;renderVoiceUI()}else if(m.id===this.id&&this.res){const r=this.res;this.res=null;r(false)}return}
     if(m.type==='audio'&&m.id===this.id){this.play(m);return}
@@ -642,8 +644,8 @@ function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[
 // legacy drawer option: a saved claude:/system voice name picks that engine first
 function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
   if(pref!=='auto')out.push(pref);
-  for(const e of ['claude','web','neural'])if(!out.includes(e))out.push(e);
-  return out.filter(e=>e==='neural'?NEURAL&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
+  for(const e of (NV.ready?['neural','claude','web']:['claude','web','neural']))if(!out.includes(e))out.push(e);
+  return out.filter(e=>e==='neural'?NEURAL()&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
 function pickVoice(p){const e=engineOrder()[0];if(!e)return null;return e==='web'?{engine:'web',v:pickWeb(p)}:{engine:e,voice:e==='claude'?claudeVoice(p):neuralVoice(p)}}
 function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
 function speechText(text){return plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>|`]/g,'').replace(/\s+/g,' ').trim().slice(0,2400)}
@@ -659,11 +661,11 @@ async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.sl
   catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
 async function speakNeural(t,p,id){if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
 async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
-  const order=engineOrder();if(!order.length){if(NEURAL&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
+  const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
   for(const e of order){if(id!==S.speakId)return used;const ok=e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
   if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&/\?\s*$/.test(t))VX.follow(p)}
-  if(!used&&id===S.speakId){if(NEURAL&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
+  if(!used&&id===S.speakId){if(NEURAL()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
   return used}
 function stopSpeak(){S.speakId=(S.speakId||0)+1;try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
 async function soundCheck(){const out=[];const c=audioCtx();
@@ -694,14 +696,14 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   prog(kind,m){this.prog_[kind]={file:m.file,loaded:m.loaded,total:m.total};const n=Date.now();if(n-(this.lastR||0)<400)return;this.lastR=n;renderVoiceUI()},
   load(){if(this.w||this.ready)return;try{this.w=new Worker(new URL('voice/stt-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the listening engine.';renderVoiceUI();return}
     this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();this.inPage()};
-    this.w.postMessage({type:'init'});renderVoiceUI()},
+    this.w.postMessage({type:'init',remote:S.meta.earsMode==='remote'});renderVoiceUI()},
   async inPage(){if(this.main)return;this.main=true;try{this.w&&this.w.terminate&&this.w.terminate()}catch(e){}
-    try{const {createSTT}=await import(new URL('voice/stt-core.js',location.href).href);const core=createSTT({getFile:readVoiceFile,emit:m=>this.msg(m)});this.w={postMessage:m=>core.handle(m)};this.w.postMessage({type:'init'})}
+    try{const {createSTT}=await import(new URL('voice/stt-core.js',location.href).href);const core=createSTT({getFile:S.meta.earsMode==='remote'?null:readVoiceFile,emit:m=>this.msg(m)});this.w={postMessage:m=>core.handle(m)};this.w.postMessage({type:'init'})}
     catch(e){this.loading=false;this.err='Couldn\'t start the listening engine: '+(e&&e.message||e);renderVoiceUI()}},
   msg(m){if(m.type==='need'){const w=this.w;readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
     if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
     if(m.type==='ready'){this.ready=true;this.loading=false;this.asr=m.asr;renderVoiceUI();if(this.mode!=='off')this.w.postMessage({type:'mode',mode:this.mode});return}
-    if(m.type==='error'){if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.err='Listening engine: '+m.message;this.w=null}else console.warn('ears',m);renderVoiceUI();return}
+    if(m.type==='error'){if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.w=null;this.err=S.meta.earsMode==='remote'?'Jarvis couldn\'t load his ears: the Claude app reports Full access as "'+((S.perm||{})['full-access']||'unknown')+'". Update the Claude desktop app, quit it fully and reopen Jarvis, then tap Turn on Hey Jarvis.':'Listening engine: '+m.message;saveMeta({voiceSetup:false})}else console.warn('ears',m);renderVoiceUI();return}
     if(m.type==='vad'){this.busy=m.speaking;if(m.speaking&&this.mode==='ptt')caption('…',true);return}
     if(m.type==='text')this.heard(m)},
   async mic(){if(this.stream)return true;
@@ -739,12 +741,16 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   async handsFree(on){if(on){if(!this.ready)this.load();if(!(await this.mic())){toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
 function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
-async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}
-  try{const st=await desk.permissions.request(['full-access','notifications','shortcuts']);if(st['full-access']!=='granted'){VX.err='Jarvis needs Full access to keep his ears on this PC. Turn it on under App permissions (Voices), then tap again.';renderVoiceUI();toast(VX.err);return}}
-  catch(e){VX.err='Couldn\'t ask for permissions: '+(e&&e.message||e);renderVoiceUI();return}
-  regShortcut();if(!(await VX.mic())){toast(VX.err);return}VX.err='';
+async function permStates(){try{const st=await desk.permissions.state();S.perm=st;return st}catch(e){S.perm={error:String(e&&e.message||e)};return S.perm}}
+async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}VX.err='';
+  let st=await permStates(),fa=st['full-access'];
+  if(fa==='prompt'||fa==='unavailable'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts']);S.perm=st;fa=st['full-access']}catch(e){}}
+  if(fa==='denied'){VX.err='Full access is switched off for Jarvis. In the window that opens, turn Full access on, then tap Turn on Hey Jarvis again.';renderVoiceUI();toast(VX.err);desk.permissions.manage().then(permStates).then(renderVoiceUI).catch(()=>{});return}
+  regShortcut();if(!(await VX.mic())){toast(VX.err);renderVoiceUI();return}
+  if(fa!=='granted'){// the Claude app won't give file access here: let the engine fetch the model itself, if this app allows it
+    await saveMeta({voiceSetup:true,handsFree:true,earsMode:'remote'});VX.load();VX.setMode('wake');renderVoiceUI();toast('Turning on ears without file access…');return}
   try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){S.vdl=null;VX.err=String(e&&e.message||e);renderVoiceUI();toast(VX.err);return}
-  S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true});VX.load();VX.setMode('wake');renderVoiceUI();
+  S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true,earsMode:'disk'});VX.load();VX.setMode('wake');NV.start();renderVoiceUI();
   toast('Ears on. Say "Hey Jarvis" any time the app is open.');speak('Ears on. Say my name whenever you need me.','jarvis')}
 async function regShortcut(){if(!desk||!desk.globalShortcut||S.shortcutOn)return;try{const st=await desk.permissions.state('shortcuts');if(st!=='granted')return;
   S.shortcutOn=await desk.globalShortcut.register('Control+Shift+J',()=>{desk.window.show().catch(()=>{});talk()})}catch(e){}}
@@ -924,7 +930,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1246,11 +1252,14 @@ async function cryptoNow(coins){const want=(coins&&coins.length?coins:['bitcoin'
 /* Spotify on a TV: a Make route plays through Spotify Connect (needs Spotify Premium and the Spotify connection in Make) */
 async function playOnDevice(q,device){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
   const sc=S.meta.spotifyScenario;
-  if(sc&&mcp){try{const r=payloadOf(await mcp.callTool('Make','scenario_run',{scenarioId:Number(sc),inputs:{action:'spotify',query:q,device:String(device||S.meta.spotifyDevice||'')}}));
-      const out=(r&&(r.outputs||r.output||r))||{};if(out.ok===false||out.error)throw new Error(out.error||'Spotify said no');S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(q),title:q+(device?` · ${device}`:''),found:true};renderMusic();
-      return {playing:out.track||q,device:out.device||device||'your active Spotify device'}}
-    catch(e){const m=String(e&&e.message||e&&e.code||e);if(/inactive|not active|active scenario/i.test(m))return {notYet:'The TV route is built but Make can only run it once it is switched on (Make free plan allows two live scenarios).'};
-      return {error:m,tip:'Open Spotify on that TV once so it shows up as a device, then ask again.'}}}
+  if(sc&&mcp){const list=S.meta.spotifyDevices||[];const want=String(device||S.meta.spotifyDevice||'').toLowerCase().replace(/\b(the|my|on)\b/g,'').trim();
+    const exact=want?(list.find(d=>d.toLowerCase()===want)||list.find(d=>d.toLowerCase().includes(want))||list.find(d=>want.split(/\s+/).every(w=>d.toLowerCase().includes(w)))||''):'';
+    try{const r=payloadOf(await mcp.callTool('Make','scenario_run',{scenarioId:Number(sc),inputs:{query:q,device:exact}}));const out=(r&&(r.outputs||r.output||r))||{};
+      const devs=String(out.devices||'').split('|').filter(Boolean);if(devs.length)saveMeta({spotifyDevices:devs});
+      if(want&&!exact&&devs.length)return {note:`I don't see "${device}" among your Spotify devices (${devs.join(', ')}). Open Spotify on it once and ask again.`};
+      S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(q),title:(out.track||q)+(out.played_on?` · ${out.played_on}`:''),found:true};renderMusic();return {playing:out.track||q,device:out.played_on||'your Spotify device'}}
+    catch(e){const m=String(e&&e.message||e&&e.code||e);if(/inactive|not active|activ/i.test(m))return {notYet:'The TV route is built in Make but switched off: Make\'s free plan runs only two scenarios at once.'};
+      return {error:m,tip:'Open Spotify on that TV or speaker once so it shows up as a device, then ask again.'}}}
   await playMusic(q);return {setupNeeded:true,how:'Playing on a TV needs the Spotify connection in Make (link in Mission Control → Needs you) and Spotify Premium. Until then there is a Play button on screen.'}}
 
 /* projects: Jarvis and Astra work together; Lucas only approves projects they propose themselves */
@@ -1277,6 +1286,8 @@ function projectsBody(){const L=S.projects||[];const open=L.filter(p=>!['deliver
     <h3>New project</h3><textarea class="inp" id="projq" rows="3" placeholder="What do you need, and by when?"></textarea><div class="brow"><input class="inp" id="projd" type="date" aria-label="Due date" style="max-width:12em"><button class="btn p" type="button" data-act="p_new">Start it</button></div>
     <h3>Open</h3>${open.map(projCard).join('')||'<p class="note">No open projects.</p>'}${done.length?`<h3>Delivered</h3>${done.map(projCard).join('')}`:''}`}
 async function projAction(a,id){const p=(S.projects||[]).find(x=>x.id===id);
+  if(a==='p_idea'){const i=S.ideas.find(x=>x.id===id);if(!i)return;await createProject({title:i.title,goal:`${i.title}: ${i.pitch||''}`,source:'lucas'});await write(()=>db.doc('ideas/'+id).update({status:'project'}));toast('Jarvis and Astra are planning it');return}
+  if(a==='p_iarch'){await write(()=>db.doc('ideas/'+id).update({status:'archived'}));return}
   if(a==='p_new'){const v=$('#projq').value.trim();if(!v){toast('Say what the project is');return}const due=$('#projd').value;$('#projq').value='';await createProject({title:v.split(/[.\n]/)[0].slice(0,90),goal:v,due,source:'lucas'});toast('Jarvis and Astra are planning it');return}
   if(!p)return;
   if(a==='p_ok'){await write(()=>db.doc('projects/'+id).update({status:'active',approvedAt:nowIso(),approvedBy:'lucas'}));pokeRunner('project '+id);toast('Approved. They\'re on it.')}
@@ -1290,7 +1301,15 @@ async function projectNote(title,text){const q=String(title||'').toLowerCase();c
 function projectsBlock(){const L=(S.projects||[]).filter(p=>!['delivered','cancelled'].includes(p.status)).slice(0,6);
   return L.map(p=>`- ${p.title} (${PST[p.status]||p.status}${p.due?`, due ${p.due}`:''}): ${((p.progress||[]).slice(-1)[0]||{}).text||'just started'}`).join('\n')||'- none'}
 
+async function saveIdea(i,source){const title=String(i&&i.title||'').trim().slice(0,100);if(!title||!db)return null;
+  const t=new Set(toks(title));const dup=S.ideas.find(x=>{const u=new Set(toks(x.title||''));let k=0;for(const w of t)if(u.has(w))k++;return t.size&&k/Math.max(t.size,u.size)>.6});if(dup)return {exists:dup.title};
+  const d={title,pitch:String(i.pitch||'').slice(0,600),kind:['business','offer','addon','automation','content','feature'].includes(i.kind)?i.kind:'business',status:'new',by:'lucas',source:source||'jarvis',at:nowIso()};
+  await write(()=>db.collection('ideas').add(d));toast('Idea saved: '+title.slice(0,60));return {saved:title}}
+function ideasBody(){const mine=S.ideas.filter(i=>i.by==='lucas'&&i.status!=='archived'),lab=S.ideas.filter(i=>i.by!=='lucas'&&i.status!=='archived').slice(0,15);
+  const card=i=>`<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="s">${esc((i.at||'').slice(5,10))}</span></div>${i.pitch?`<p>${esc(i.pitch)}</p>`:''}<div class="s">${esc(i.kind||'')}${i.source&&i.source!=='jarvis'?' · from '+esc(i.source):''}</div><div class="brow"><button class="btn p" type="button" data-act="p_idea" data-id="${esc(i.id)}">Make it a project</button><button class="btn" type="button" data-act="p_iarch" data-id="${esc(i.id)}">Archive</button></div></div>`;
+  return `<p class="note">Every idea you mention, here or in your other Claude chats, lands here on its own. Say "Jarvis, idea:" to save one on purpose.</p><h3>Your ideas (${mine.length})</h3>${mine.map(card).join('')||'<p class="note">None yet. Just talk; Jarvis catches them.</p>'}<h3>Astra's lab</h3>${lab.map(card).join('')||'<p class="note">Nothing new from the lab.</p>'}`}
 const TOOLS_V5=[
+ {name:'save_idea',description:'Save a business idea, offer, add-on, automation or feature idea the user just had to their Ideas list. Use it whenever they share one, even in passing.',inputSchema:{type:'object',properties:{title:{type:'string'},pitch:{type:'string'},kind:{type:'string',enum:['business','offer','addon','automation','content','feature']}},required:['title']},execute:i=>saveIdea(i,'jarvis')},
  {name:'search_web',description:'Search the web for anything current or factual about the world: news, people (age, birthday, net worth), sports, weather somewhere else, stock and crypto prices, prices and competitors, how-tos, anything after your training. Never guess these; search.',inputSchema:{type:'object',properties:{query:{type:'string'},thorough:{type:'boolean',description:'true for harder questions that need more sources'}},required:['query']},
   execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:i.thorough?'default':'quick',cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
  {name:'deep_research',description:'Thorough research with a second, independent fact-check pass, for questions where being right matters: what competitors charge, whether an offer is saturated, market sizes, tools and vendors to pick. Runs in the background for a minute or two; the full report with sources lands in Reports and they get told when it is ready.',inputSchema:{type:'object',properties:{topic:{type:'string'},focus:{type:'string'}},required:['topic']},
@@ -1310,13 +1329,14 @@ function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async
   await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
 
 /* mission control */
-const MC_TABS=[['needs','Needs you'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+const MC_TABS=[['needs','Needs you'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
   const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
     creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
   return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
 function mcBody(t){
   if(t==='projects')return projectsBody();
+  if(t==='ideas')return ideasBody();
   if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails send themselves unless something looks risky.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
     <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===false?'':' checked'}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
   if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
@@ -1479,8 +1499,9 @@ ${near}
 Open tasks:
 ${tasks}
 Tasks: only things they committed to doing ("I need to…", "remind me…", "I'll…"), not suggestions.
+Ideas: every business idea, offer, add-on, product, automation or feature idea THEY came up with (not Claude's or Jarvis's suggestions), even half-formed or said in passing. A short title and a one-line pitch in their words.
 Rules: only when they correct how Jarvis or Astra behave, or say always/never do something ("don't read me the links", "always sign emails Lucas"). Write the rule as an instruction.
-Reply with only JSON: {"add":[{"text":"…","kind":"profile|goal|project|business|person|preference|decision|idea|fact|routine","tags":["…"]}],"update":[{"id":"…","text":"…"}],"tasks":[{"text":"…","due":"YYYY-MM-DD or empty"}],"rules":[{"text":"…"}]}
+Reply with only JSON: {"add":[{"text":"…","kind":"profile|goal|project|business|person|preference|decision|idea|fact|routine","tags":["…"]}],"update":[{"id":"…","text":"…"}],"tasks":[{"text":"…","due":"YYYY-MM-DD or empty"}],"rules":[{"text":"…"}],"ideas":[{"title":"…","pitch":"…","kind":"business|offer|addon|automation|content|feature"}]}
 Empty arrays when nothing is new. At most ${max} adds.
 
 ${kind.toUpperCase()}:
@@ -1494,6 +1515,7 @@ async function applyLearn(out,source){
   for(const u of (Array.isArray(out.update)?out.update:[]).slice(0,6)){const ex=S.mem.find(x=>x.id===String(u&&u.id));if(!ex||!u.text||ex.pinned)continue;await write(()=>memRef(ex.id).update({text:String(u.text).slice(0,420),updated:nowIso()}))}
   for(const t of (Array.isArray(out.tasks)?out.tasks:[]).slice(0,4))await write(()=>addTask(t&&t.text,t&&t.due,source));
   for(const r of (Array.isArray(out.rules)?out.rules:[]).slice(0,3))if(r&&r.text&&await addRule(r.text,'learned')){toast('New house rule saved')}
+  for(const i of (Array.isArray(out.ideas)?out.ideas:[]).slice(0,5))await saveIdea(i,source);
   if(added){FX.burst();toast(`Brain +${added}`)}
   return added;
 }
@@ -1692,11 +1714,11 @@ function renderDrawer(){
     const st=x=>x.ready?'Ready':x.loading?`Downloading · ${x.pct||0}%`:x.err?esc(x.err):'Not set up';
     const chk=S.voiceCheck?`<div class="vchk">${S.voiceCheck.out.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}${'used' in S.voiceCheck?`<b>Result</b><span>${S.voiceCheck.used?'Spoke with the '+esc(ENGN[S.voiceCheck.used]):'Nothing could play'}</span>`:''}</div>`:'';
     B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
-      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: Claude voice, then system voice'],...(NEURAL?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: British voice when ready, then Claude voice, then system voice'],...(NEURAL()?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${EARS()?`<div class="vchk"><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span></div>`:''}
-      <div class="brow">${NEURAL&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
-      ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
+      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':'off'}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
+      <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
+      ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL()?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
       <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
   }else if(k==='mission'){renderMission();
   }else if(k==='transcript'){
@@ -1896,7 +1918,7 @@ else{
     on(d.collection('projects').orderBy('at','desc').limit(40),s=>{S.projects=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission()});
     on(d.doc('brain/weather'),s=>{if(s.exists){S.weather=s.data();renderWx()}});
     on(d.doc('brain/xpulse'),s=>{S.xpulse=s.exists?s.data():null});
-    on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer()});
+    on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer();if(S.drawer==='mission'&&S.mcTab==='ideas'&&!typingInDrawer())renderMission()});
   }).catch(()=>{});
   C.use('mcp').then(m=>{mcp=m;if(!m){S.calErr='Calendar isn\'t available in this view.';renderToday();renderSched();return}startCal();loadUnread()}).catch(()=>{});
   C.use('sample').then(async s=>{sample=s;if(!s){$('#vhint').textContent='Claude isn\'t available in this view, so Jarvis can\'t answer here.';return}try{S.limits=await s.limits()}catch(e){}maybeAuto();setTimeout(()=>refreshWx(false),6000);setInterval(()=>{renderWx();if(!document.hidden)refreshWx(false)},30*6e4)}).catch(()=>{});
@@ -1912,7 +1934,10 @@ else{
   C.use('desktop').then(async d=>{if(!d)return;desk=d;
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
-      const go=async()=>{renderVoiceUI();if(!EARS()||!S.meta.voiceSetup)return;try{if(await desk.permissions.state('full-access')!=='granted'){VX.err='Turn Full access back on in App permissions so Jarvis can use his ears.';renderVoiceUI();return}if((await voiceMissing()).length){saveMeta({voiceSetup:false});return}}catch(e){return}VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
+      const go=async()=>{await permStates();renderVoiceUI();if(!EARS()||!S.meta.voiceSetup)return;
+        if(S.meta.earsMode!=='remote'){if((S.perm||{})['full-access']!=='granted'){VX.err='Full access is off, so Jarvis can\'t reach his ears. Open Voices → App permissions and turn it on.';renderVoiceUI();return}
+          const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
+        VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
     try{const st=await d.install.state();const b=$('#install');
       if(st==='available'){b.hidden=false;b.textContent='Install app';b.onclick=()=>d.install.request().then(r=>{if(r==='installed')b.textContent='Installed · open it from your apps'}).catch(()=>{})}
       else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Open app';b.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}

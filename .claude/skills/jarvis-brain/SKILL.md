@@ -19,6 +19,7 @@ Send one note near the end of a conversation when it surfaced anything worth rem
 - people and who they are to him
 - preferences and how he likes things done
 - things he committed to doing (these become directives in Jarvis)
+- **every idea he has**: business ideas, offers, add-ons, automations, content or feature ideas, even half-formed or said in passing. Start that note's text with `IDEA:` then a short title and a one-line pitch. Jarvis files these into his Ideas list.
 
 Also send one right away when he says "remember this", "tell Jarvis" or "save this to my brain".
 
