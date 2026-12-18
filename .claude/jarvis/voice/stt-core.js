@@ -9,8 +9,8 @@ const VAD_ID = 'onnx-community/silero-vad', ASR_ID = 'onnx-community/moonshine-b
 export function createSTT({ getFile, emit }) {
   let T = null, vad = null, asr = null, ready = false, srT = null, state = null, mode = 'off';
   let chain = Promise.resolve(), prev = [], seg = [], inSpeech = false, silent = 0, voiced = 0;
-  const PAD = 6, MIN_VOICED = 8, MAX = Math.round(18 * SR / FRAME);
-  const silence = () => Math.round((mode === 'ptt' ? 1100 : 800) / (FRAME / SR * 1000));
+  const PAD = 10, MIN_VOICED = 8, MAX = Math.round(18 * SR / FRAME);
+  const silence = () => Math.round((mode === 'ptt' ? 1400 : 1100) / (FRAME / SR * 1000));
   const reset = () => { prev = []; seg = []; inSpeech = false; silent = 0; voiced = 0; };
   const resetVad = () => { if (T) state = new T.Tensor('float32', new Float32Array(256), [2, 1, 128]); };
   const err = (where, e) => emit({ type: 'error', where, message: String((e && e.message) || e) });

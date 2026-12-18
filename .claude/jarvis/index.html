@@ -661,7 +661,7 @@ async function speakWeb(t,p,id){const v=pickWeb(p);if(!v)return false;let starte
 async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.slice(0,1900),{voice:claudeVoice(p)});return true}
   catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
 async function speakNeural(t,p,id){for(let i=0;i<180&&NV.loading&&!NV.ready&&id===S.speakId;i++)await new Promise(r=>setTimeout(r,500));if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
-async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
+async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;S.lastSpoken=t;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
   const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
   for(const e of order){if(id!==S.speakId)return used;const ok=e==='eleven'?await XI.speak(t,p,id).catch(()=>false):e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
@@ -723,17 +723,18 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI()},
   speaking(on){this.talking=on;if(!on)this.muteUntil=Date.now()+450},
   follow(p){if(this.mode==='wake'&&S.lastVia==='voice')this.follow_={p,until:Date.now()+8000}},
+  ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
     if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
     if(m.mode!=='wake'||!text)return;
     const w=wakeParse(text);
     if(this.talking){// while speaking only "Jarvis, stop" gets through, so it never hears itself
-      if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff()}return}
+      if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff();return}
+      if(w&&w.rest&&w.rest.split(/\s+/).length>=2&&!this.ownSpeech(text)){stopSpeak();setPersona(w.who);chime();send(w.rest)}return}
     if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}chime();send(w.rest);return}
-      chime();caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+15000};
-      speak(w.who==='astra'?'I\'m here.':'Yes, boss?',w.who).then(()=>{this.follow_={p:w.who,until:Date.now()+8000};setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true)});
+      chime();setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
-    if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=2){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
+    if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=1&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
   async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
     if(!WINEARS.p&&!WINMIC.p&&!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
     clearTimeout(this.pttT);this.pttT=setTimeout(()=>{if(this.mode==='ptt')this.stopPTT()},20000)},
@@ -1313,7 +1314,7 @@ async function playOnDevice(q,device){q=String(q||'').trim();if(!q)throw new Err
       const devs=String(out.devices||'').split('|').filter(Boolean);if(devs.length)saveMeta({spotifyDevices:devs});
       if(want&&!exact&&devs.length)return {note:`I don't see "${device}" among your Spotify devices (${devs.join(', ')}). Open Spotify on it once and ask again.`};
       S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(q),title:(out.track||q)+(out.played_on?` · ${out.played_on}`:''),found:true};renderMusic();return {playing:out.track||q,device:out.played_on||'your Spotify device'}}
-    catch(e){const m=String(e&&e.message||e&&e.code||e);if(/inactive|not active|activ/i.test(m))return {notYet:'The TV route is built in Make but switched off: Make\'s free plan runs only two scenarios at once.'};
+    catch(e){const m=String(e&&e.message||e&&e.code||e);if(/inactive|not active|activ/i.test(m)){await playMusic(q);return {notYet:'TV playback is built but switched off until Make has a free slot (Dec 24) or a paid plan. A Play button is on screen: it opens Spotify on this PC, and the Devices icon in Spotify sends it to the TV.'}}
       return {error:m,tip:'Open Spotify on that TV or speaker once so it shows up as a device, then ask again.'}}}
   await playMusic(q);return {setupNeeded:true,how:'Playing on a TV needs the Spotify connection in Make (link in Mission Control → Needs you) and Spotify Premium. Until then there is a Play button on screen.'}}
 
