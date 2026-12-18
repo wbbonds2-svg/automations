@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:search" content="A Jarvis-style personal AI command center with two assistants: Jarvis, a glowing interactive particle sphere, and Astra, a spiral galaxy. You talk or type; it answers out loud, looks up live facts, news, crypto and weather, runs projects, and shows agents for inbox, outreach, leads, ideas and automations. Includes vitals, directives, a weather line, Mission Control with projects and approvals, Spotify links and a second-brain memory. Dark sci-fi HUD; also called an agentic OS or personal assistant dashboard.">
-<script type="application/json" id="claude-artifacts-manifest">{"permissions":["notifications","shortcuts"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["microphone","full-access","notifications","shortcuts"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -316,7 +316,7 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <canvas id="wave" aria-hidden="true"></canvas>
       <div class="voice"><button class="talk" id="talk" type="button">Tap to talk</button></div>
       <div class="small" id="vsub">Claude dictation · Jarvis &amp; Astra voices</div>
-      <div class="vsetup" id="vsetup" hidden><b>Turn on voice for this app</b><span>Say "Jarvis" or "Astra" hands-free while the app is open. Jarvis listens and speaks on this computer, so it works here too. One-time download of about 85 MB.</span><button class="btn p" id="vsetupB" type="button">Turn on voice</button></div>
+      <div class="vsetup" id="vsetup" hidden><b>Turn on "Hey Jarvis"</b><span>Then just open the app and say "Jarvis" or "Astra": no buttons. Speech is recognized on this PC; the speech model (about 85 MB, from Hugging Face) downloads once. Windows will ask to allow Full access.</span><button class="btn p" id="vsetupB" type="button">Turn on Hey Jarvis</button></div>
       <div class="hintt" id="vhint">Tap to talk, then tap again to send. Escape cancels.</div>
       <form class="askrow" id="askf"><label class="clip" title="Attach files" aria-label="Attach files">📎<input type="file" id="files" multiple hidden></label><textarea id="q" name="q" rows="1" placeholder="Ask Jarvis…" aria-label="Ask Jarvis or Astra"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
       <div class="atts" id="att" hidden></div>
@@ -580,8 +580,28 @@ const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','Geo
 const NVOICES={jarvis:[['bm_george','George · British'],['bm_fable','Fable · British'],['bm_lewis','Lewis · British'],['bm_daniel','Daniel · British']],
   astra:[['af_heart','Heart · American'],['bf_emma','Emma · British'],['bf_isabella','Isabella · British'],['af_bella','Bella · American'],['af_nicole','Nicole · American']]};
 const ENGN={neural:'on-device voice',claude:'Claude voice',web:'system voice'};
-// On-device listening and the neural voice (voice/*.js) need ~85-180 MB of model files served with the page. Off until those are hosted.
-const LOCAL_VOICE=false;
+// Ears: in the installed app Jarvis listens on this PC. The speech model and runtime aren't part of the page;
+// the app downloads them once (Hugging Face, jsDelivr) into ~/.jarvis-voice with its file access, and reads them from there.
+// The on-device neural voice (voice/tts-worker.js) stays off: it is slow to start on most PCs.
+const NEURAL=false;
+const EARS=()=>inApp()&&!!(desk&&desk.fs&&desk.childProcess);
+const HFR='https://huggingface.co/',MSH=HFR+'onnx-community/moonshine-base-ONNX/resolve/main/',VPART=15*1048576;
+const VFILES=[['ort/ort-wasm-simd-threaded.jsep.wasm','https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/ort-wasm-simd-threaded.jsep.wasm',21596019],
+  ['models/onnx-community/silero-vad/onnx/model.onnx',HFR+'onnx-community/silero-vad/resolve/main/onnx/model.onnx',2243022],
+  ...[['config.json',922],['generation_config.json',147],['preprocessor_config.json',128],['tokenizer.json',3761754],['tokenizer_config.json',135735],['onnx/encoder_model_quantized.onnx',20513063],['onnx/decoder_model_merged_quantized.onnx',42498870]].map(([f,n])=>['models/onnx-community/moonshine-base-ONNX/'+f,MSH+f,n])];
+const vparts=([rel,url,size])=>Array.from({length:Math.max(1,Math.ceil(size/VPART))},(_,i)=>({rel,url,path:size>VPART?rel+'.part'+i:rel,from:i*VPART,to:Math.min(size,(i+1)*VPART)-1}));
+async function voicePath(p){if(!S.vhome){const h=await desk.os.homedir();S.vsep=(await desk.os.platform())==='win32'?'\\':'/';S.vhome=h.replace(/[\\/]+$/,'')+S.vsep+'.jarvis-voice'}return S.vhome+S.vsep+p.split('/').join(S.vsep)}
+async function voiceMissing(){const out=[];for(const f of VFILES)for(const p of vparts(f)){const abs=await voicePath(p.path);let ok=false;try{ok=(await desk.fs.stat(abs)).size===p.to-p.from+1}catch(e){}if(!ok)out.push({...p,abs})}return out}
+async function downloadVoice(onProg){const miss=await voiceMissing();const win=S.vsep==='\\';let done=0;onProg(0,miss.length);
+  for(const p of miss){await desk.fs.mkdir(p.abs.slice(0,p.abs.lastIndexOf(S.vsep)),{recursive:true}).catch(()=>{});
+    const r=await desk.childProcess.exec(`${win?'curl.exe':'curl'} -L --fail --retry 3 --silent --show-error -r ${p.from}-${p.to} -o "${p.abs}" "${p.url}"`,{timeout:900000});
+    if(r.code!==0)throw new Error('Download failed: '+String(r.stderr||r.code).trim().slice(0,160));
+    const st=await desk.fs.stat(p.abs);if(st.size!==p.to-p.from+1)throw new Error('Download came up short: '+p.path);
+    onProg(++done,miss.length)}
+  return miss.length}
+async function readVoiceFile(rel){const f=VFILES.find(x=>x[0]===rel);if(!f)throw new Error('not a voice file: '+rel);
+  const bufs=[];for(const p of vparts(f))bufs.push(await desk.fs.readFile(await voicePath(p.path)));
+  const n=bufs.reduce((a,b)=>a+b.byteLength,0),o=new Uint8Array(n);let k=0;for(const b of bufs){o.set(b,k);k+=b.byteLength}return o.buffer}
 let webVoices=[],desk=null;
 const inApp=()=>!!(desk&&desk.window);
 function loadVoices(){try{webVoices=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang))}catch(e){webVoices=[]}if(S.drawer==='voices')renderDrawer()}
@@ -623,7 +643,7 @@ function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[
 function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
   if(pref!=='auto')out.push(pref);
   for(const e of ['claude','web','neural'])if(!out.includes(e))out.push(e);
-  return out.filter(e=>e==='neural'?LOCAL_VOICE&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
+  return out.filter(e=>e==='neural'?NEURAL&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
 function pickVoice(p){const e=engineOrder()[0];if(!e)return null;return e==='web'?{engine:'web',v:pickWeb(p)}:{engine:e,voice:e==='claude'?claudeVoice(p):neuralVoice(p)}}
 function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
 function speechText(text){return plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>|`]/g,'').replace(/\s+/g,' ').trim().slice(0,2400)}
@@ -639,11 +659,11 @@ async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.sl
   catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
 async function speakNeural(t,p,id){if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
 async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
-  const order=engineOrder();if(!order.length){if(LOCAL_VOICE&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
+  const order=engineOrder();if(!order.length){if(NEURAL&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
   for(const e of order){if(id!==S.speakId)return used;const ok=e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
   if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&/\?\s*$/.test(t))VX.follow(p)}
-  if(!used&&id===S.speakId){if(LOCAL_VOICE&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
+  if(!used&&id===S.speakId){if(NEURAL&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
   return used}
 function stopSpeak(){S.speakId=(S.speakId||0)+1;try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
 async function soundCheck(){const out=[];const c=audioCtx();
@@ -670,14 +690,18 @@ function wakeParse(text){const raw=String(text||'').trim().split(/\s+/);const lo
   return null}
 const STOPW=/^(stop|quiet|enough|cancel|pause|shut up|hold on|that'?s enough)\b/i;
 const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:null,node:null,mode:'off',talking:false,muteUntil:0,follow_:null,lvl:0,busy:false,prog_:{},
-  can(){return LOCAL_VOICE&&inApp()&&!!(window.Worker&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)},
+  can(){return EARS()&&!!(window.Worker&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)},
   prog(kind,m){this.prog_[kind]={file:m.file,loaded:m.loaded,total:m.total};const n=Date.now();if(n-(this.lastR||0)<400)return;this.lastR=n;renderVoiceUI()},
   load(){if(this.w||this.ready)return;try{this.w=new Worker(new URL('voice/stt-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the listening engine.';renderVoiceUI();return}
-    this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The listening engine stopped.';this.w=null;renderVoiceUI()};
-    this.w.postMessage({type:'init',asr:S.meta.asr||'moonshine'});renderVoiceUI()},
-  msg(m){if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
+    this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();this.inPage()};
+    this.w.postMessage({type:'init'});renderVoiceUI()},
+  async inPage(){if(this.main)return;this.main=true;try{this.w&&this.w.terminate&&this.w.terminate()}catch(e){}
+    try{const {createSTT}=await import(new URL('voice/stt-core.js',location.href).href);const core=createSTT({getFile:readVoiceFile,emit:m=>this.msg(m)});this.w={postMessage:m=>core.handle(m)};this.w.postMessage({type:'init'})}
+    catch(e){this.loading=false;this.err='Couldn\'t start the listening engine: '+(e&&e.message||e);renderVoiceUI()}},
+  msg(m){if(m.type==='need'){const w=this.w;readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
+    if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
     if(m.type==='ready'){this.ready=true;this.loading=false;this.asr=m.asr;renderVoiceUI();if(this.mode!=='off')this.w.postMessage({type:'mode',mode:this.mode});return}
-    if(m.type==='error'){if(m.where==='init'){this.loading=false;this.err=m.message;this.w=null}else console.warn('ears',m);renderVoiceUI();return}
+    if(m.type==='error'){if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.err='Listening engine: '+m.message;this.w=null}else console.warn('ears',m);renderVoiceUI();return}
     if(m.type==='vad'){this.busy=m.speaking;if(m.speaking&&this.mode==='ptt')caption('…',true);return}
     if(m.type==='text')this.heard(m)},
   async mic(){if(this.stream)return true;
@@ -703,7 +727,8 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(this.talking){// while speaking only "Jarvis, stop" gets through, so it never hears itself
       if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff()}return}
     if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}chime();send(w.rest);return}
-      chime();caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);setState('listening');this.follow_={p:w.who,until:Date.now()+7000};
+      chime();caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+15000};
+      speak(w.who==='astra'?'I\'m here.':'Yes, boss?',w.who).then(()=>{this.follow_={p:w.who,until:Date.now()+8000};setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true)});
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
     if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=2){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
   async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
@@ -714,29 +739,32 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   async handsFree(on){if(on){if(!this.ready)this.load();if(!(await this.mic())){toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
 function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
-async function voiceSetup(){audioCtx();VX.load();if(S.meta.voiceEngine==='neural'||S.meta.nvAuto)NV.start();const ok=await VX.mic();
-  if(desk&&desk.permissions){try{await desk.permissions.request(['notifications','shortcuts'])}catch(e){}regShortcut()}
-  saveMeta({voiceSetup:true,handsFree:ok});if(ok)VX.setMode('wake');renderVoiceUI();
-  toast(ok?'Voice is on. Say "Jarvis" or "Astra" any time the app is open.':VX.err)}
+async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}
+  try{const st=await desk.permissions.request(['full-access','notifications','shortcuts']);if(st['full-access']!=='granted'){VX.err='Jarvis needs Full access to keep his ears on this PC. Turn it on under App permissions (Voices), then tap again.';renderVoiceUI();toast(VX.err);return}}
+  catch(e){VX.err='Couldn\'t ask for permissions: '+(e&&e.message||e);renderVoiceUI();return}
+  regShortcut();if(!(await VX.mic())){toast(VX.err);return}VX.err='';
+  try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){S.vdl=null;VX.err=String(e&&e.message||e);renderVoiceUI();toast(VX.err);return}
+  S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true});VX.load();VX.setMode('wake');renderVoiceUI();
+  toast('Ears on. Say "Hey Jarvis" any time the app is open.');speak('Ears on. Say my name whenever you need me.','jarvis')}
 async function regShortcut(){if(!desk||!desk.globalShortcut||S.shortcutOn)return;try{const st=await desk.permissions.state('shortcuts');if(st!=='granted')return;
   S.shortcutOn=await desk.globalShortcut.register('Control+Shift+J',()=>{desk.window.show().catch(()=>{});talk()})}catch(e){}}
 async function notify(body){if(!desk||!desk.notification||document.hasFocus())return;try{if(await desk.permissions.state('notifications')==='granted')await desk.notification.show({body:String(body).slice(0,300)})}catch(e){}}
 function renderTalk(){const on=S.listening||S.voiceTyping;$('#talk').classList.toggle('on',on);$('#talk').textContent=on?'Tap to send':'Tap to talk'}
 function renderVoiceUI(){
   const app=inApp();
-  const setup=$('#vsetup');if(setup)setup.hidden=!(LOCAL_VOICE&&app&&!S.meta.voiceSetup&&S.metaReady);
-  const hf=$('#hands');if(hf){hf.closest('label').hidden=!(LOCAL_VOICE&&app);hf.checked=!!S.meta.handsFree}
+  const setup=$('#vsetup');if(setup)setup.hidden=!(EARS()&&app&&!S.meta.voiceSetup&&S.metaReady);
+  const hf=$('#hands');if(hf){hf.closest('label').hidden=!(EARS()&&app&&S.meta.voiceSetup);hf.checked=!!S.meta.handsFree}
   let st='Voice · ready',hint='Tap to talk, then tap again to send. Escape cancels.';
   const dl=(x,n)=>x.loading?`${n} ${x.pct||0}%`:'';
-  if(app&&!LOCAL_VOICE){hint=S.voiceTyping?'Listening through Windows voice typing. Talk, then pause: Jarvis sends it and answers out loud.':'Tap to talk, then press Windows + H and speak. Jarvis sends it when you pause and answers out loud. Ctrl+Shift+J works from anywhere.';st=S.voiceTyping?'Voice · listening':'Voice · ready'}
+  if(app&&!EARS()){hint=S.voiceTyping?'Listening through Windows voice typing. Talk, then pause: Jarvis sends it and answers out loud.':'Tap to talk, then press Windows + H and speak. Jarvis sends it when you pause and answers out loud. Ctrl+Shift+J works from anywhere.';st=S.voiceTyping?'Voice · listening':'Voice · ready'}
   else if(app){
-    if(VX.err)hint=VX.err;else if(VX.needGesture&&VX.stream)hint='Click anywhere in Jarvis once to start listening.';else if(VX.loading||NV.loading)hint=`Downloading voice models once, then they live on this computer · ${[dl(VX,'ears'),dl(NV,'voice')].filter(Boolean).join(' · ')}`;
+    if(S.vdl)hint=`Downloading Jarvis's ears to this PC, once · ${S.vdl.done}/${S.vdl.total} files`;else if(VX.err)hint=VX.err;else if(VX.needGesture&&VX.stream)hint='Click anywhere in Jarvis once to start listening.';else if(VX.loading||NV.loading)hint=`Downloading voice models once, then they live on this computer · ${[dl(VX,'ears'),dl(NV,'voice')].filter(Boolean).join(' · ')}`;
     else if(VX.mode==='wake')hint='Hands-free: say "Jarvis" or "Astra" and then your request. Ctrl+Shift+J or tap to talk also works.';
     else if(VX.ready)hint='Tap to talk. Turn on hands-free to just say "Jarvis".';
-    st=VX.loading||NV.loading?'Voice · downloading':VX.mode==='wake'?'Voice · hands-free':VX.ready?'Voice · ready':S.meta.voiceSetup?'Voice · starting':'Voice · set up';
+    st=S.vdl?'Voice · downloading':VX.loading?'Voice · starting':VX.mode==='wake'?'Voice · hands-free':VX.ready?'Voice · ready':S.meta.voiceSetup?'Voice · starting':'Voice · set up';
   }else if(!dict){st='Voice · output only';hint='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Hands-free voice works in the installed Jarvis app.'}
   $('#stVoice').textContent=S.dreaming?'Brain · consolidating':st;$('#vhint').textContent=hint;
-  $('#vsub').textContent=app&&!LOCAL_VOICE?'Windows voice typing · Jarvis & Astra voices':app?(VX.asr?`On-device listening · ${NV.ready?'Jarvis neural voice':'Jarvis & Astra voices'}`:'On-device listening · Jarvis & Astra voices'):dict?'Claude dictation · Jarvis & Astra voices':'Jarvis & Astra voices';
+  $('#vsub').textContent=app&&!EARS()?'Windows voice typing · Jarvis & Astra voices':app?(VX.asr?`On-device listening · ${NV.ready?'Jarvis neural voice':'Jarvis & Astra voices'}`:'On-device listening · Jarvis & Astra voices'):dict?'Claude dictation · Jarvis & Astra voices':'Jarvis & Astra voices';
   if(S.drawer==='voices')renderDrawer()}
 /* =============== memory: recall =============== */
 function recall(q,k){
@@ -1664,12 +1692,12 @@ function renderDrawer(){
     const st=x=>x.ready?'Ready':x.loading?`Downloading · ${x.pct||0}%`:x.err?esc(x.err):'Not set up';
     const chk=S.voiceCheck?`<div class="vchk">${S.voiceCheck.out.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}${'used' in S.voiceCheck?`<b>Result</b><span>${S.voiceCheck.used?'Spoke with the '+esc(ENGN[S.voiceCheck.used]):'Nothing could play'}</span>`:''}</div>`:'';
     B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
-      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: Claude voice, then system voice'],...(LOCAL_VOICE?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
-      ${LOCAL_VOICE?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${LOCAL_VOICE?`<div class="vchk"><b>On-device voice</b><span>${st(NV)}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span></div>`:''}
-      <div class="brow">${LOCAL_VOICE&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${LOCAL_VOICE&&inApp()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
-      ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${LOCAL_VOICE?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
-      <p class="note">${LOCAL_VOICE?'The neural voice and hands-free listening run on this computer; only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
+      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: Claude voice, then system voice'],...(NEURAL?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
+      ${EARS()?`<div class="vchk"><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span></div>`:''}
+      <div class="brow">${NEURAL&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
+      ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
+      <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
   }else if(k==='mission'){renderMission();
   }else if(k==='transcript'){
     $('#drT').textContent='TRANSCRIPT';$('#drS').textContent='Last 14 days';
@@ -1796,7 +1824,7 @@ function finishVT(send){clearTimeout(vtT);clearTimeout(vtEnd);const was=S.voiceT
   if(was&&send&&$('#q').value.trim()&&$('#q').value!==S.vtBase){S.viaVoice=true;$('#askf').requestSubmit()}}
 $('#q').addEventListener('input',()=>{if(!S.voiceTyping)return;clearTimeout(vtT);caption($('#q').value.slice(-160),true);vtT=setTimeout(()=>finishVT(true),2200)});
 function talk(){
-  if(inApp()&&!LOCAL_VOICE){winTalk();return}
+  if(inApp()&&!EARS()){winTalk();return}
   if(inApp()){if(S.listening){VX.stopPTT();return}
     if(inApp()&&!S.meta.voiceSetup){voiceSetup();return}VX.startPTT();return}
   if(!dict){toast('Voice input works in the installed Jarvis app, the Claude desktop app or Chrome. On your phone, use the keyboard mic.');return}
@@ -1884,7 +1912,7 @@ else{
   C.use('desktop').then(async d=>{if(!d)return;desk=d;
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
-      const go=()=>{if(!LOCAL_VOICE)return;if(S.meta.voiceEngine==='neural'||S.meta.nvAuto)NV.start();if(!S.meta.voiceSetup)return;VX.load();if(S.meta.handsFree)VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
+      const go=async()=>{renderVoiceUI();if(!EARS()||!S.meta.voiceSetup)return;try{if(await desk.permissions.state('full-access')!=='granted'){VX.err='Turn Full access back on in App permissions so Jarvis can use his ears.';renderVoiceUI();return}if((await voiceMissing()).length){saveMeta({voiceSetup:false});return}}catch(e){return}VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
     try{const st=await d.install.state();const b=$('#install');
       if(st==='available'){b.hidden=false;b.textContent='Install app';b.onclick=()=>d.install.request().then(r=>{if(r==='installed')b.textContent='Installed · open it from your apps'}).catch(()=>{})}
       else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Open app';b.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}
