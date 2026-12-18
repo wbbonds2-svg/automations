@@ -50,3 +50,10 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] LG TV power-on: Wake-on-LAN plus launching Spotify on the TV, with a one-time setup (pairing prompt on the TV)
 - [x] Tray icon whose colour shows the state, with Pause listening and Show Jarvis
 - [x] Double-clap to wake (off by default)
+
+## Backlog, round 2
+
+- [ ] Spoken heads-ups while the app is open: "Sir, Pam just replied", a job finished or needs an answer (daytime only, with a switch)
+- [ ] "Say that again", "slower", "faster" by voice (speed remembered per persona)
+- [ ] Wake word: catch common mishearings of "Jarvis" and "Astra" without false wakes
+- [ ] Leaner prompt for voice turns so the first words come sooner (measure before and after)

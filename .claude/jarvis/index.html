@@ -660,7 +660,7 @@ const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,e
   ackKey(p,t){return XI.primary()?'xi:'+XI.pick(p)+'|'+t:this.nvKey(p,t)},
   hasAcks(p,kind){return ACKS[p][kind].some(t=>this.acks[this.ackKey(p,t)])},
   async renderAcks(){if(this.ackBusy)return;this.ackBusy=true;try{for(const p of ['jarvis','astra'])for(const k in ACKS[p])for(const t of ACKS[p][k]){const key=this.nvKey(p,t);if(this.acks[key]||!this.w)continue;
-      await new Promise(res=>{this.ackWait[key]=res;this.w.postMessage({type:'render',key,text:t,voice:neuralVoice(p),speed:VO[p].speed});setTimeout(res,30000)})}}finally{this.ackBusy=false}},
+      await new Promise(res=>{this.ackWait[key]=res;this.w.postMessage({type:'render',key,text:t,voice:neuralVoice(p),speed:vSpeed(p)});setTimeout(res,30000)})}}finally{this.ackBusy=false}},
   playAck(p,kind){if(S.meta.acks===false)return false;const c=audioCtx();if(!c||c.state!=='running')return false;
     const opts=ACKS[p][kind].map(t=>this.acks[this.ackKey(p,t)]).filter(Boolean);if(!opts.length)return false;
     let i=Math.floor(Math.random()*opts.length);if(opts.length>1&&i===this.ackLast[p+kind])i=(i+1)%opts.length;this.ackLast[p+kind]=i;
@@ -696,7 +696,7 @@ function voiceStream(p){const ord=engineOrder(),eng=ord[0];
   stopSpeak();const id=S.speakId=(S.speakId||0)+1;let sent=0,all='',used='neural',h=null;
   const onStart=()=>{if(id===S.speakId){setState('speaking');VX.speaking(true)}};
   if(eng==='eleven'){h=XI.open(p,onStart);used='eleven'}
-  if(!h&&nvOk()){h=NV.open(neuralVoice(p),VO[p].speed,onStart);used='neural'}
+  if(!h&&nvOk()){h=NV.open(neuralVoice(p),vSpeed(p),onStart);used='neural'}
   if(!h)return null;
   const push=t=>{const x=speechText(t);if(x){all+=(all?' ':'')+x;S.lastSpoken=all;h.add(x)}};
   return {feed(full){if(id!==S.speakId)return;const t=plain(full);let cut=-1;const rx=/[.!?…]["')\]]?\s+(?=[A-Z0-9"'(])/g;let m;rx.lastIndex=sent;while((m=rx.exec(t)))cut=m.index+m[0].length;
@@ -712,6 +712,7 @@ function voiceStream(p){const ord=engineOrder(),eng=ord[0];
 function pickWeb(p){const want=S.meta['voice_'+p];if(want&&!want.startsWith('claude:')){const v=webVoices.find(v=>v.name===want);if(v)return v}
   for(const n of VO[p].pref){const v=webVoices.find(v=>v.name.includes(n));if(v)return v}return webVoices[0]||null}
 function claudeVoice(p){const want=S.meta['voice_'+p];return want&&want.startsWith('claude:')?want.slice(7):VO[p].claude}
+function vSpeed(p){const v=+S.meta['nspeed_'+p];return v>=.7&&v<=1.5?v:VO[p].speed}
 function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[0]===w)?w:VO[p].neural}
 // legacy drawer option: a saved claude:/system voice name picks that engine first
 function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
@@ -732,7 +733,7 @@ async function speakWeb(t,p,id){const v=pickWeb(p);if(!v)return false;let starte
   return true}
 async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.slice(0,1900),{voice:claudeVoice(p)});return true}
   catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
-async function speakNeural(t,p,id){for(let i=0;i<180&&NV.loading&&!NV.ready&&id===S.speakId;i++)await new Promise(r=>setTimeout(r,500));if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
+async function speakNeural(t,p,id){for(let i=0;i<180&&NV.loading&&!NV.ready&&id===S.speakId;i++)await new Promise(r=>setTimeout(r,500));if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),vSpeed(p));return ok||id!==S.speakId}
 async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;S.lastSpoken=t;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
   const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
@@ -759,7 +760,9 @@ async function soundCheck(){const out=[];const c=audioCtx();
 const JV=new Set(['jarvis','jervis','jarvas','jarvus','javis','jarvi','jarviss','jarves','jarvie','garvis','harvis','charvis','travis']),AS=new Set(['astra','astro','astrah','astraa','austra','ostra','asra','astrid','astor']),FILL=new Set(['hey','hi','ok','okay','yo','so','um','uh','oh','and','alright','right','hello']);
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 function wakeOf(w){w=w.replace(/'s$/,'');if(JV.has(w)||(w.length>=5&&lev(w,'jarvis')<=1))return 'jarvis';if(AS.has(w)||(w.length>=4&&lev(w,'astra')<=1&&w!=='extra'))return 'astra';return null}
-function wakeParse(text){const raw=String(text||'').trim().split(/\s+/);const low=raw.map(x=>x.toLowerCase().replace(/[^a-z']/g,''));
+function wakeParse(text){let raw=String(text||'').trim().split(/\s+/);let low=raw.map(x=>x.toLowerCase().replace(/[^a-z']/g,''));
+  // the name heard as two words ("jar vis", "as tra"): join them first
+  for(let i=0;i<Math.min(3,low.length-1);i++){const j=low[i]+low[i+1];if(low[i].length<=4&&low[i+1].length<=4&&j.length>=5&&wakeOf(j)){raw=[...raw.slice(0,i),raw[i]+raw[i+1],...raw.slice(i+2)];low=[...low.slice(0,i),j,...low.slice(i+2)];break}}
   for(let i=0;i<Math.min(4,low.length);i++){const k=wakeOf(low[i]);if(!k)continue;if(low.slice(0,i).some(x=>x&&!FILL.has(x)))return null;
     const rest=raw.slice(i+1).join(' ').replace(/^[\s,.!?;:-]+/,'').trim();return {who:k,rest}}
   return null}
@@ -982,6 +985,17 @@ function greetText(){const h=new Date().getHours(),p=S.persona,name=p==='astra'?
 async function maybeGreet(){if(S.meta.greet===false||S.greeted||!inApp()||document.hidden)return;const h=new Date().getHours();if(h<5||h>=12)return;if(S.meta.greetDay===today())return;
   S.greeted=true;for(let i=0;i<40&&!S.calLoaded;i++)await new Promise(r=>setTimeout(r,500));// give the calendar a moment
   if(S.meta.greetDay===today()||S.state==='speaking'||S.state==='working')return;saveMeta({greetDay:today()});const t=greetText();caption(t.slice(0,180));speak(t,S.persona)}
+// routines: a few words that do several things at once, like the films
+function dayBrief(when){const ev=S.events.filter(e=>!e.allDay&&(when==='tomorrow'?ymd(e.start)===ymd(new Date(Date.now()+864e5)):ymd(e.start)===today()&&e.start>Date.now()));const out=[];
+  if(when==='tomorrow'){const w=S.weather;if(w&&w.tomorrow)out.push(`Tomorrow: ${String(w.tomorrow).replace(/\.$/,'')}.`)}
+  if(ev.length)out.push(`${when==='tomorrow'?'First up tomorrow':'Next up'}: ${ev[0].summary} at ${hm(ev[0].start)}${ev.length>1?`, then ${ev.length-1} more`:''}.`);else if(S.calLoaded)out.push(when==='tomorrow'?'Nothing on the calendar tomorrow yet.':'Nothing else on the calendar today.');
+  return out.join(' ')}
+async function routine(kind,v,via){const done=[];const p=S.persona,sir=p==='astra'?'':', sir';
+  if(kind==='night'||kind==='out'){if(SPOT.ready()){const st=await SPOT.state().catch(()=>null);if(st&&st.is_playing){const r=await playOnDevice('pause','');if(!r.error)done.push('paused the music')}}
+    if(LGTV.ready()&&kind==='night'){const r=await LGTV.off('');if(!r.error&&!r.already)done.push('turned off the TV')}}
+  const did=done.length?` I've ${done.join(' and ')}.`:'';
+  const t=kind==='night'?`Good night${sir}.${did} ${dayBrief('tomorrow')}`:kind==='out'?`Have a good one${sir}.${did} I'll keep an eye on things.`:`Welcome back${sir}. ${(()=>{const n=needsList().length;return n?(n===1?'One thing needs you.':`${n} things need you.`):'Nothing needs you right now.'})()} ${dayBrief('today')}`;
+  sayQuick(v,t.replace(/\s+/g,' ').trim(),via)}
 // say a short result: on screen always, out loud when they spoke or "speak replies" is on
 function sayQuick(q,text,via,tag){showResp(q,text,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>${tag||'instant'}</b>`);caption(text.slice(0,180));
   if(S.state==='working')setState('idle');if(via==='voice'||$('#speakAll').checked)speak(text,S.persona);
@@ -1014,6 +1028,18 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
   // open apps and sites
   if((m=s.match(/^(?:open|launch|pull up|bring up|go to)\s+(.+?)(?:\s+(?:for me|please|on (?:my|the) (?:pc|computer)))?$/i))&&pcTarget(m[1])&&EARS()){
     openOnPc(m[1]).then(r=>sayQuick(v,r.opened?`Opening ${r.opened}.`:r.error,via));return true}
+  // routines and the day at a glance
+  if(/^(good ?night|night night|i'?m (going to bed|heading to bed|off to bed)|going to bed)$/.test(l)){setState('working');routine('night',v,via);return true}
+  if(/^(i'?m (heading out|leaving|out|off|going out)|goodbye|bye|see you( later)?|catch you later)$/.test(l)){setState('working');routine('out',v,via);return true}
+  if(/^(i'?m (home|back)|i am (home|back)|honey i'?m home|i'?m back home)$/.test(l)){routine('home',v,via);return true}
+  if(S.calLoaded&&/^(what('?s| is) (on )?my (day|calendar|schedule|agenda)( look like)?( today)?|what do i have( going on)?( on)? today|what('?s| is) on (the |my )?calendar( today)?|what('?s| is) next on my calendar|what('?s| is) my next (meeting|call|appointment))$/.test(l)){
+    const ev=S.events.filter(e=>ymd(e.start)===today()&&(e.allDay||e.start>Date.now()-15*6e4));
+    sayQuick(v,ev.length?(/next/.test(l)?`Next: ${ev.find(e=>!e.allDay)?.summary||ev[0].summary}${ev.find(e=>!e.allDay)?' at '+hm(ev.find(e=>!e.allDay).start):''}.`:`${ev.length===1?'One thing':ev.length+' things'} today: `+ev.slice(0,5).map(e=>`${e.summary}${e.allDay?' (all day)':' at '+hm(e.start)}`).join(', ')+'.'):'Nothing else on the calendar today.',via);return true}
+  // say it again, slower, faster
+  if(/^(say (that|it) again|repeat (that|it|yourself)|what did you (just )?say|come again|pardon|sorry what)$/.test(l)){const t=S.lastSpoken;if(t){showResp(v,t,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`);speak(t,S.persona)}else sayQuick(v,'I haven\'t said anything yet.',via);return true}
+  if((m=l.match(/^(?:(?:talk|speak) (?:a (?:bit|little) )?(slower|faster|more slowly|more quickly)|(slow down|speed up)(?: a (?:bit|little))?|(normal|regular|default) (?:speaking )?speed)$/))){
+    const p=S.persona,cur=vSpeed(p),w=m[1]||m[2]||m[3];const nv=/normal|regular|default/.test(w)?VO[p].speed:Math.round(Math.max(.8,Math.min(1.4,cur+(/slow/.test(w)?-.1:.1)))*100)/100;
+    saveMeta({['nspeed_'+p]:nv}).then(()=>{for(const k of Object.keys(NV.acks))if(k.startsWith(neuralVoice(p)+'|'))delete NV.acks[k];NV.renderAcks()});sayQuick(v,nv===cur?(/slow/.test(w)?'That\'s as slow as I go.':'That\'s as fast as I go.'):'Is this better?',via);return true}
   // listening on and off by voice (the hotkey or a tap brings him back)
   if(/^(stop listening|go to sleep|stop listening to me|you can stop listening|mute yourself|take a break|that'?s all for now)$/.test(l)&&VX.mode==='wake'){
     saveMeta({handsFree:false});sayQuick(v,'Okay. I\'ll stop listening. Press Control Shift J or tap the mic when you need me.',via);setTimeout(()=>{VX.handsFree(false);const h=$('#hands');if(h)h.checked=false},300);return true}
@@ -1049,6 +1075,18 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
       playOnDevice(q,dev).then(r=>{const where=dev?'the '+dev.replace(/^(the|my)\s+/i,''):/\btv\b|webos|television/i.test(r.device||'')?'the TV':r.device;
         sayQuick(v,r.playing?`${r.playing.replace(' · ',' by ')}, on ${where}.`:r.note||r.error||'Spotify didn\'t answer.',via)}).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}}
   return false}
+/* heads-ups: when something lands while the app is open, Jarvis says it in one short line, 7 AM to 10 PM,
+   once he isn't mid-sentence. Switch in Voices. */
+const HEADS={q:[],t:null,mailSeen:null,
+  ok(){const h=new Date().getHours();return S.meta.announce!==false&&inApp()&&(VX.mode==='wake'||$('#speakAll').checked)&&h>=7&&h<22},
+  say(line){if(!this.ok())return;this.q.push(line);this.pump()},
+  pump(){clearTimeout(this.t);if(!this.q.length)return;if(S.state!=='idle'){this.t=setTimeout(()=>this.pump(),2000);return}
+    const lines=this.q.splice(0,3).join(' ');const t=S.persona==='astra'?lines[0].toUpperCase()+lines.slice(1):'Sir, '+lines;caption(t.slice(0,180));speak(t,S.persona)},
+  mail(list,fromCache){const want=list.filter(m=>m.status==='open'&&m.priority!=='fyi');if(!this.mailSeen){if(!fromCache)this.mailSeen=new Set(want.map(m=>m.id));return}
+    const fresh=want.filter(m=>!this.mailSeen.has(m.id));fresh.forEach(m=>this.mailSeen.add(m.id));if(!fresh.length)return;
+    if(fresh.length===1){const m=fresh[0];const who=String(m.from||'someone').replace(/<[^>]*>/g,'').replace(/["']/g,'').trim().split(/[\s@]+/)[0]||'someone';
+      const about=String(m.subject||'').replace(/^((re|fwd?|fw):\s*)+/ig,'').trim().slice(0,70);this.say(`${who} just wrote back${about?' about '+about:''}.`)}
+    else this.say(`${fresh.length} new emails need you.`)}};
 /* tray icon (Windows system tray): its colour shows what Jarvis is doing; right-click to pause listening or stop him talking */
 const TRAY={last:'',busy:false,
   colour(st,paused){return paused?'#77707f':st==='listening'?'#3ddc84':st==='working'?'#ffb020':st==='speaking'?'#35d0ff':st==='error'?'#ff4d4d':S.persona==='astra'?'#b18cff':'#ff4fb5'},
@@ -1558,7 +1596,7 @@ function jobsSnapshot(list){
   const prev=S.jobSeen;S.jobSeen={};for(const j of list)S.jobSeen[j.id]=j.status;if(!prev)return;
   for(const j of list){const was=prev[j.id];if(was&&was!==j.status&&(j.status==='done'||j.status==='needs_input'||j.status==='failed')){
     const line=j.status==='done'?`Done: ${j.title}. ${String(j.result||'').split('\n')[0]}`:j.status==='needs_input'?`Question on ${j.title}: ${j.question||''}`:`Job failed: ${j.title}. ${j.result||''}`;
-    toast(line.slice(0,140));caption(line.slice(0,180));notify(line);if(S.lastVia==='voice'||$('#speakAll').checked)speak(line,'jarvis')}}}
+    toast(line.slice(0,140));caption(line.slice(0,180));notify(line);HEADS.say(j.status==='done'?`the ${j.title} job is done.`:j.status==='needs_input'?`${j.title} needs an answer from you.`:`the ${j.title} job failed.`)}}}
 function jobCard(j){const st=j.status||'queued',open=['queued','dispatched','running','needs_input'].includes(st);
   const lab={queued:'Queued',dispatched:'Sent to Claude Code',running:'Working',needs_input:'Needs you',done:'Done',failed:'Failed',cancelled:'Cancelled'}[st]||st;
   return `<div class="card"><div class="h"><span>${esc(j.title)}</span><span class="tagx">${esc(lab)}</span></div><div class="s">${esc(ago(j.at))}${j.finishedAt?` · finished ${esc(ago(j.finishedAt))}`:''}</div>
@@ -2229,6 +2267,7 @@ function renderDrawer(){
         ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vgreet"${S.meta.greet===false?'':' checked'}> Morning greeting: the first time you open Jarvis each morning, he says the weather, your first meeting and what needs you</label>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vheads"${S.meta.announce===false?'':' checked'}> Heads-ups: he tells you when a reply lands or a job finishes (7 AM–10 PM, while the app is open)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vclap"${S.meta.clap?' checked':''}> Double clap wakes him too (best in a quiet room)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vacks"${S.meta.acks===false?'':' checked'}> Instant replies: "Yes, boss?" when you say his name, "On it." for things to do, "One moment." if an answer is slow</label>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
@@ -2266,6 +2305,7 @@ $('#drB').addEventListener('change',e=>{
   if(e.target.id==='vacks'){saveMeta({acks:e.target.checked});return}
   if(e.target.id==='vgreet'){saveMeta({greet:e.target.checked});return}
   if(e.target.id==='vclap'){saveMeta({clap:e.target.checked});return}
+  if(e.target.id==='vheads'){saveMeta({announce:e.target.checked});return}
   if(e.target.id==='veng'){saveMeta({voiceEngine:e.target.value});if(e.target.value==='neural')NV.start();return}
   const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
 });
@@ -2431,7 +2471,7 @@ else{
     on(d.collection('inbox').limit(50),s=>{S.inbox=s.docs.map(x=>({id:x.id,...x.data()}));renderBrainParts();maybeAuto()});
     on(d.collection('agents').limit(40),s=>{S.agents={};for(const x of s.docs)S.agents[x.id]={...x.data()};renderNeedsChip();renderSkills();if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     on(d.collection('runs').orderBy('at','desc').limit(20),s=>{S.runs=s.docs.map(x=>({id:x.id,...x.data()}));renderOvernight();if(S.drawer==='hq'||S.drawer==='agent')renderDrawer()});
-    on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();HEADS.mail(S.mail,s.metadata.fromCache);if(S.drawer==='agent')renderDrawer();FX.redraw()});
     on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();FX.redraw()});
     on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     const mc=()=>{renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();FX.redraw()};
