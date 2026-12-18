@@ -738,7 +738,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     clearTimeout(this.pttT);this.pttT=setTimeout(()=>{if(this.mode==='ptt')this.stopPTT()},20000)},
   stopPTT(){if(this.mode==='ptt'&&this.w)this.w.postMessage({type:'flush'})},
   endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree&&!WINEARS.p)this.close();if(S.state==='listening')setState('idle');renderTalk()},
-  async handsFree(on){if(on){if(!this.ready)this.load();if(!(await this.mic())){if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
+  async handsFree(on){if(on){await ensureFA();if(!this.ready)this.load();if(!(await this.mic())){if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
 function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
 async function micDiag(){try{S.micPerm=(await navigator.permissions.query({name:'microphone'})).state}catch(e){S.micPerm='n/a'}try{S.micCount=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').length}catch(e){S.micCount='?'}renderVoiceUI()}
@@ -775,10 +775,12 @@ const WINEARS={p:null,buf:'',err:'',
     this.p.on('error',e=>{this.err=String(e&&e.message||e);this.p=null;S.winEars=false;renderVoiceUI()});
     this.p.on('exit',()=>{this.p=null;S.winEars=false;renderVoiceUI()});return true},
   stop(){if(this.p){this.p.kill().catch(()=>{});this.p=null;S.winEars=false}}};
+// The Claude app resets an installed app's permissions to "prompt" whenever a new version of the page loads; ask again instead of failing.
+async function ensureFA(){if(!EARS())return false;let st=await permStates();if(st['full-access']!=='granted'&&st['full-access']!=='denied'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts']);S.perm=st}catch(e){}}
+  if((S.perm||{})['full-access']==='granted'){await voicePath('').catch(()=>{});return true}return false}
 async function permStates(){try{const st=await desk.permissions.state();S.perm=st;return st}catch(e){S.perm={error:String(e&&e.message||e)};return S.perm}}
 async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}VX.err='';
-  let st=await permStates(),fa=st['full-access'];
-  if(fa==='prompt'||fa==='unavailable'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts']);S.perm=st;fa=st['full-access']}catch(e){}}
+  await ensureFA();let fa=(S.perm||{})['full-access'];
   if(fa==='denied'){VX.err='Full access is switched off for Jarvis. In the window that opens, turn Full access on, then tap Turn on Hey Jarvis again.';renderVoiceUI();toast(VX.err);desk.permissions.manage().then(permStates).then(renderVoiceUI).catch(()=>{});return}
   regShortcut();
   if(fa!=='granted'){// the Claude app won't give file access here: let the engine fetch the model itself, if this app allows it
@@ -1977,7 +1979,8 @@ else{
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
       const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted')XI.load();if(!EARS()||!S.meta.voiceSetup)return;
-        if(S.meta.earsMode!=='remote'){if((S.perm||{})['full-access']!=='granted'){VX.err='Full access is off, so Jarvis can\'t reach his ears. Open Voices → App permissions and turn it on.';renderVoiceUI();return}
+        const fa=await ensureFA();if(fa){XI.load();regShortcut()}
+        if(S.meta.earsMode!=='remote'){if(!fa){VX.err='Jarvis needs Full access to use his ears: click Allow when the Claude app asks, or turn it on under Voices → App permissions.';renderVoiceUI();return}
           const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
         VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
     try{const st=await d.install.state();const b=$('#install');
