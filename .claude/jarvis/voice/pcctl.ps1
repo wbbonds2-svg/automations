@@ -5,6 +5,8 @@
 #   media playpause | media next | media prev
 #   lock
 #   status            CPU, memory, battery, disk C:, uptime
+#   clip <base64>     put text on the clipboard
+#   desktop           minimize every window (show the desktop)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -73,6 +75,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         if ($vk -eq 0) { Answer $id @{ error = 'unknown media key' } } else { [JarvisPc]::Key([byte]$vk); Answer $id @{ done = $a } }
       }
       'lock' { [void][JarvisPc]::LockWorkStation(); Answer $id @{ done = 'lock' } }
+      'clip' { $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a)); Set-Clipboard -Value $text; Answer $id @{ done = 'clip'; chars = $text.Length } }
+      'desktop' { (New-Object -ComObject Shell.Application).MinimizeAll(); Answer $id @{ done = 'desktop' } }
       'status' {
         $os = Get-CimInstance Win32_OperatingSystem
         $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average

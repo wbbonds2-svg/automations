@@ -1,6 +1,6 @@
 # Jarvis: "look at my screen". Takes one picture of the screen the mouse is on (or every screen with -all)
 # and saves it as a JPEG for Jarvis to send to Claude with the question. Prints OK when the file is written.
-param([string]$out, [switch]$all)
+param([string]$out, [switch]$all, [switch]$full)
 $ErrorActionPreference = 'Stop'
 try {
   Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class JarvisDpi { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
@@ -12,7 +12,7 @@ try {
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
   $g.Dispose()
-  $scale = [Math]::Min(1.0, 1920.0 / $b.Width)
+  $scale = if ($full) { 1.0 } else { [Math]::Min(1.0, 1920.0 / $b.Width) }   # -full keeps every pixel (saved screenshots)
   $w = [int]($b.Width * $scale); $h = [int]($b.Height * $scale)
   $small = New-Object System.Drawing.Bitmap $w, $h
   $g2 = [System.Drawing.Graphics]::FromImage($small)

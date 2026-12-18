@@ -53,7 +53,9 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 
 ## Backlog, round 2
 
-- [ ] Spoken heads-ups while the app is open: "Sir, Pam just replied", a job finished or needs an answer (daytime only, with a switch)
-- [ ] "Say that again", "slower", "faster" by voice (speed remembered per persona)
-- [ ] Wake word: catch common mishearings of "Jarvis" and "Astra" without false wakes
-- [ ] Leaner prompt for voice turns so the first words come sooner (measure before and after)
+- [x] Spoken heads-ups while the app is open: "Sir, Pam just replied", a job finished or needs an answer (daytime only, with a switch)
+- [x] "Say that again", "slower", "faster" by voice (speed remembered per persona)
+- [x] Wake word: catch common mishearings of "Jarvis" and "Astra" without false wakes
+- [ ] Leaner prompt for voice turns so the first words come sooner (measure before and after). Not done: Claude's time to first word can only be measured inside the app on Lucas's PC, and trimming blind could make answers worse for a few hundred ms. Most of the delay was speech, which is fixed.
+- [x] Routines: "good night", "I'm heading out", "I'm home"; instant agenda from the calendar
+- [x] "Copy that" (last answer to the clipboard), "show the desktop", "take a screenshot" (Pictures\Jarvis), "search YouTube for…", "google…"
