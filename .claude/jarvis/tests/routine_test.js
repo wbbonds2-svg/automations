@@ -1,3 +1,4 @@
+globalThis.addEventListener=globalThis.addEventListener||(()=>{}); // the page code registers listeners on load
 // Custom routines: save (normalized), trigger by phrase, steps run through the instant commands, list, delete.
 const src=require('fs').readFileSync(__dirname+'/../index.html','utf8');
 const code=src.slice(src.indexOf('/* =============== on this PC'),src.indexOf("/* Spotify on the TV: the app calls"));

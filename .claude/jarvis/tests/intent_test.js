@@ -1,3 +1,4 @@
+globalThis.addEventListener=globalThis.addEventListener||(()=>{}); // the page code registers listeners on load
 const fs=require('fs');const src=fs.readFileSync(''+__dirname+'/../index.html','utf8');
 const a=src.indexOf('/* =============== on this PC'),b=src.indexOf("/* Spotify on the TV: the app calls");
 let code=src.slice(a,b);

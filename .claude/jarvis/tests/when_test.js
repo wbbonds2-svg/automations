@@ -1,3 +1,4 @@
+globalThis.addEventListener=globalThis.addEventListener||(()=>{}); // the page code registers listeners on load
 // parseWhen + reminder intents, at a fixed "now" (Fri Dec 18 2026, 9:15 AM local)
 const fs=require('fs');const src=fs.readFileSync(__dirname+'/../index.html','utf8');
 const code=src.slice(src.indexOf('/* =============== on this PC'),src.indexOf("/* Spotify on the TV: the app calls"));
