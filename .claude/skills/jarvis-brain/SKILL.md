@@ -9,7 +9,7 @@ Jarvis is Lucas's AI command center and second brain, a Claude artifact:
 - Artifact slug: `3cbd4518-c5bd-4835-95ba-b30adba42b2a`
 - Link: https://claude.ai/artifact/8W2BhaVxueCZaM2xz1CWRF
 
-Jarvis keeps its memory in the artifact's database. Other Claude conversations don't edit that memory directly: they drop a note in Jarvis's **inbox**, and Jarvis files it (dedupes, merges, updates its profile of Lucas) the next time he opens it.
+Jarvis keeps its memory in the artifact's database. Other Claude conversations don't edit that memory directly: they drop a note in Jarvis's **inbox**, and Jarvis files it (dedupes, merges, updates its profile of Lucas) in its 1:37 AM night shift or the next time he opens it.
 
 ## When to send a note
 
