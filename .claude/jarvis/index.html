@@ -824,7 +824,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
     // dictation: everything heard is typed into the app in front until "stop dictation"
-    if(S.dictate&&m.mode==='wake'&&text&&!this.talking){if(/^\W*(?:(?:jarvis|astra)\W+)?(stop|end|finish|cancel) dictat\w*\W*$/i.test(text)){S.dictate=false;setState('idle');caption('Dictation off.');tone([660,440],.1,.12);return}
+    if(S.dictate&&m.mode==='wake'&&text&&!this.talking){if(/^\W*(?:(?:jarvis|astra)\W+)?(stop|end|finish|cancel) dictat\w*\W*$/i.test(text)||/^\W*(?:jarvis|astra)\W+(stop|that'?s all|done|stop typing)\W*$/i.test(text)){S.dictate=false;setState('idle');caption('Dictation off.');tone([660,440],.1,.12);return}
       if(/^(\W*|you|uh|um|hmm)$/i.test(text))return;const t=text.replace(/\s+/g,' ').trim();PCCTL.run('paste '+btoa(unescape(encodeURIComponent(t+' ')))).then(r=>{if(r.error){S.dictate=false;caption('Dictation stopped: '+r.error)}else caption('Typed: '+t.slice(-160),true)});return}
     if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
     if(m.mode!=='wake'||!text)return;
@@ -918,7 +918,7 @@ const dayWord=ms=>{const d=new Date(ms),n=new Date(),t=new Date(n);t.setDate(n.g
 const TIMERS={t:{},list:[],
   // timers that ran out while the app was closed are dropped; reminders that came due are said as soon as it opens
   load(){const now=Date.now();this.list=(S.meta.timers||[]).filter(x=>x.kind==='reminder'?x.end>now-12*36e5:x.end>now-60000);this.list.forEach(x=>{if(x.kind==='reminder'&&x.end<now-60000)x.late=true;this.arm(x)})},
-  arm(x){clearTimeout(this.t[x.id]);this.t[x.id]=setTimeout(()=>this.fire(x),Math.min(2147e6,Math.max(x.late?4000:0,x.end-Date.now())))},
+  arm(x){clearTimeout(this.t[x.id]);const left=x.end-Date.now();if(left>2e9){this.t[x.id]=setTimeout(()=>this.arm(x),2e9);return}this.t[x.id]=setTimeout(()=>this.fire(x),Math.max(x.late?4000:0,left))},
   save(){saveMeta({timers:this.list.map(({id,end,label,sec,kind})=>({id,end,label,sec:sec||0,kind:kind||'timer'}))})},
   add(sec,label){if(!(sec>0))return {error:'How long should the timer be?'};const x={id:'t'+Date.now().toString(36),end:Date.now()+sec*1000,label:String(label||'').trim().slice(0,60),sec,kind:'timer'};this.list.push(x);this.arm(x);this.save();renderTimers();return {set:durText(sec),label:x.label||null,ends:hmText(x.end)}},
   remind(end,label){label=String(label||'').trim().replace(/[.!]+$/,'');if(!label)return {error:'What should I remind you about?'};if(!(end>Date.now()))return {error:'That time has already passed.'};
@@ -991,7 +991,7 @@ async function volRoute(o,target){
   if(target==='sp')return {error:'Spotify isn\'t connected on this PC yet.'};
   const r=await PCCTL.run(o.set!=null?`vol set ${o.set}`:`vol ${o.delta>0?'up':'down'} ${Math.abs(o.delta)}`);return r.error?r:{text:`Volume ${r.volume}.`,where:'this PC'}}
 // pause / next / previous: Spotify if it has something going, otherwise the PC's media keys (YouTube, any player)
-async function mediaRoute(word,dev){if(SPOT.ready()){const st=await SPOT.state().catch(()=>null);if(st&&st.device||dev){const r=await playOnDevice(word,dev);if(!r.error)return {done:true,device:r.device};return r}}
+async function mediaRoute(word,dev){if(SPOT.ready()){const st=await SPOT.state().catch(()=>null);const live=st&&st.device&&(word==='resume'||st.is_playing);if(live||dev){const r=await playOnDevice(word,dev);if(!r.error)return {done:true,device:r.device};return r}}
   const r=await PCCTL.run('media '+({pause:'playpause',resume:'playpause',next:'next',previous:'prev'}[word]));return r.error?r:{done:true,device:'this PC'}}
 function pcStatusText(r,only){if(r.error)return r.error;const bat=r.battery!=null?`battery ${r.battery}%${r.charging?' and charging':''}`:'';
   if(only==='battery')return bat?bat[0].toUpperCase()+bat.slice(1)+'.':'This PC has no battery; it\'s on mains power.';
@@ -1298,12 +1298,12 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     const ctl=/^(pause|stop)( the)?( music| it)?$/i.test(q)?['PUT','/me/player/pause']:/^(resume|unpause|keep playing)/i.test(q)?['PUT','/me/player/play']:/^(next|skip)/i.test(q)?['POST','/me/player/next']:/^(previous|back|go back)/i.test(q)?['POST','/me/player/previous']:null;
     await this.listDevices();let dev=this.devices.length?this.pickDevice(device):null;
     // the TV is off or Spotify isn't open on it: turn it on, open Spotify, wait for it to show up
-    if(!dev&&LGTV.ready()&&(/\btv\b|television/i.test(device||'')||!this.devices.length)&&!ctl){
+    if(!dev&&LGTV.ready()&&(/\btv\b|television/i.test(device||'')||(!device&&!this.devices.length))&&!ctl){
       if(S.lastVia==='voice')speak('Turning on the TV. Give me a few seconds.',S.persona);caption('Turning on the TV…',true);
       const r=await LGTV.up('spotify',device);if(r.error)return {error:r.error};
       for(let i=0;i<12&&!dev;i++){await new Promise(x=>setTimeout(x,2000));await this.listDevices().catch(()=>{});dev=this.devices.length?this.pickDevice(device||'tv'):null}
       if(!dev)return {error:'The TV is on and Spotify is open on it, but Spotify hasn\'t listed it yet. Ask me again in a moment.'}}
-    if(!this.devices.length)return {error:'Spotify doesn\'t see any devices. Turn the TV on and open the Spotify app on it, then ask again.'};if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
+    if(!this.devices.length)return {error:`Spotify doesn't see any devices right now. Open Spotify on ${device&&!/\btv\b|television/i.test(device)?'the '+device.replace(/^(the|my)\s+/i,''):'the TV or speaker'} once, then ask again.`};if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
     const pick=await this.find(q);if(pick.error)return pick;const {body,label}=pick;
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
