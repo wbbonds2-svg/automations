@@ -214,6 +214,14 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
 .agt:hover{border-color:var(--acc)}
 .play{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:40px;padding:0 14px;border-radius:999px;background:#1ed760;color:#06140b;font:600 13px var(--sans);text-decoration:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #install{margin-top:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;position:sticky;top:-16px;background:rgba(12,10,15,.96);padding:8px 0;z-index:2}
+.tabs button{border:1px solid var(--line2);background:none;border-radius:999px;padding:6px 12px;font-size:11.5px;color:var(--ink2);min-height:34px}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#0b080d}
+.big2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.big2 div{border:1px solid var(--line2);border-radius:8px;padding:10px}
+.big2 b{display:block;font:400 28px/1.1 var(--cond)}.big2 span{font-size:10.5px;color:var(--mute)}
+#stNeeds,#stSys{cursor:pointer}
+#stSys.warn{color:#ff8f8f}
 .clip{display:flex;align-items:center;justify-content:center;width:46px;border:1px solid var(--line2);border-radius:6px;background:rgba(255,255,255,.05);cursor:pointer;font-size:17px}
 .clip:hover{border-color:var(--acc)}
 .atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -273,11 +281,11 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
     <button class="ovb" id="ov" type="button" aria-label="Overnight report, open HQ"></button>
     <div class="sec"><b>Today</b><i></i></div>
     <div class="today" id="today"></div>
-    <div class="dock"><button class="chipb" id="openHQ" type="button">HQ</button><button class="chipb" id="openB" type="button">Brain</button><button class="chipb" id="openT" type="button">Transcript</button><button class="chipb" id="openV" type="button">Voices</button></div>
+    <div class="dock"><button class="chipb" id="openMC" type="button">Mission</button><button class="chipb" id="openHQ" type="button">HQ</button><button class="chipb" id="openB" type="button">Brain</button><button class="chipb" id="openT" type="button">Transcript</button><button class="chipb" id="openV" type="button">Voices</button></div>
   </aside>
 
   <main class="stage" id="stage">
-    <div class="status"><span id="stCore">• Jarvis · idle</span><button id="stBrain" type="button">Connected brain · 0</button><span class="m" id="stVoice">Voice · ready</span></div>
+    <div class="status"><span id="stCore">• Jarvis · idle</span><button id="stBrain" type="button">Connected brain · 0</button><button id="stNeeds" type="button">Needs you · 0</button><button id="stSys" type="button">Systems · —</button><span class="m" id="stVoice">Voice · ready</span></div>
     <div class="spacer" id="orb" tabindex="0" aria-label="Jarvis core. Drag to spin, grab particles, scroll to zoom, tap a node to open an agent."></div>
     <div class="core">
       <div class="name" id="coreName">JARVIS</div>
@@ -354,7 +362,7 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
@@ -370,16 +378,20 @@ const AGENTS={
   {id:'followup',name:'Follow-ups',job:'Tracks replies, callbacks and who to nudge.'},
   {id:'agenda',name:'Agenda',job:'Builds your day from the calendar, directives and overnight work.'},
   {id:'memory',name:'Memory',job:'Files everything into the brain and cleans it up every night.'},
+  {id:'clients',name:'Clients',job:'Client Radar: each client\'s site and form, open requests from email, and what they owe.'},
+  {id:'money',name:'Money',job:'Who owes you, invoice reminders, revenue and expenses (say "spent 40 on gas").'},
   {id:'jobs',name:'Jobs',job:'Takes real work off your plate: site edits, builds, email requests, research. Claude Code does it and reports back here.'}],
  astra:[
   {id:'ideas',name:'Idea Lab',job:'Brainstorms new offers and the next big thing.'},
   {id:'autolab',name:'Automation Lab',job:'Designs automations you can sell or run yourself.'},
   {id:'radar',name:'Market Radar',job:'Watches AI news and what competitors ship.'},
-  {id:'content',name:'Content',job:'Turns your week into posts and scripts.'},
-  {id:'strategy',name:'Strategist',job:'Weekly review, pricing and the plan.'}]
+  {id:'content',name:'Content',job:'Turns your week into posts and scripts, and makes the clips and images with Higgsfield and Canva.'},
+  {id:'strategy',name:'Advisor',job:'Reads what every agent gathered and did, and tells you what to focus on. Runs the 6 PM debrief and the weekly review.'}]
 };
 const AG=Object.fromEntries([...AGENTS.jarvis.map(a=>[a.id,{...a,persona:'jarvis'}]),...AGENTS.astra.map(a=>[a.id,{...a,persona:'astra'}])]);
 function agentCount(id){switch(id){
+  case 'clients':return S.clients.reduce((a,c)=>a+(c.requests||[]).filter(r=>r.status==='proposed').length+(c.siteStatus==='down'?1:0),0);
+  case 'money':return S.invoices.filter(i=>invStatus(i)==='overdue').length;
   case 'jobs':return S.jobs.filter(j=>['queued','dispatched','running','needs_input'].includes(j.status)).length;
   case 'inbox':return S.mail.filter(m=>m.status==='open').length;
   case 'scout':return S.leads.filter(l=>l.status==='new').length;
@@ -620,6 +632,7 @@ function renderVitals(){
   const tot=S.meta.turnsTotal||tc.reduce((a,b)=>a+b,0);
   const tiles=[];
   tiles.push({label:'Brain · memories',val:kfmt(L.length),d:`<b>▲ ${wk}</b> /wk`,hist:memCum,span:'14d'});
+  {const m=moneySummary();if(m.revenue||S.invoices.length){const dly=dayCounts([],14).map((_,i)=>{const t=new Date();const d=ymd(new Date(t.getFullYear(),t.getMonth(),t.getDate()-13+i));return S.ledger.filter(x=>x.type==='income'&&String(x.date||'').slice(0,7)===monthKey()&&String(x.date)<=d).reduce((a,x)=>a+Number(x.amount||0),0)});tiles.push({label:'Revenue · '+new Date().toLocaleDateString('en-US',{month:'short'}),val:'$'+kfmt(m.revenue),d:`<b>${esc(money(m.owed))}</b> owed`,hist:dly,span:''})}}
   for(const v of S.vitals.filter(v=>v.custom).sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,2)){const hs=(v.hist||[]).map(x=>x[1]);const prev=(v.hist||[]).find(x=>ddiff(x[0],today())<=7);const dl=prev?v.value-prev[1]:0;
     tiles.push({label:v.label,val:kfmt(v.value)+(v.unit&&!/^[kKmM]$/.test(v.unit)?' '+v.unit:''),d:dl?`<b>${dl>0?'▲':'▼'} ${kfmt(Math.abs(dl))}</b> /wk`:`<span>${esc(ago(v.at))}</span>`,hist:hs.length?hs:[v.value],span:'',id:v.id})}
   if(tiles.length<3)tiles.push({label:'Conversations',val:kfmt(tot),d:`<b>≈ ${(tc.slice(-7).reduce((a,b)=>a+b,0)/7).toFixed(1)}</b> /day`,hist:tc,span:'14d'});
@@ -646,10 +659,16 @@ const BUILTIN=[
  {id:'cascade',name:'Content Cascade',p:'astra',tier:'default',ask:'What idea or story should I turn into content?',prompt:'Turn this idea into content in my voice: a 30-second TikTok/Reels script with a scroll-stopping hook, an Instagram caption, a LinkedIn post, and one X post. Use what you know about me, my business and how I talk. Idea: '},
  {id:'review',name:'Weekly Review',p:'astra',tier:'complex',prompt:'Run my weekly review. Call get_recent_conversations for the last 7 days and get_overnight_report, and look at my directives and goals. What did I get done, what slipped, what patterns do you see, and what are the 3 things that matter most next week? Be honest; call me out where I am off track. Under 18 lines.'},
  {id:'brain',name:'Brain Check',p:'jarvis',tier:'complex',prompt:'Look at everything in your brain about me. Summarize who I am and what I am working toward in 5 lines, then list the 5 most important things you DON\'T know about me yet that would make you more useful, as questions I can answer.'},
+ {id:'dump',name:'Brain Dump',p:'jarvis',dump:true,ask:'Go. Dump everything on your mind; I\'ll file it.'},
+ {id:'callbrief',name:'Call Brief',p:'jarvis',tier:'default',prompt:'Brief me for my next call. Use get_schedule to find the next meeting or call with a person or company (if none is scheduled, use the next callback in my directives or follow-ups). Then pull everything you know: search_memory, clients, get_queues, and use_connector on Zoho CRM (search Leads, Contacts and Deals by name) if they are in it. Give me: who they are, history with us, their gap, what to pitch, one question to open with, and the ask (the free 45-minute audit unless they are a client). Spoken style, tight.'},
+ {id:'callnotes',name:'Log Call Notes',p:'jarvis',tier:'default',ask:'How did the call go? Talk me through it.',prompt:'Here are my notes from a call. Do all of this without asking me: 1) save what matters to memory, 2) update Zoho CRM with use_connector (find or create the lead/contact, add a note with the outcome and next step), 3) add a directive for the callback or next step with a due date, 4) if a follow-up email makes sense, send it with send_email from the Loopright Gmail in my voice, 5) tell me in 3 lines what you did. Notes: '},
+ {id:'debrief',name:'6 PM Debrief',p:'astra',tier:'complex',prompt:'Run my end-of-day debrief. Compare this morning\'s plan (get_overnight_report, list_directives) with what actually got done today (completed directives, get_jobs, get_recent_conversations for today, emails queued). Then: what got done, what slipped and why, one honest call-out if I dodged the important stuff, and tomorrow\'s top 3 (add each as a directive due tomorrow). Under 12 lines, spoken style.'},
+ {id:'owed',name:'Who\'s Waiting on Me',p:'jarvis',tier:'default',prompt:'Who is waiting on me? Use get_queues and search_inbox (newer_than:7d in:inbox -category:promotions -category:social) to find threads where the last message is from someone else and older than a day. For each: who, what they want, how long they have waited, and send the reply with send_email if it is routine, or tell me why it needs me. Under 10 lines.'},
+ {id:'moneyq',name:'Who Owes Me',p:'jarvis',tier:'quick',prompt:'Who owes me money, how much, and how late? Use the money tool. Then revenue and spending this month in one line.'},
  {id:'wire',name:'Morning Intel',p:'astra',run:()=>refreshWire(true)},
  {id:'dream',name:'Consolidate Brain',p:'jarvis',run:()=>consolidate(true)},
 ];
-const QUICK={jarvis:['update','inbox','scout','plan'],astra:['ideas','autolab','research','cascade']};
+const QUICK={jarvis:['update','inbox','dump','callbrief','owed','scout'],astra:['ideas','autolab','research','cascade']};
 function allSkills(){return [...BUILTIN,...S.skills.map(s=>({...s,custom:true,p:s.p||'jarvis'}))]}
 function renderSkills(){const q=QUICK[S.persona]||QUICK.jarvis;
   $('#skills').innerHTML=q.map(id=>BUILTIN.find(s=>s.id===id)).map(s=>{const busy=s.agent&&S.running[s.agent];return `<button class="sk${busy?' run':''}" type="button" data-skill="${s.id}">${esc(s.name)}<span>→</span></button>`}).join('');
@@ -677,6 +696,7 @@ async function runSkill(id){
   if(sk.p&&sk.p!==S.persona)setPersona(sk.p);
   if(sk.agent){runAgent(sk.agent);renderSkills();return}
   if(sk.run){sk.run();return}
+  if(sk.dump){const v=$('#q').value.trim();if(!v){$('#q').placeholder=sk.ask;$('#q').focus();S.pendingSkill=sk.id;toast('Talk or type your brain dump, then send');return}$('#q').value='';setState('working');caption('Filing your brain dump…',true);showResp('Brain dump','Filing…','Jarvis · brain dump');try{const t=await brainDump(v);showResp('Brain dump',t,'Jarvis · filed');if(S.lastVia==='voice'||$('#speakAll').checked)speak(t.split('\n\n')[0],'jarvis');countCall()}catch(e){showResp('Brain dump',errText(e),'')}setState('idle');return}
   let prompt=sk.prompt,label=sk.name;
   if(sk.ask){const v=$('#q').value.trim();if(!v){$('#q').placeholder=sk.ask;$('#q').focus();S.pendingSkill=sk.id;toast(sk.ask);return}prompt=sk.prompt+v;label=`${sk.name}: ${v}`;$('#q').value=''}
   const b=$(`.sk[data-skill="${sk.id}"]`);if(b)b.classList.add('run');
@@ -718,12 +738,14 @@ const TOOLS=[
    return ((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};return {threadId:t.id,from:n.displayName||m.sender,subject:m.subject,snippet:textOf(m.snippet).slice(0,200),date:m.date,unread:(m.labelIds||[]).includes('UNREAD')}})}},
  {name:'get_overnight_report',description:'What the overnight and daytime shifts (Jarvis and Astra\'s agents) did recently.',inputSchema:{type:'object',properties:{}},execute:()=>S.runs.slice(0,4).map(r=>({shift:r.shift,persona:r.persona,at:r.at,summary:String(r.summary||'').slice(0,1200)}))},
  {name:'get_queues',description:'What is waiting on the user: emails needing a reply (with drafts), new leads to approve, approved leads waiting for the next send, and new ideas.',inputSchema:{type:'object',properties:{}},execute:()=>({emails:S.mail.filter(m=>m.status==='open').slice(0,10).map(m=>({from:m.from,subject:m.subject,why:m.why,draft:String(m.draft||'').slice(0,300)})),newLeads:S.leads.filter(l=>l.status==='new').slice(0,10).map(l=>({firm:l.firm,city:l.city,score:l.score,gap:l.gap})),approvedLeads:S.leads.filter(l=>l.status==='approved').length,ideas:S.ideas.filter(i=>i.status==='new').slice(0,8).map(i=>({title:i.title,kind:i.kind,pitch:String(i.pitch||'').slice(0,200)})),outreach:(S.agents.outreach&&S.agents.outreach.note)||''})},
- {name:'start_job',description:'Hand real work to Claude Code, which does it end to end and reports back in Jarvis: editing and publishing their client websites, doing what a client asked for in an email, building a Make automation, writing a document or research deliverable, any multi-step task you cannot finish with your own tools here. Write complete instructions: what, which site or client, where the details are (e.g. which email), and what done looks like. Files they attached are included automatically.',inputSchema:{type:'object',properties:{title:{type:'string',description:'Short name, e.g. "PSSC site: finish the services page"'},instructions:{type:'string'}},required:['title','instructions']},execute:async i=>{const j=await createJob(i.title,i.instructions,S.curAttach||[]);return {jobId:j.id,status:j.status,note:j.status==='dispatched'?'Claude Code is picking it up now.':'Queued. It runs as soon as the job runner picks it up.'}}},
+ {name:'start_job',description:'Set plan_first true for builds (new automations, new pages or features, anything multi-step and costly): Astra writes a spec they approve first. Hand real work to Claude Code, which does it end to end and reports back in Jarvis: editing and publishing their client websites, doing what a client asked for in an email, building a Make automation, writing a document or research deliverable, any multi-step task you cannot finish with your own tools here. Write complete instructions: what, which site or client, where the details are (e.g. which email), and what done looks like. Files they attached are included automatically.',inputSchema:{type:'object',properties:{title:{type:'string',description:'Short name, e.g. "PSSC site: finish the services page"'},instructions:{type:'string'},plan_first:{type:'boolean'}},required:['title','instructions']},execute:async i=>{if(i.plan_first){const ref=db.collection('jobs').doc();await write(()=>ref.set({title:String(i.title).slice(0,120),request:String(i.instructions).slice(0,8000),attachments:(S.curAttach||[]).filter(a=>a.assetId),status:'planning',at:nowIso(),log:[],by:'jarvis'}));writeSpec(ref.id);return {jobId:ref.id,status:'Astra is writing the spec; it shows up under Needs you for approval'}}const j=await createJob(i.title,i.instructions,S.curAttach||[]);return {jobId:j.id,status:j.status,note:j.status==='dispatched'?'Claude Code is picking it up now.':'Queued. It runs as soon as the job runner picks it up.'}}},
  {name:'get_jobs',description:'Jobs handed to Claude Code: status, progress, results and any question waiting for them.',inputSchema:{type:'object',properties:{}},execute:()=>S.jobs.slice(0,12).map(j=>({title:j.title,status:j.status,result:String(j.result||'').slice(0,500),question:j.question||'',last:(j.log||[]).slice(-1)[0]||null,at:j.at}))},
  {name:'run_agent',description:'Start one of the HQ agents now: inbox (triage email and draft replies), scout (find new leads), ideas (brainstorm offers), autolab (design automations), content (content ideas), radar (AI news), memory (clean up the brain).',inputSchema:{type:'object',properties:{agent:{type:'string',enum:['inbox','scout','ideas','autolab','content','radar','memory']}},required:['agent']},execute:i=>{const id=String(i.agent);if(!AG[id])throw new Error('Unknown agent');setTimeout(()=>runAgent(id),50);return {started:AG[id].name,note:'Running in the background; results appear in its panel.'}}},
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
+const TOOL_PRI=['start_job','send_email','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+function toolSet(){const all=[...TOOLS,...TOOLS_V4];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
   :`You are JARVIS (he/him), ${NAME()}'s AI chief of operations. Voice: crisp, composed and dryly witty, a British butler-engineer in the spirit of Tony Stark's JARVIS: loyal, direct, never fawning. You run the Inbox, Outreach, Scout, Follow-ups, Agenda and Memory agents. ASTRA (she/her) handles strategy, ideas, automation designs, research and content.`}
@@ -740,8 +762,11 @@ function sysPrompt(q,p){
 You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
 You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You can read the calendar and inbox, run the HQ agents, manage directives, track numbers and queue music. Emails only go out when they tap Send on a drafted reply or approve leads for the morning send; never say you sent something yourself.
+You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
+
+HOUSE RULES (always follow these):
+${rulesBlock()}
 
 WHO THEY ARE (brain profile):
 ${prof}
@@ -758,6 +783,14 @@ When they ask you to DO something you can't finish with your tools here (fix or 
 
 WAITING ON THEM:
 ${queuesBlock()}
+Needs-you list: ${needsList().length} item(s)
+
+CLIENTS:
+${clientsBlock()}
+
+MONEY: ${(()=>{const m=moneySummary();return `revenue this month ${money(m.revenue)}, spent ${money(m.expenses)}, owed to them ${money(m.owed)} (${m.overdue.length} overdue)`})()}
+
+SYSTEMS: ${healthBlock()}
 
 OPEN DIRECTIVES:
 ${dirs}
@@ -783,13 +816,13 @@ async function ask(q,opts={}){
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
     const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true)}};
-    if(useTools&&db)o.tools=TOOLS;
+    if(useTools&&db)o.tools=toolSet();
     if(opts.web)o.webSearch=true;
     if(att.images.length&&!opts.web)o.images=att.images;
     const r=await sample(opts.web?`${q}\n\nWrite for a solo founder running an AI automation agency for small businesses. Plain text, short sections, end with "What to do".`:msgs,o);
     const text=plain(r.text||'');
     showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
-    if(!S.meta.granted)saveMeta({granted:true});
+    if(!S.meta.granted)saveMeta({granted:true});countCall();
     setState('idle');caption(text.slice(0,180));
     if(via==='voice'||$('#speakAll').checked)speak(text,p);
     const at=nowIso();
@@ -859,6 +892,171 @@ function jobCard(j){const st=j.status||'queued',open=['queued','dispatched','run
   ${st==='needs_input'?`<p><b>${esc(j.question||'')}</b></p><textarea class="inp" rows="3" data-jans="${esc(j.id)}" aria-label="Your answer"></textarea>`:''}
   <div class="brow">${st==='needs_input'?`<button class="btn p" type="button" data-act="janswer" data-id="${esc(j.id)}">Send answer</button>`:''}${open?`<button class="btn" type="button" data-act="jcancel" data-id="${esc(j.id)}">Cancel</button>`:''}${st==='queued'||st==='failed'?`<button class="btn" type="button" data-act="jrerun" data-id="${esc(j.id)}">${st==='failed'?'Try again':'Send now'}</button>`:''}</div></div>`}
 
+/* =============== v4: mission control, needs-you, clients, money, rules, outbox, connectors =============== */
+const money=n=>'$'+(Math.round((Number(n)||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+const monthKey=()=>today().slice(0,7);
+function moneySummary(){const m=monthKey();const inc=S.ledger.filter(t=>t.type==='income'&&String(t.date||t.at||'').slice(0,7)===m).reduce((a,t)=>a+Number(t.amount||0),0);
+  const exp=S.ledger.filter(t=>t.type==='expense'&&String(t.date||t.at||'').slice(0,7)===m).reduce((a,t)=>a+Number(t.amount||0),0);
+  const open=S.invoices.filter(i=>i.status!=='paid'&&i.status!=='void');const owed=open.reduce((a,i)=>a+Number(i.balance!=null?i.balance:i.amount||0),0);
+  const overdue=open.filter(i=>i.due&&i.due<today());return {revenue:inc,expenses:exp,owed,open,overdue}}
+function invStatus(i){if(i.status==='paid'||i.status==='void')return i.status;return i.due&&i.due<today()?'overdue':'open'}
+function needsList(){const out=[];
+  for(const m of S.mail.filter(m=>m.status==='open'&&m.priority!=='fyi'))out.push({k:'mail',id:m.id,title:`Reply to ${m.from||'someone'}`,detail:`${m.subject||''}${m.owed?` · waiting on you since ${ago(m.at)}`:''}`});
+  for(const o of S.outbox.filter(o=>o.status==='review'))out.push({k:'outbox',id:o.id,title:`Send to ${o.to}?`,detail:`${o.subject} · ${o.why||'flagged for a look'}`});
+  for(const j of S.jobs.filter(j=>j.status==='needs_input'))out.push({k:'jobq',id:j.id,title:`Question: ${j.title}`,detail:j.question||''});
+  for(const j of S.jobs.filter(j=>j.status==='spec'))out.push({k:'spec',id:j.id,title:`Approve build: ${j.title}`,detail:String(j.spec||'').split('\n').slice(0,2).join(' ').slice(0,180)});
+  for(const c of S.clients)for(const r of (c.requests||[]).filter(r=>r.status==='proposed'))out.push({k:'creq',id:c.id,rid:r.id,title:`${c.name}: ${r.title}`,detail:r.detail||''});
+  const auto=S.agents.outreach&&S.agents.outreach.auto;
+  if(!auto)for(const l of S.leads.filter(l=>l.status==='new').slice(0,5))out.push({k:'lead',id:l.id,title:`New lead: ${l.firm}`,detail:l.gap||''});
+  const b=S.agents.outreach&&S.agents.outreach.batch;if(b&&b.items&&b.items.length&&!b.approved&&!auto)out.push({k:'batch',title:`Outreach batch for ${b.for||'next send'} (${b.items.length})`,detail:'Approve to queue it'});
+  for(const i of S.invoices.filter(i=>invStatus(i)==='overdue'))out.push({k:'inv',id:i.id,title:`${i.client} owes ${money(i.balance!=null?i.balance:i.amount)}`,detail:`Due ${i.due}${i.number?` · #${i.number}`:''}`});
+  for(const a of ((S.sys.health&&S.sys.health.alerts)||[]).filter(a=>!a.resolved))out.push({k:'health',id:a.id,title:a.title,detail:a.detail||''});
+  return out}
+function renderNeedsChip(){const n=needsList().length;const b=$('#stNeeds');if(b)b.textContent=`Needs you · ${n}`;
+  const h=S.sys.health;const bad=h&&h.status&&h.status!=='ok';const c=$('#stSys');if(c){c.textContent=`Systems · ${h?(bad?h.status:'ok'):'—'}`;c.classList.toggle('warn',!!bad)}}
+function healthBlock(){const h=S.sys.health;return h?`${h.status||'ok'} · ${(h.checks||[]).filter(c=>!c.ok).map(c=>c.name+': '+c.detail).join('; ')||'all checks passing'}`:'no health check yet'}
+function clientsBlock(){return S.clients.map(c=>`- ${c.name}${c.domain?` (${c.domain})`:''}: site ${c.siteStatus||'unchecked'}${(c.requests||[]).filter(r=>r.status==='proposed').length?`, ${(c.requests||[]).filter(r=>r.status==='proposed').length} open request(s)`:''}${c.owes?`, owes ${money(c.owes)}`:''}`).join('\n')||'- none yet'}
+function rulesBlock(){return S.rules.map(r=>`- ${r.text}`).join('\n')||'- none yet'}
+
+/* outbox: emails go out from the Loopright Gmail */
+async function queueEmail(o){if(!db)throw new Error('Needs the brain store');
+  const to=String(o.to||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw new Error('Need a real email address for "to"');
+  const review=!!o.needs_review||S.meta.autoSend===false;
+  const ref=db.collection('outbox').doc();await write(()=>ref.set({to,subject:String(o.subject||'').slice(0,200),body:String(o.body||'').slice(0,8000),why:String(o.reason||'').slice(0,200),status:review?'review':'queued',via:'loopright',at:nowIso(),source:o.source||'jarvis'}));
+  if(!review)pokeRunner('outbox');return {id:ref.id,status:review?'waiting for your OK':'queued to send from the Loopright Gmail'}}
+async function pokeRunner(what){const trig=S.meta.jobTrigger;if(!trig||!mcp)return false;const server=await findRunner();if(!server)return false;try{await mcp.callTool(server,'fire_trigger',{trigger_id:trig,text:`Jarvis ${what}`});return true}catch(e){return false}}
+
+/* connectors: everything Lucas has connected to Claude */
+const CONN_BLOCK=/(delete|remove|trash|cancel|archive|unpublish|revoke|purchase|buy_|gpu_rent|send_now|bulk_create)/i;
+async function connectorsList(){if(!mcp)throw new Error('Connectors are not available here');const r=await mcp.listTools();return (r.servers||[]).filter(s=>s.kind!=='artifact').map(s=>({server:s.server,status:s.authStatus,tools:(s.tools||[]).map(t=>t.name)}))}
+async function connectorHelp(server,tool){if(!mcp)throw new Error('Connectors are not available here');const d=await mcp.describeTool(String(server),String(tool));return {description:String(d.description||'').slice(0,1200),inputSchema:JSON.stringify(d.inputSchema||{}).slice(0,3500)}}
+async function useConnector(server,tool,input){if(!mcp)throw new Error('Connectors are not available here');if(CONN_BLOCK.test(tool))throw new Error('That action is blocked from Jarvis. Hand it to a job if it is really needed.');
+  try{const r=await mcp.callTool(String(server),String(tool),input&&typeof input==='object'?input:{});S.connOk[server]=nowIso();const p=r.payload!==undefined?r.payload:r.content;return JSON.stringify(p).slice(0,9000)}
+  catch(e){S.connErr[server]={code:e&&e.code,at:nowIso()};throw new Error(`${server}: ${(e&&e.code)||'error'} ${String((e&&e.message)||'').slice(0,200)}`)}}
+
+/* money ledger (Zoho Books takes over once it has an organization) */
+async function logMoney(i){const amt=Math.abs(Number(i.amount));if(!amt)throw new Error('Need an amount');const t={type:i.type==='income'?'income':'expense',amount:amt,what:String(i.what||'').slice(0,160),client:String(i.client||'').slice(0,80),category:String(i.category||'').slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(i.date||'')?i.date:today(),at:nowIso()};
+  await write(()=>db.collection('ledger').add(t));return {logged:t}}
+async function addInvoice(i){const amt=Number(i.amount);if(!amt||!i.client)throw new Error('Need client and amount');const d={client:String(i.client).slice(0,80),amount:amt,balance:amt,number:String(i.number||'').slice(0,30),issued:/^\d{4}-\d{2}-\d{2}$/.test(i.issued||'')?i.issued:today(),due:/^\d{4}-\d{2}-\d{2}$/.test(i.due||'')?i.due:'',email:String(i.email||'').slice(0,120),what:String(i.what||'').slice(0,200),status:'open',at:nowIso()};
+  await write(()=>db.collection('invoices').add(d));return {added:d}}
+async function markPaid(q){const s=String(q||'').toLowerCase();const inv=S.invoices.find(i=>i.status!=='paid'&&(String(i.client).toLowerCase().includes(s)||String(i.number)===s));if(!inv)throw new Error('No open invoice matched');
+  await write(()=>db.doc('invoices/'+inv.id).update({status:'paid',balance:0,paidAt:today()}));await logMoney({type:'income',amount:inv.amount,what:`Invoice ${inv.number||''} paid`,client:inv.client});return {paid:inv.client,amount:inv.amount}}
+async function addRule(text,source){text=String(text||'').trim().slice(0,240);if(text.length<6)return false;const n=text.toLowerCase();if(S.rules.some(r=>r.text.toLowerCase()===n))return false;await write(()=>db.collection('rules').add({text,at:nowIso(),source:source||'jarvis'}));return true}
+
+const TOOLS_V4=[
+ {name:'send_email',description:'Send an email from the Loopright Gmail. He does not want to approve emails: it goes out on its own. Set needs_review only for money disputes, legal, complaints, refunds, contracts or promises beyond the standard offer.',inputSchema:{type:'object',properties:{to:{type:'string'},subject:{type:'string'},body:{type:'string',description:'Plain text, in his voice, signed Lucas'},needs_review:{type:'boolean'},reason:{type:'string'}},required:['to','subject','body']},execute:i=>queueEmail(i)},
+ {name:'add_rule',description:'Save a standing rule for how you and Astra behave, when he corrects you or says always/never. You follow saved rules forever.',inputSchema:{type:'object',properties:{text:{type:'string'}},required:['text']},execute:async i=>({saved:await addRule(i.text,'told')})},
+ {name:'clients',description:'His clients: sites, domains, repos, site status, open requests and what they owe.',inputSchema:{type:'object',properties:{}},execute:()=>S.clients.map(c=>({id:c.id,name:c.name,contact:c.contact,domain:c.domain,repo:c.repo,site:c.siteStatus,form:c.form,lastChange:c.lastChange,requests:(c.requests||[]).filter(r=>r.status!=='done'),owes:c.owes||0,notes:c.notes}))},
+ {name:'money',description:'Money summary: revenue and expenses this month, open and overdue invoices.',inputSchema:{type:'object',properties:{}},execute:()=>{const m=moneySummary();return {revenue_this_month:m.revenue,expenses_this_month:m.expenses,owed:m.owed,open:m.open.map(i=>({client:i.client,amount:i.balance!=null?i.balance:i.amount,due:i.due,status:invStatus(i)})),recent:S.ledger.slice(0,10).map(t=>({type:t.type,amount:t.amount,what:t.what,date:t.date}))}}},
+ {name:'log_money',description:'Log an expense or income, e.g. "spent 40 on gas" or "got paid 750 from Senior Tech".',inputSchema:{type:'object',properties:{type:{type:'string',enum:['expense','income']},amount:{type:'number'},what:{type:'string'},client:{type:'string'},category:{type:'string'},date:{type:'string'}},required:['type','amount','what']},execute:i=>logMoney(i)},
+ {name:'add_invoice',description:'Track an invoice he sent (client, amount, due date).',inputSchema:{type:'object',properties:{client:{type:'string'},amount:{type:'number'},due:{type:'string'},number:{type:'string'},email:{type:'string'},what:{type:'string'}},required:['client','amount']},execute:i=>addInvoice(i)},
+ {name:'mark_invoice_paid',description:'Mark an invoice paid (by client name or invoice number) and log the income.',inputSchema:{type:'object',properties:{client_or_number:{type:'string'}},required:['client_or_number']},execute:i=>markPaid(i.client_or_number)},
+ {name:'connectors_list',description:'Every app connected to his Claude that Jarvis can use (Zoho CRM, Zoho Books, Zoho Projects, Zoho Desk, Google Drive and Docs, Calendar, Gmail, Make, Apollo, Canva, Higgsfield, Zoom, Framer, Zapier, Spotify) and their tools.',inputSchema:{type:'object',properties:{}},execute:()=>connectorsList()},
+ {name:'connector_help',description:'Read the input format of one connector tool before using it.',inputSchema:{type:'object',properties:{server:{type:'string'},tool:{type:'string'}},required:['server','tool']},execute:i=>connectorHelp(i.server,i.tool)},
+ {name:'use_connector',description:'Call one connector tool, e.g. search Zoho CRM, add a CRM note, read a Drive file, list Make scenarios. Call connector_help first for the input format. Spending tools (Higgsfield generations, Apollo enrichment) need his OK.',inputSchema:{type:'object',properties:{server:{type:'string'},tool:{type:'string'},input:{type:'object'}},required:['server','tool']},execute:i=>useConnector(i.server,i.tool,i.input)},
+];
+
+/* brain dump: talk, Jarvis files it */
+async function brainDump(text){if(!sample||!db)throw new Error('Needs Claude and the brain store');
+  const out=await sample.json(`${personaIntro('jarvis')}
+${NAME()} just did a brain dump. Split it into: tasks (things to do, with a due date if said), ideas (business ideas worth keeping), memories (durable facts about them, their clients, people, decisions), jobs (real work Claude Code should do for them: site edits, builds, research deliverables, email requests, with complete instructions) and rules (how Jarvis should behave from now on). Today is ${today()}.
+Reply with only JSON: {"tasks":[{"text":"","due":""}],"ideas":[{"title":"","pitch":""}],"memories":[{"text":"","kind":"profile|goal|project|business|person|preference|decision|idea|fact|routine"}],"jobs":[{"title":"","instructions":""}],"rules":[{"text":""}],"summary":"2-4 spoken lines on what you filed"}
+
+BRAIN DUMP:
+----
+${String(text).slice(0,20000)}
+----`,{modelTier:'default',cache:false});
+  let n={t:0,i:0,m:0,j:0,r:0};
+  for(const t of (out.tasks||[]).slice(0,20))if(await write(()=>addTask(t.text,t.due,'dump')))n.t++;
+  for(const i of (out.ideas||[]).slice(0,10)){if(!i.title)continue;await write(()=>db.collection('ideas').add({title:String(i.title).slice(0,140),pitch:String(i.pitch||'').slice(0,800),kind:'offer',status:'new',at:nowIso(),by:'dump'}));n.i++}
+  for(const m of (out.memories||[]).slice(0,20))if(await write(()=>addMem(m.text,m.kind,'dump')))n.m++;
+  for(const r of (out.rules||[]).slice(0,5))if(await addRule(r.text,'dump'))n.r++;
+  for(const j of (out.jobs||[]).slice(0,5)){if(!j.title)continue;await createJob(j.title,j.instructions||j.title,[]);n.j++}
+  FX.burst();return `${out.summary||'Filed.'}\n\n${n.t} tasks · ${n.i} ideas · ${n.m} memories · ${n.j} jobs · ${n.r} rules`}
+
+/* specs: plan a build with Astra before Claude Code runs it */
+async function writeSpec(id){const j=S.jobs.find(x=>x.id===id);if(!j||!sample)return;
+  try{const r=await sample(`${personaIntro('astra')}\nBefore Claude Code builds this, write the spec ${NAME()} approves: goal, what gets built or changed (files, pages, Make modules), steps in order, what it needs from them, risks, how we'll know it worked, and time. Plain text, numbered, under 25 lines.\n\nWhat they want:\n${j.request}\n\nContext:\nClients:\n${clientsBlock()}\nHouse rules:\n${rulesBlock()}`,{modelTier:'complex',cache:false});
+    await write(()=>db.doc('jobs/'+id).update({spec:plain(r.text).slice(0,12000),status:'spec',specAt:nowIso()}))}catch(e){await write(()=>db.doc('jobs/'+id).update({status:'queued',note:'Spec failed: '+errText(e)}))}}
+
+/* usage counter */
+let usagePending=0,usageT=0;
+function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async()=>{if(!db||!usagePending)return;const n=usagePending;usagePending=0;const d=today();
+  await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
+
+/* mission control */
+const MC_TABS=[['needs','Needs you'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
+  const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
+    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
+  return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
+function mcBody(t){
+  if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails send themselves unless something looks risky.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
+    <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===false?'':' checked'}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
+  if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
+    return `<h3>Live</h3>${inpage.map(n=>`<div class="card"><div class="h"><span>${esc(n)}</span><span class="tagx">Working</span></div><div class="s">in this page</div></div>`).join('')}${act.map(jobCard).join('')||(inpage.length?'':'<p class="note">Nothing running.</p>')}
+      <h3>Outbox</h3>${S.outbox.slice(0,15).map(o=>`<div class="card"><div class="h"><span>${esc(o.subject)}</span><span class="tagx">${esc(o.status)}</span></div><div class="s">to ${esc(o.to)} · ${esc(ago(o.at))}</div>${o.error?`<div class="s">${esc(o.error)}</div>`:''}</div>`).join('')||'<p class="note">No emails queued.</p>'}
+      <h3>Shifts</h3>${S.runs.slice(0,6).map(r=>`<div class="card"><div class="h"><span>${esc(r.persona==='astra'?'Astra':'Jarvis')} · ${esc(r.shift||'')}</span><span class="s">${esc(ago(r.at))}</span></div><p style="white-space:pre-wrap">${esc(String(r.summary||'').slice(0,600))}</p></div>`).join('')}
+      <h3>Done</h3>${S.jobs.filter(j=>['done','failed'].includes(j.status)).slice(0,8).map(jobCard).join('')||'<p class="note">No finished jobs yet.</p>'}`}
+  if(t==='clients'){return S.clients.map(c=>{const reqs=(c.requests||[]).filter(r=>r.status!=='done'&&r.status!=='dismissed');
+      return `<div class="card"><div class="h"><span>${esc(c.name)}</span><span class="tagx">${esc(c.siteStatus||'unchecked')}</span></div>
+      <div class="s">${c.domain?`<a href="https://${esc(c.domain)}" target="_blank" rel="noopener">${esc(c.domain)}</a> · `:''}${esc(c.repo||'')}${c.contact?` · ${esc(c.contact)}`:''}</div>
+      <div class="s">Form: ${esc(c.form||'unknown')} · last change ${esc(c.lastChange||'?')}${c.owes?` · owes ${esc(money(c.owes))}`:''}</div>${c.notes?`<p>${esc(c.notes)}</p>`:''}
+      ${reqs.map(r=>`<p>• ${esc(r.title)} <span class="s">(${esc(r.status)})</span></p>`).join('')}
+      <div class="brow"><button class="btn" type="button" data-act="c_job" data-id="${esc(c.id)}">New job for ${esc(c.name)}</button></div></div>`}).join('')||'<p class="note">No clients yet.</p>'}
+  if(t==='money'){const m=moneySummary();
+    return `<div class="big2"><div><b>${esc(money(m.revenue))}</b><span>revenue this month</span></div><div><b>${esc(money(m.owed))}</b><span>owed to you</span></div><div><b>${esc(money(m.expenses))}</b><span>spent this month</span></div></div>
+      <div class="brow"><input class="inp" id="mq" placeholder='Say or type: "spent 40 on gas", "Senior Tech paid 750"' style="flex:1"><button class="btn p" type="button" data-act="m_log">Log</button></div>
+      <h3>Invoices</h3>${S.invoices.slice(0,30).map(i=>`<div class="card"><div class="h"><span>${esc(i.client)} · ${esc(money(i.amount))}</span><span class="tagx">${esc(invStatus(i))}</span></div><div class="s">${i.number?`#${esc(i.number)} · `:''}issued ${esc(i.issued||'')}${i.due?` · due ${esc(i.due)}`:''}</div>${invStatus(i)!=='paid'?`<div class="brow"><button class="btn" type="button" data-act="m_paid" data-id="${esc(i.id)}">Mark paid</button><button class="btn" type="button" data-act="m_remind" data-id="${esc(i.id)}">Send reminder</button></div>`:''}</div>`).join('')||'<p class="note">No invoices tracked. Tell Jarvis: "I invoiced Senior Tech 1,200, due Jan 5."</p>'}
+      <h3>Ledger</h3>${S.ledger.slice(0,25).map(x=>`<div class="ev"><span>${esc((x.date||'').slice(5))}</span><span>${x.type==='income'?'+':'−'}${esc(money(x.amount))} · ${esc(x.what)}</span></div>`).join('')||'<p class="note">Nothing logged yet.</p>'}
+      <p class="note">${S.meta.zohoOrg?'Synced with Zoho Books.':'Zoho Books has no organization yet, so Jarvis keeps its own ledger. Set up Zoho Books and the shifts will sync it.'}</p>`}
+  if(t==='specs'){const L=S.jobs.filter(j=>j.status==='spec'||(j.spec&&j.status!=='cancelled'));
+    return `<h3>Plan a build</h3><textarea class="inp" id="specq" rows="3" placeholder="Describe what you want built. Astra writes the plan, you approve, Claude Code builds it."></textarea><div class="brow"><button class="btn p" type="button" data-act="s_plan">Plan it</button></div>
+      <h3>Specs</h3>${L.map(j=>`<div class="card"><div class="h"><span>${esc(j.title)}</span><span class="tagx">${esc(j.status)}</span></div><p style="white-space:pre-wrap">${esc(j.spec||'Writing…')}</p>${j.status==='spec'?`<div class="brow"><button class="btn p" type="button" data-act="s_ok" data-id="${esc(j.id)}">Approve & build</button><button class="btn" type="button" data-act="s_drop" data-id="${esc(j.id)}">Discard</button></div>`:''}</div>`).join('')||'<p class="note">No specs yet.</p>'}`}
+  if(t==='sessions'){const s=S.sys.sessions;return `<p class="note">Your Claude Code sessions, refreshed by each shift${s?` (last ${esc(ago(s.at))})`:''}. To message one, start a job: "tell the &lt;session&gt; session to…".</p>${((s&&s.items)||[]).map(x=>`<div class="card"><div class="h"><span>${esc(x.title||x.id)}</span><span class="tagx">${esc(x.status||'')}</span></div><div class="s">${esc(x.updated?ago(x.updated):'')}${x.waiting?' · waiting on you':''}</div>${x.needs?`<p>${esc(x.needs)}</p>`:''}</div>`).join('')||'<p class="note">No snapshot yet. The next shift fills this in.</p>'}`}
+  if(t==='memory'){return `<div class="brow"><button class="btn p" type="button" data-act="openbrain">Open the brain (${live().length} memories)</button></div>
+      <h3>House rules · followed every time</h3>${S.rules.map(r=>`<div class="mem"><div class="t">${esc(r.text)}<div class="w">${esc((r.at||'').slice(0,10))} · ${esc(r.source||'')}</div></div><div class="b"><button type="button" data-act="r_del" data-id="${esc(r.id)}" aria-label="Delete rule">×</button></div></div>`).join('')||'<p class="note">None yet. Correct Jarvis ("don\'t do that", "always…") and it saves a rule.</p>'}
+      <div class="brow"><input class="inp" id="rnew" placeholder="Add a rule" style="flex:1"><button class="btn" type="button" data-act="r_add">Add</button></div>
+      <h3>FAQ the inbox answers from</h3><textarea class="inp" id="faq" rows="8">${esc((S.faq&&S.faq.text)||'')}</textarea><div class="brow"><button class="btn" type="button" data-act="faq_save">Save FAQ</button></div>`}
+  if(t==='usage'){const days=(S.usageCalls&&S.usageCalls.days)||{};const d=today();const wk=Object.entries(days).filter(([k])=>ddiff(k,d)<7).reduce((a,[,v])=>a+v,0);const u=S.usage;
+    return `<div class="big2"><div><b>${u?Math.round(u.pct)+'%':'--'}</b><span>weekly Claude usage (you set it)</span></div><div><b>${days[d]||0}</b><span>Jarvis calls today</span></div><div><b>${wk}</b><span>calls this week</span></div></div>
+      <p class="note">Claude doesn't let a page read your 5-hour or weekly limits, so the weekly % is whatever you set (tap the orange box). Jarvis counts its own calls here; shifts and jobs run in Claude Code and count toward the same plan. ${S.runs.filter(r=>ddiff((r.at||'').slice(0,10),d)<7).length} shift runs and ${S.jobs.filter(j=>ddiff((j.at||'').slice(0,10),d)<7).length} jobs this week.</p>`}
+  if(t==='health'){const h=S.sys.health;const errs=Object.entries(S.connErr);
+    return `<p class="note">${h?`Last check ${esc(ago(h.at))}: ${esc(h.status||'ok')}.`:'No health check yet. Each shift runs one.'}</p>${((h&&h.checks)||[]).map(c=>`<div class="ev"><span style="color:${c.ok?'var(--acc)':'#ff8f8f'}">${c.ok?'OK':'!!'}</span><span><b>${esc(c.name)}</b> ${esc(c.detail||'')}</span></div>`).join('')}
+      ${errs.length?`<h3>This session</h3>${errs.map(([s,e])=>`<div class="ev"><span style="color:#ff8f8f">!!</span><span>${esc(s)}: ${esc(e.code||'error')} ${esc(ago(e.at))}</span></div>`).join('')}`:''}`}
+  return ''}
+function renderMission(){const t=S.mcTab||'needs';$('#drT').textContent='MISSION CONTROL';$('#drS').textContent=`${needsList().length} need you · ${S.jobs.filter(j=>['running','dispatched'].includes(j.status)).length} running`;
+  $('#drB').innerHTML=`<div class="tabs">${MC_TABS.map(([k,l])=>`<button type="button" class="${k===t?'on':''}" data-tab="${k}">${l}${k==='needs'?` ${needsList().length}`:''}</button>`).join('')}</div>${mcBody(t)}`}
+async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.dataset.id;
+  try{
+  if(a==='n_open'){if(n.k==='mail')openAgent('inbox');else{S.agentId='jobs';openDrawer('agent')}return}
+  if(a==='n_send'){openAgent('inbox');toast('Tap Send reply on the card');return}
+  if(a==='n_done')await write(()=>db.doc('mail/'+n.id).update({status:'dismissed',doneAt:nowIso()}));
+  if(a==='n_osend'){await write(()=>db.doc('outbox/'+n.id).update({status:'queued'}));pokeRunner('outbox');toast('Queued to send')}
+  if(a==='n_odrop')await write(()=>db.doc('outbox/'+n.id).update({status:'dropped'}));
+  if(a==='n_build'||a==='s_ok'){const jid=n?n.id:id;await write(()=>db.doc('jobs/'+jid).update({status:'queued',approvedAt:nowIso()}));const st=await dispatchJob(jid);toast(st==='dispatched'?'Building now':'Queued')}
+  if(a==='n_drop'||a==='s_drop')await write(()=>db.doc('jobs/'+(n?n.id:id)).update({status:'cancelled'}));
+  if(a==='n_cjob'){const c=S.clients.find(x=>x.id===n.id);const r=(c.requests||[]).find(x=>x.id===n.rid);await createJob(`${c.name}: ${r.title}`,`${r.detail||r.title}\n\nClient: ${c.name}. Repo: ${c.repo||'?'}. Domain: ${c.domain||'?'}. Source: ${r.source||'email'}.`,[]);
+    const reqs=(c.requests||[]).map(x=>x.id===r.id?{...x,status:'job'}:x);await write(()=>db.doc('clients/'+c.id).update({requests:reqs}));toast('On it')}
+  if(a==='n_cdrop'){const c=S.clients.find(x=>x.id===n.id);const reqs=(c.requests||[]).map(x=>x.id===n.rid?{...x,status:'dismissed'}:x);await write(()=>db.doc('clients/'+c.id).update({requests:reqs}))}
+  if(a==='n_lok')await write(()=>db.doc('leads/'+n.id).update({status:'approved',approvedAt:nowIso()}));
+  if(a==='n_lskip')await write(()=>db.doc('leads/'+n.id).update({status:'skipped'}));
+  if(a==='n_batch')setAgent('outreach',{batch:{...(S.agents.outreach.batch||{}),approved:true,approvedAt:nowIso()}});
+  if(a==='n_remind'||a==='m_remind'){const inv=S.invoices.find(x=>x.id===(n?n.id:id));await remindInvoice(inv)}
+  if(a==='n_paid'||a==='m_paid'){const inv=S.invoices.find(x=>x.id===(n?n.id:id));await markPaid(inv.number||inv.client);toast('Marked paid')}
+  if(a==='n_ok'){const h=S.sys.health;const alerts=(h.alerts||[]).map(x=>x.id===n.id?{...x,resolved:true}:x);await write(async()=>{const ref=db.doc('sys/health');const s=await ref.get();await ref.set({...(s.exists?s.data():{}),alerts})})}
+  if(a==='c_job'){const c=S.clients.find(x=>x.id===id);closeDrawer();$('#q').value=`Job for ${c.name}: `;$('#q').focus();return}
+  if(a==='m_log'){const v=$('#mq').value.trim();if(!v)return;$('#mq').value='';ask(`Log this in my money ledger: ${v}`,{persona:'jarvis',tier:'quick',label:`Money: ${v}`,noLearn:true});return}
+  if(a==='s_plan'){const v=$('#specq').value.trim();if(!v){toast('Describe the build');return}$('#specq').value='';const ref=db.collection('jobs').doc();await write(()=>ref.set({title:v.split(/[.\n]/)[0].slice(0,80),request:v,status:'planning',at:nowIso(),log:[],by:'astra',attachments:[]}));writeSpec(ref.id);toast('Astra is writing the spec')}
+  if(a==='r_del')await write(()=>db.doc('rules/'+id).delete());
+  if(a==='r_add'){const v=$('#rnew').value.trim();if(v){await addRule(v,'you');$('#rnew').value=''}}
+  if(a==='faq_save'){await write(()=>db.doc('brain/faq').set({text:$('#faq').value.slice(0,20000),at:nowIso()}));toast('FAQ saved')}
+  }catch(e){toast(String((e&&e.message)||errText(e)).slice(0,140))}
+  if(S.drawer==='mission')renderMission()}
+async function remindInvoice(inv){if(!inv)return;if(!inv.email){toast(`Add ${inv.client}'s email first: tell Jarvis "${inv.client}'s billing email is …"`);return}
+  const r=await sample(`${personaIntro('jarvis')}\nWrite a short, friendly payment reminder from ${NAME()} for invoice ${inv.number||''} to ${inv.client}: ${money(inv.balance!=null?inv.balance:inv.amount)}, due ${inv.due}${inv.what?`, for ${inv.what}`:''}. Casual, direct, 3-5 lines, signed Lucas. Plain text body only.`,{modelTier:'quick',cache:false});
+  await queueEmail({to:inv.email,subject:`Invoice ${inv.number||''} reminder`.replace('  ',' '),body:plain(r.text),reason:'invoice reminder',source:'money'});toast('Reminder queued')}
+
 /* =============== agent runs (in the page; the shifts run them on a schedule too) =============== */
 async function setAgent(id,patch){S.agents[id]={...(S.agents[id]||{}),...patch};if(S.drawer==='agent'&&S.agentId===id)renderDrawer();if(db)await write(()=>db.doc('agents/'+id).set({...S.agents[id]}))}
 const slug=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||('x'+Date.now());
@@ -868,14 +1066,20 @@ async function runInbox(){
   const tools=[TOOLS.find(t=>t.name==='search_inbox'),
    {name:'read_thread',description:'Read one Gmail thread: subject, the last messages with sender, date, messageId and body.',inputSchema:{type:'object',properties:{threadId:{type:'string'}},required:['threadId']},execute:async i=>{const p=payloadOf(await mcp.callTool('Gmail','get_thread',{threadId:String(i.threadId),messageFormat:'PLAIN_TEXT'}));const ms=(p&&p.messages)||[];
      return {subject:(ms[0]||{}).subject,messages:ms.slice(-4).map(m=>({messageId:m.id,fromName:((m.addressDisplayNames||[])[0]||{}).displayName,fromEmail:m.sender,date:m.date,body:String(m.plaintextBody||m.snippet||'').slice(0,1800)}))}}},
-   {name:'queue_reply',description:'Queue an email that needs the user, with your drafted reply. Use the messageId and fromEmail of the latest message from the other person, as read_thread gave them.',inputSchema:{type:'object',properties:{threadId:{type:'string'},messageId:{type:'string'},fromName:{type:'string'},fromEmail:{type:'string'},subject:{type:'string'},why:{type:'string',description:'One line: why it needs them'},draft:{type:'string',description:'The reply, plain text, signed with their first name'},priority:{type:'string',enum:['reply','fyi']}},required:['threadId','messageId','subject','draft']},
+   {name:'queue_reply',description:'Queue an email that needs the user, with your drafted reply. Use the messageId and fromEmail of the latest message from the other person, as read_thread gave them. Set safe_to_send true when the reply is routine (scheduling, confirmations, quick answers covered by the FAQ, thank-yous): it is sent right away without asking. Leave it false for money disputes, legal, complaints, refunds, new commitments or anything unclear.',inputSchema:{type:'object',properties:{safe_to_send:{type:'boolean'},owed:{type:'boolean',description:'They have been waiting more than a day'},threadId:{type:'string'},messageId:{type:'string'},fromName:{type:'string'},fromEmail:{type:'string'},subject:{type:'string'},why:{type:'string',description:'One line: why it needs them'},draft:{type:'string',description:'The reply, plain text, signed with their first name'},priority:{type:'string',enum:['reply','fyi']}},required:['threadId','messageId','subject','draft']},
      execute:async i=>{const id=String(i.threadId||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80);if(!id)throw new Error('threadId required');
-       await write(()=>db.doc('mail/'+id).set({threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:i.priority==='fyi'?'fyi':'reply',status:'open',at:nowIso(),by:'inbox'}));return {queued:true}}}];
+       const autoOk=!!i.safe_to_send&&S.meta.autoSend!==false&&i.priority!=='fyi'&&String(i.draft||'').trim().length>5&&i.messageId;
+       if(autoOk){try{await mcp.callTool('Gmail','reply',{messageId:String(i.messageId),body:String(i.draft)});await write(()=>db.doc('mail/'+id).set({threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:'reply',status:'sent',autoSent:true,sentAt:nowIso(),at:nowIso(),by:'inbox'}));return {sent:true}}catch(e){}}
+       await write(()=>db.doc('mail/'+id).set({owed:!!i.owed,threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:i.priority==='fyi'?'fyi':'reply',status:'open',at:nowIso(),by:'inbox'}));return {queued:true}}}];
   const r=await sample(`${personaIntro('jarvis')}
 Run the Inbox agent for ${NAME()}. Profile: ${(S.profile&&S.profile.text||'').slice(0,1200)}
 1. Call search_inbox with "newer_than:2d in:inbox -category:promotions -category:social -category:forums".
 2. Pick the threads that need a personal reply from them: clients, prospects answering outreach, people asking them something, money, deadlines. Skip newsletters, receipts, notifications, automated mail and cold pitches aimed at them. Skip these thread ids, they are already handled: ${queued.join(', ')||'none'}.
-3. For each, call read_thread, then queue_reply with a reply drafted in their voice: casual, direct, short, signed with their first name. If it only needs reading, use priority "fyi" and a one-line draft.
+3. For each, call read_thread, then queue_reply with a reply drafted in their voice: casual, direct, short, signed with their first name. Mark owed when they have waited more than a day. Mark safe_to_send for routine replies; those go out right away. If it only needs reading, use priority "fyi" and a one-line draft.
+FAQ to answer from:
+${((S.faq&&S.faq.text)||'').slice(0,4000)}
+House rules:
+${rulesBlock()}
 4. Finish with 2-5 short lines: what you queued and anything urgent. Never claim anything was sent.`,{modelTier:'default',tools,cache:false});
   return plain(r.text)}
 async function runScout(){
@@ -944,7 +1148,8 @@ ${near}
 Open tasks:
 ${tasks}
 Tasks: only things they committed to doing ("I need to…", "remind me…", "I'll…"), not suggestions.
-Reply with only JSON: {"add":[{"text":"…","kind":"profile|goal|project|business|person|preference|decision|idea|fact|routine","tags":["…"]}],"update":[{"id":"…","text":"…"}],"tasks":[{"text":"…","due":"YYYY-MM-DD or empty"}]}
+Rules: only when they correct how Jarvis or Astra behave, or say always/never do something ("don't read me the links", "always sign emails Lucas"). Write the rule as an instruction.
+Reply with only JSON: {"add":[{"text":"…","kind":"profile|goal|project|business|person|preference|decision|idea|fact|routine","tags":["…"]}],"update":[{"id":"…","text":"…"}],"tasks":[{"text":"…","due":"YYYY-MM-DD or empty"}],"rules":[{"text":"…"}]}
 Empty arrays when nothing is new. At most ${max} adds.
 
 ${kind.toUpperCase()}:
@@ -957,6 +1162,7 @@ async function applyLearn(out,source){
   for(const m of (Array.isArray(out.add)?out.add:[]).slice(0,12)){if(await write(()=>addMem(m&&m.text,m&&m.kind,source,m&&m.tags)))added++}
   for(const u of (Array.isArray(out.update)?out.update:[]).slice(0,6)){const ex=S.mem.find(x=>x.id===String(u&&u.id));if(!ex||!u.text||ex.pinned)continue;await write(()=>memRef(ex.id).update({text:String(u.text).slice(0,420),updated:nowIso()}))}
   for(const t of (Array.isArray(out.tasks)?out.tasks:[]).slice(0,4))await write(()=>addTask(t&&t.text,t&&t.due,source));
+  for(const r of (Array.isArray(out.rules)?out.rules:[]).slice(0,3))if(r&&r.text&&await addRule(r.text,'learned')){toast('New house rule saved')}
   if(added){FX.burst();toast(`Brain +${added}`)}
   return added;
 }
@@ -1093,7 +1299,7 @@ function leadCard(l){return `<div class="card"><div class="h"><span>${esc(l.firm
   <div class="brow">${l.status==='new'?`<button class="btn p" type="button" data-act="lapprove" data-id="${esc(l.id)}">Approve for outreach</button><button class="btn" type="button" data-act="lskip" data-id="${esc(l.id)}">Skip</button>`:`<span class="tagx">${esc(l.status)}</span>`}</div></div>`}
 function ideaCard(i){const busy=S.running['spec'+i.id];return `<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="s">${esc(i.status)}</span></div>${i.pitch?`<p>${esc(i.pitch)}</p>`:''}${i.who||i.price?`<div class="s">${esc([i.who,i.price].filter(Boolean).join(' · '))}</div>`:''}
   ${i.how?`<details><summary class="s" style="cursor:pointer">How it works</summary><p style="white-space:pre-wrap">${esc(i.how)}</p></details>`:''}${i.spec?`<details><summary class="s" style="cursor:pointer">Build spec</summary><p style="white-space:pre-wrap">${esc(i.spec)}</p></details>`:''}
-  <div class="brow"><button class="btn" type="button" data-act="ilike" data-id="${esc(i.id)}">${i.status==='liked'?'Liked':'Like'}</button><button class="btn" type="button" data-act="ispec" data-id="${esc(i.id)}"${busy?' disabled':''}>${busy?'Writing spec…':i.spec?'Rewrite spec':'Spec it'}</button><button class="btn" type="button" data-act="ipark" data-id="${esc(i.id)}">Park</button></div></div>`}
+  <div class="brow"><button class="btn" type="button" data-act="ilike" data-id="${esc(i.id)}">${i.status==='liked'?'Liked':'Like'}</button><button class="btn" type="button" data-act="ispec" data-id="${esc(i.id)}"${busy?' disabled':''}>${busy?'Writing spec…':i.spec?'Rewrite spec':'Spec it'}</button><button class="btn" type="button" data-act="ipark" data-id="${esc(i.id)}">Park</button>${i.kind==='content'?`<button class="btn p" type="button" data-act="imake" data-id="${esc(i.id)}">Make it</button>`:''}</div></div>`}
 function agentBody(id){
   const s=S.agents[id]||{};
   if(id==='inbox'){const open=S.mail.filter(m=>m.status==='open');const done=S.mail.filter(m=>m.status!=='open').length;
@@ -1153,6 +1359,7 @@ function renderDrawer(){
       return `<option value="">Automatic (${esc(autoName)})</option>`+webVoices.map(v=>`<option value="${esc(v.name)}"${cur===v.name?' selected':''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')+(tts?['glassy','rounded','buttery','airy'].map(v=>`<option value="claude:${v}"${cur==='claude:'+v?' selected':''}>Claude voice · ${v}</option>`).join(''):'')};
     B.innerHTML=['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3><select class="inp" data-voice="${p}" aria-label="${p} voice">${opts(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')+
       `<p class="note">Browser voices come from your device. For the classic Jarvis sound pick a British male voice such as Daniel (Mac and iPhone) or Google UK English Male (Chrome). If a voice sounds wrong on your phone, pick another here; each device remembers nothing, the choice is saved in Jarvis.</p>`;
+  }else if(k==='mission'){renderMission();
   }else if(k==='transcript'){
     $('#drT').textContent='TRANSCRIPT';$('#drS').textContent='Last 14 days';
     const items=S.turnDocs.flatMap(d=>(d.items||[]).map(t=>({...t,day:d.day}))).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
@@ -1175,6 +1382,7 @@ $('#drB').addEventListener('focusout',()=>setTimeout(()=>{if(S.pendingRender&&!t
 $('#drB').addEventListener('input',e=>{if(e.target.id==='bq'){S.brainQ=e.target.value;renderBrainParts()}});
 $('#drB').addEventListener('change',e=>{
   if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
+  const st=e.target.closest('[data-set]');if(st){if(st.dataset.set==='autoSend')saveMeta({autoSend:st.checked});else setAgent('outreach',{auto:st.checked});toast(st.checked?'On':'Off');return}
   const v=e.target.closest('[data-voice]');if(v){saveMeta({['voice_'+v.dataset.voice]:v.value});return}
   const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
 });
@@ -1190,6 +1398,8 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
   }catch(e){btn.disabled=false;btn.textContent=old;const c=e&&e.code;
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
+  const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -1206,6 +1416,7 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='ilike')write(()=>db.doc('ideas/'+id).update({status:'liked'}));
   else if(a==='ipark')write(()=>db.doc('ideas/'+id).update({status:'parked'}));
   else if(a==='ispec')specIdea(id);
+  else if(a==='imake'){const it=S.ideas.find(x=>x.id===id);if(it){await createJob(`Make content: ${it.title}`,`Make this short-form content for ${NAME()} with the Higgsfield and Canva connectors: ${it.title}. ${it.pitch||''} ${it.how||''}\nCheck the credit cost first (estimate tools) and stay under 50 credits; if it needs more, ask in the job. Save the finished clips and images, put their links in the job result, and write captions for TikTok, Reels and LinkedIn.`,[]);write(()=>db.doc('ideas/'+id).update({status:'liked'}));toast('Astra is making it')}}
   else if(a==='vtest'){const p=id;speak(p==='astra'?'Hi, I\'m Astra. Ideas, automations and the big picture are mine.':'Good evening. Jarvis here. Your inbox, outreach and schedule are handled.',p)}
   else if(a==='dream')consolidate(true);
   else if(a==='export')exportBrain();
@@ -1241,7 +1452,10 @@ $('#reps').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');i
 $('#allSkills').addEventListener('click',()=>openDrawer('skills'));
 $('#openT').addEventListener('click',()=>openDrawer('transcript'));$('#openT2').addEventListener('click',()=>openDrawer('transcript'));
 $('#openB').addEventListener('click',()=>openDrawer('brain'));$('#stBrain').addEventListener('click',()=>openDrawer('brain'));
-$('#openHQ').addEventListener('click',()=>openDrawer('hq'));$('#openV').addEventListener('click',()=>openDrawer('voices'));$('#openV2').addEventListener('click',()=>openDrawer('voices'));
+$('#openHQ').addEventListener('click',()=>openDrawer('hq'));
+$('#openMC').addEventListener('click',()=>{S.mcTab='needs';openDrawer('mission')});
+$('#stNeeds').addEventListener('click',()=>{S.mcTab='needs';openDrawer('mission')});
+$('#stSys').addEventListener('click',()=>{S.mcTab='health';openDrawer('mission')});$('#openV').addEventListener('click',()=>openDrawer('voices'));$('#openV2').addEventListener('click',()=>openDrawer('voices'));
 $('#ov').addEventListener('click',()=>openDrawer('hq'));
 $('#wireR').addEventListener('click',()=>refreshWire(true));
 $('#dirs').addEventListener('change',e=>{const c=e.target.closest('[data-task]');if(c&&db)write(()=>db.doc('tasks/'+c.dataset.task).update({done:true,doneAt:nowIso()}))});
@@ -1304,11 +1518,21 @@ else{
     on(d.collection('skills').limit(60),s=>{S.skills=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='skills')renderDrawer()});
     on(d.doc('wire/latest'),s=>{if(!s.exists&&s.metadata.fromCache)return;if(s.exists)S.wire=s.data();S.wireLoaded=true;renderWire();buildAstraItems();maybeAuto()});
     on(d.collection('inbox').limit(50),s=>{S.inbox=s.docs.map(x=>({id:x.id,...x.data()}));renderBrainParts();maybeAuto()});
-    on(d.collection('agents').limit(40),s=>{S.agents={};for(const x of s.docs)S.agents[x.id]={...x.data()};renderSkills();if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
+    on(d.collection('agents').limit(40),s=>{S.agents={};for(const x of s.docs)S.agents[x.id]={...x.data()};renderNeedsChip();renderSkills();if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     on(d.collection('runs').orderBy('at','desc').limit(20),s=>{S.runs=s.docs.map(x=>({id:x.id,...x.data()}));renderOvernight();if(S.drawer==='hq'||S.drawer==='agent')renderDrawer()});
-    on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
-    on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
-    on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
+    on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
+    const mc=()=>{renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();FX.redraw()};
+    on(d.collection('rules').orderBy('at','desc').limit(100),s=>{S.rules=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
+    on(d.collection('clients').limit(50),s=>{S.clients=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
+    on(d.collection('ledger').orderBy('at','desc').limit(300),s=>{S.ledger=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();mc()});
+    on(d.collection('invoices').orderBy('at','desc').limit(100),s=>{S.invoices=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
+    on(d.collection('outbox').orderBy('at','desc').limit(60),s=>{S.outbox=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
+    on(d.doc('sys/health'),s=>{S.sys.health=s.exists?s.data():null;mc()});
+    on(d.doc('sys/sessions'),s=>{S.sys.sessions=s.exists?s.data():null;mc()});
+    on(d.doc('usage/calls'),s=>{S.usageCalls=s.exists?s.data():null;mc()});
+    on(d.doc('brain/faq'),s=>{S.faq=s.exists?s.data():null});
     on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer()});
   }).catch(()=>{});
   C.use('mcp').then(m=>{mcp=m;if(!m){S.calErr='Calendar isn\'t available in this view.';renderToday();renderSched();return}startCal();loadUnread()}).catch(()=>{});
@@ -1330,7 +1554,7 @@ else{
       else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Open app';b.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}
   }).catch(()=>{});
 }
-setInterval(()=>{renderToday();renderOvernight();if(S.calLoaded&&S.calDay&&S.calDay!==today())startCal();S.calDay=today()},60000);
+setInterval(()=>{renderToday();renderOvernight();renderNeedsChip();if(S.calLoaded&&S.calDay&&S.calDay!==today())startCal();S.calDay=today()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)FX.redraw()});
 }
 </script>
