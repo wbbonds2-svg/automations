@@ -90,8 +90,7 @@ At most 3 a shift. Nothing for routine progress.
 1. **Inbox**: Gmail `newer_than:1d in:inbox -category:promotions -category:social -category:forums`, skip threads already in `mail`. For each that needs a reply, `get_thread`, draft in his voice (casual, direct, short, signed Lucas, using `brain/faq` and house rules). Routine replies (scheduling, confirmations, FAQ answers, thank-yous): send with Gmail `reply` and save `mail/<threadId>` with `status: "sent", autoSent: true`. Anything risky (rule 1): save `status: "open"` and push an alert.
 2. **Owe-a-reply**: threads in the last 7 days where the last message is from someone else and older than 24 hours with no reply from Lucas: same treatment, `owed: true`.
 3. **Outreach**: Make `scenario_list` and `scenario_execution_list` for the 7 AM send scenarios and 7465351. Report in `agents/outreach.note`.
-   - Takeover date **2027-01-06**. Until then the old HQ session's checks own the batch scenarios (sends through Dec 23, holiday pause, Jan 4 batch, Pam on Jan 5). Monitor only.
-   - From the takeover date, `agents/outreach.auto` is true (Lucas asked not to approve emails): take `approved` leads, plus `new` leads with score 7+, write one email each (subject under 6 words, under 90 words, one observation from the lead's gap, the free 45-minute audit as the ask, signed "Lucas / Loopright Automations / looprightautomations@gmail.com"), up to 10 a day with follow-ups, and queue them as `outbox` items to send at 7 AM. Set the leads to `queued`, then `sent`.
+   - Jarvis owns outreach (the HQ is archived; see "Outreach handover from the HQ"). After the holiday pause, `agents/outreach.auto` is true (Lucas asked not to approve emails): take `approved` leads, plus `new` leads with score 7+, write one email each (subject under 6 words, under 90 words, one observation from the lead's gap, the free 45-minute audit as the ask, signed "Lucas / Loopright Automations / looprightautomations@gmail.com"), up to 10 a day with follow-ups, and queue them as `outbox` items to send at 7 AM. Set the leads to `queued`, then `sent`.
 4. **Scout**: 5-8 new high-fit firms by web search (CPA, bookkeeping, tax prep, marketing; 2-30 people; Tacoma, Olympia, Lacey, Puyallup, Gig Harbor, Seattle). Only emails published on the firm's own site. Skip firms already in `leads`. Apollo only if `agents/scout.useApollo`.
 5. **Client Radar**: for each `clients/*`:
    - `git fetch` the repo read-only (the proxy serves public repos) for the last change date and the form provider. Flag Formspree or FormSubmit (Web3Forms is the standard).
@@ -106,9 +105,19 @@ At most 3 a shift. Nothing for routine progress.
 10a. **Weather**, **X pulse** and **Projects** (below).
 11. Write `runs/<date>-morning` (persona jarvis): what you and Astra did overnight, what needs him today, the one thing that matters most. This is what he hears when he says "Jarvis, what's on the agenda today?"
 
+## Outreach handover from the HQ (2026-12-18)
+
+Lucas archived the old HQ (session_019EogWtqc93gA9jtu8RVggM, its 5 scheduled tasks switched off) and asked Jarvis to take over everything it did. Jarvis owns outreach from now on, not from 2027-01-06. The Make send batches below are emails he already approved; run their rotation in the **midday sweep** (after the 7 AM send):
+- **Dec 18 (Fri)**: check 7482549 "Fri Dec 18 7 AM: 6 follow-ups + 4 new" sent 10/10, deactivate it, activate 7496443 "Mon Dec 21 7 AM". Remove any firm that replied from 7496443 and 7496446 first. Remind him of the Dec 21-22 callbacks to Madrona, Magnolia and VMCPA (no second voicemail).
+- **Dec 21 (Mon)**: check 7496443, deactivate, activate 7496446 "Tue Dec 22 7 AM: 10 follow-ups" (drop firms that replied).
+- **Dec 22 (Tue)**: check 7496446, deactivate, activate 7496455 "Wed Dec 23 7 AM: 10 new firms".
+- **Dec 23 (Wed)**: check 7496455, deactivate. Holiday pause Dec 24 to Jan 3. Then activate 7499719 (Jarvis Sender) and set `brain/meta.senderLive`.
+- **Before Jan 4**: build the Jan 4 batch (Cache & Pearls, Bilotta, Starr & Leaf, follow-ups to the Wed batch, new research) as Jarvis outbox emails, and send Pam's Jan 5 9:30 AM follow-up (pam@soundtax.com, Make 7466329 holds the text) through the outbox. Remind him to call Sound Tax on Jan 6 if she hasn't replied.
+- Make's free plan runs 2 scenarios at once: the send batch of the day plus 7465351 Instant Lead Response until Dec 23, then 7465351 plus 7499719. The Spotify route 7500200 needs a third slot (paid plan).
+
 ## Midday sweep (12:47 PM) — Jarvis
 
-Morning ops steps 1, 2, 8 and the Client Radar Gmail check, for mail since the morning shift. Refresh `agents/followup` if anything replied. Health. Write `runs/<date>-midday`.
+Outreach handover rotation (above) on its dates. Morning ops steps 1, 2, 8 and the Client Radar Gmail check, for mail since the morning shift. Refresh `agents/followup` if anything replied. Health. Write `runs/<date>-midday`.
 
 ## Debrief (6:07 PM) — Astra as Advisor
 
