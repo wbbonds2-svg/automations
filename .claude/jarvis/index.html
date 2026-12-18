@@ -708,7 +708,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(m.type==='text')this.heard(m)},
   async mic(){if(this.stream)return true;
     try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
-    catch(e){this.err=e&&e.name==='NotAllowedError'?'Microphone access is off for this app. Allow it in the app\'s Permissions, or in Windows Settings → Privacy → Microphone.':e&&e.name==='NotFoundError'?'No microphone found.':'Couldn\'t open the microphone ('+((e&&e.name)||'error')+').';renderVoiceUI();return false}
+    catch(e){S.micDiag=`${(e&&e.name)||'error'}: ${(e&&e.message)||''}`.slice(0,160);micDiag();this.err=e&&e.name==='NotAllowedError'?'The microphone was blocked. Windows: Settings → Privacy & security → Microphone → turn on Microphone access, Let apps access your microphone and Let desktop apps access your microphone. Then tap "Try the mic again" under Voices.':e&&e.name==='NotFoundError'?'No microphone found.':'Couldn\'t open the microphone ('+((e&&e.name)||'error')+').';renderVoiceUI();return false}
     try{this.ctx=new AudioContext({sampleRate:16000});await this.ctx.audioWorklet.addModule(new URL('voice/mic-worklet.js',location.href).href);
       const src=this.ctx.createMediaStreamSource(this.stream);this.node=new AudioWorkletNode(this.ctx,'jarvis-mic');const g=this.ctx.createGain();g.gain.value=0;src.connect(this.node);this.node.connect(g).connect(this.ctx.destination);
       this.node.port.onmessage=e=>this.frame(e.data);if(this.ctx.state==='suspended')await Promise.race([this.ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,800))]);this.needGesture=this.ctx.state!=='running'}
@@ -741,16 +741,19 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   async handsFree(on){if(on){if(!this.ready)this.load();if(!(await this.mic())){toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
 function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
+async function micDiag(){try{S.micPerm=(await navigator.permissions.query({name:'microphone'})).state}catch(e){S.micPerm='n/a'}try{S.micCount=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').length}catch(e){S.micCount='?'}renderVoiceUI()}
 async function permStates(){try{const st=await desk.permissions.state();S.perm=st;return st}catch(e){S.perm={error:String(e&&e.message||e)};return S.perm}}
 async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}VX.err='';
   let st=await permStates(),fa=st['full-access'];
   if(fa==='prompt'||fa==='unavailable'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts']);S.perm=st;fa=st['full-access']}catch(e){}}
   if(fa==='denied'){VX.err='Full access is switched off for Jarvis. In the window that opens, turn Full access on, then tap Turn on Hey Jarvis again.';renderVoiceUI();toast(VX.err);desk.permissions.manage().then(permStates).then(renderVoiceUI).catch(()=>{});return}
-  regShortcut();if(!(await VX.mic())){toast(VX.err);renderVoiceUI();return}
+  regShortcut();
   if(fa!=='granted'){// the Claude app won't give file access here: let the engine fetch the model itself, if this app allows it
-    await saveMeta({voiceSetup:true,handsFree:true,earsMode:'remote'});VX.load();VX.setMode('wake');renderVoiceUI();toast('Turning on ears without file access…');return}
+    await saveMeta({voiceSetup:true,handsFree:true,earsMode:'remote'});VX.load();if(!(await VX.mic())){renderVoiceUI();toast(VX.err);return}VX.setMode('wake');renderVoiceUI();toast('Turning on ears without file access…');return}
   try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){S.vdl=null;VX.err=String(e&&e.message||e);renderVoiceUI();toast(VX.err);return}
-  S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true,earsMode:'disk'});VX.load();VX.setMode('wake');NV.start();renderVoiceUI();
+  S.vdl=null;await saveMeta({voiceSetup:true,handsFree:true,earsMode:'disk'});VX.load();NV.start();
+  // download first, mic last: if Windows blocks the mic, everything else is ready and "Try the mic again" finishes it
+  if(!(await VX.mic())){renderVoiceUI();toast(VX.err);return}VX.setMode('wake');renderVoiceUI();
   toast('Ears on. Say "Hey Jarvis" any time the app is open.');speak('Ears on. Say my name whenever you need me.','jarvis')}
 async function regShortcut(){if(!desk||!desk.globalShortcut||S.shortcutOn)return;try{const st=await desk.permissions.state('shortcuts');if(st!=='granted')return;
   S.shortcutOn=await desk.globalShortcut.register('Control+Shift+J',()=>{desk.window.show().catch(()=>{});talk()})}catch(e){}}
@@ -1716,8 +1719,8 @@ function renderDrawer(){
     B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: British voice when ready, then Claude voice, then system voice'],...(NEURAL()?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':'off'}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
-      <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
+      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':'off'}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
+      <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&S.meta.voiceSetup&&!VX.stream?'<button class="btn p" type="button" data-act="micagain">Try the mic again</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
       ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL()?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
       <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
   }else if(k==='mission'){renderMission();
@@ -1783,6 +1786,7 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='vcheck'){soundCheck()}
   else if(a==='nvload'){audioCtx();NV.start();renderDrawer()}
   else if(a==='vsetup'){voiceSetup()}
+  else if(a==='micagain'){VX.err='';S.micDiag='';VX.handsFree(true).then(ok=>{if(ok){VX.load();toast('Mic on. Say "Jarvis".')}else toast(VX.err)});renderDrawer()}
   else if(a==='vperm'){desk.permissions.manage().catch(()=>{})}
   else if(a==='vtest'){const p=id;speak(p==='astra'?'Hi, I\'m Astra. Ideas, automations and the big picture are mine.':'Good evening. Jarvis here. Your inbox, outreach and schedule are handled.',p)}
   else if(a==='dream')consolidate(true);
