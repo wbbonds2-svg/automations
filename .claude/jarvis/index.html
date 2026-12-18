@@ -1541,7 +1541,9 @@ async function ask(q,opts={}){
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
   const att=await prepAttachments();S.curAttach=att.list;
-  const qx=q+(att.note?`\n\n${att.note}`:'');
+  // said out loud: shape the answer for the ear. A short first sentence also means the voice starts sooner.
+  const VOICE_STYLE=`\n\n(They said this out loud and will hear your answer. Open with a short first sentence, under ten words, that answers or acknowledges; then at most three more short sentences unless they asked for detail. Plain spoken English with contractions; no lists, markdown, emoji or links. ${p==='astra'?'Warm and quick.':'Composed, dry wit welcome; call them "sir" now and then, not every time.'})`;
+  const qx=q+(att.note?`\n\n${att.note}`:'')+(via==='voice'?VOICE_STYLE:'');
   const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:qx}];
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
@@ -1742,7 +1744,7 @@ async function quickAnswer(q,kind,via){
   try{
     let text,sources=[];
     if(kind==='weather'){await refreshWx(true);text=wxSentence(q)||'I couldn\'t get the weather just now.'}
-    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first in one to three short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
+    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first, in a short opening sentence of under ten words, then at most two more short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
       text=plain(r.text||'');sources=r.sources||[]}
     showResp(q,text,`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>${kind==='weather'?' · weather':' · web'}`,sources);countCall();
     if(!vs)setState('idle');caption(text.slice(0,180));if(vs)vs.finish(text);else if(via==='voice'||$('#speakAll').checked)speak(text,p);
