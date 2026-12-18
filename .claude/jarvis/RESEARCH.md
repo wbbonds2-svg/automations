@@ -60,7 +60,7 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] Routines: "good night", "I'm heading out", "I'm home"; instant agenda from the calendar
 - [x] "Copy that" (last answer to the clipboard), "show the desktop", "take a screenshot" (Pictures\Jarvis), "search YouTube for…", "google…"
 - [x] Conversation mode: "let's talk" → no name needed between turns until "that's all" (5 minutes idle closes it)
-- [ ] Sharper ears on the graphics card (Whisper small.en, ~410 MB): on public benchmarks about 10-15% fewer word errors than Moonshine base. Offer as an opt-in once Lucas says how recognition is going with the new build.
+- [x] Sharper ears on the graphics card (shipped Dec 18 afternoon after Lucas reported mishearings and OK'd the download: Whisper small.en, 590 MB, auto-test then switch; was ~410 MB estimate): on public benchmarks about 10-15% fewer word errors than Moonshine base. Offer as an opt-in once Lucas says how recognition is going with the new build.
 - [x] "What can you do?": a short spoken answer and the full command list on screen
 - [x] PC helper warmed up at launch so the first "turn it up" is instant too
 
@@ -77,5 +77,14 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] Instant-reply clips can never delay an answer: a clip that reaches the voice engine while anything needs saying steps aside without generating.
 - Measured here (slow container CPU, no GPU): Kokoro needs ~4 s per second of audio, so a 2 s sentence takes ~9 s. Nothing in the pipeline adds delay on top. A normal PC is several times faster, the GPU path faster still.
 - [ ] After Lucas has used the new build: read `sys/latency` (db_get on the Jarvis artifact). If Claude's part averages over 1.5 s, trim the voice prompt for voice turns and compare the next 10 replies. If the voice part is over 1 s and Jarvis runs on the processor, look at the GPU voice result in Voices (meta.nvGpu) or suggest ElevenLabs.
-- [ ] If he says Jarvis still mishears, offer the Whisper "sharper ears" option (graphics card, ~410 MB, his OK first).
+- [x] If he says Jarvis still mishears, offer the Whisper "sharper ears" option (graphics card, ~410 MB, his OK first).
 - [x] Afternoon review fixes: "pause/next" go to Spotify only when it's playing (otherwise the PC's media keys, so YouTube pauses); reminders over ~25 days out no longer fire early; "Jarvis, stop" ends dictation instead of being typed; the TV only wakes when the TV was asked for.
+
+## Round 4 (from Lucas's report, Dec 18 afternoon)
+
+- [x] Sonnet by default for every answer (Haiku invented facts); Opus selectable in Voices
+- [x] Siri-style wake chime; spoken "Yes, boss?" muted the mic and cut off questions
+- [x] Voice prompt: answer what was meant despite mishearings; never claim an action without a tool result
+- [x] Spotify 403 was always reported as "Premium only": now retries on the device and gives Spotify's reason
+- [ ] Fish Audio as a voice option (like ElevenLabs, key on his PC): waiting on Lucas's yes
+- [ ] Check `sys/latency` and `brain/meta.earsGpu`/`earsGpuWhy` after he uses this build
