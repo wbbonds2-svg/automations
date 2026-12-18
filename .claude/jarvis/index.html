@@ -644,8 +644,9 @@ function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[
 // legacy drawer option: a saved claude:/system voice name picks that engine first
 function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
   if(pref!=='auto')out.push(pref);
-  for(const e of ['eleven',...(NV.ready?['neural','claude','web']:['claude','web','neural'])])if(!out.includes(e))out.push(e);
-  return out.filter(e=>e==='eleven'?XI.ok():e==='neural'?NEURAL()&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
+  const nvOn=NEURAL()&&(NV.ready||NV.loading);for(const e of ['eleven',...(nvOn?['neural','claude','web']:['claude','web','neural'])])if(!out.includes(e))out.push(e);
+  if(inApp()&&nvOn&&pref!=='web'){const i=out.indexOf('web');if(i>=0)out.splice(i,1)}
+  return out.filter(e=>e==='eleven'?XI.ok():e==='neural'?NEURAL()&&(NV.ready||NV.loading):e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
 function pickVoice(p){const e=engineOrder()[0];if(!e)return null;return e==='web'?{engine:'web',v:pickWeb(p)}:{engine:e,voice:e==='claude'?claudeVoice(p):neuralVoice(p)}}
 function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
 function speechText(text){return plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>|`]/g,'').replace(/\s+/g,' ').trim().slice(0,2400)}
@@ -659,7 +660,7 @@ async function speakWeb(t,p,id){const v=pickWeb(p);if(!v)return false;let starte
   return true}
 async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.slice(0,1900),{voice:claudeVoice(p)});return true}
   catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
-async function speakNeural(t,p,id){if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
+async function speakNeural(t,p,id){for(let i=0;i<180&&NV.loading&&!NV.ready&&id===S.speakId;i++)await new Promise(r=>setTimeout(r,500));if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
 async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
   const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
