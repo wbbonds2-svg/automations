@@ -1010,6 +1010,13 @@ async function routine(kind,v,via){const done=[];const p=S.persona,sir=p==='astr
 function sayQuick(q,text,via,tag){showResp(q,text,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>${tag||'instant'}</b>`);caption(text.slice(0,180));
   if(S.state==='working')setState('idle');if(via==='voice'||$('#speakAll').checked)speak(text,S.persona);
   saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:'instant',via,persona:S.persona})}
+const HELP_TEXT=`Music: "play Get Lucky by Daft Punk on the basement TV" · "play my Gym Mix playlist" · "pause" · "next" · "turn it up" · "volume 40" · "what's playing" · "add X to the queue" · "shuffle on" · "repeat this song"
+TV: "turn on the TV" · "open Netflix on the TV" · "turn off the TV"
+Time: "set a 10 minute timer for the pizza" · "remind me at 3 to call Pam" · "what are my reminders" · "what time is it"
+Your day: "what's on my calendar today" · "what's my next meeting" · "give me an update" · "good night" · "I'm heading out" · "I'm home"
+Your PC: "open YouTube" · "open Excel" · "look at my screen, what does this error mean" · "take a screenshot" · "copy that" · "show the desktop" · "mute" · "lock my computer" · "how's my computer doing"
+Talking: "let's talk" (no name needed until "that's all") · "say that again" · "talk slower" · "stop listening" · "Jarvis, stop"
+Anything else goes to Claude: questions, email, research, jobs for Claude Code, projects with Astra.`;
 const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|office|garage|pc|computer|laptop|phone|echo|sonos|chromecast|roku|xbox|playstation|webos|desk)\b/i;
 function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
   if(/^(what('?s| is) the time( right now| now)?|what time is it( right now| now)?|the time)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}.`,via);return true}
@@ -1046,6 +1053,9 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
   // open apps and sites
   if((m=s.match(/^(?:open|launch|pull up|bring up|go to)\s+(.+?)(?:\s+(?:for me|please|on (?:my|the) (?:pc|computer)))?$/i))&&pcTarget(m[1])&&EARS()){
     openOnPc(m[1]).then(r=>sayQuick(v,r.opened?`Opening ${r.opened}.`:r.error,via));return true}
+  // what he can do: a short answer out loud, the full list on screen
+  if(/^(what can you do|what do you do|help|what are your (commands|skills|features)|what can i (say|ask( you)?))$/.test(l)){const t=S.persona==='astra'?'Lots. Ideas, research, strategy and content are my thing, and Jarvis runs the house. The full list is on screen.':'Plenty, sir. Music on any TV or speaker, the TV itself, timers and reminders, your PC, your calendar and inbox, and anything you would ask Claude. The full list is on screen.';
+    showResp(v,t+'\n\n'+HELP_TEXT,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`);caption(t.slice(0,180));if(S.state==='working')setState('idle');if(via==='voice'||$('#speakAll').checked)speak(t,S.persona);return true}
   // conversation mode: no need to say the name between turns until "that's all"
   if(/^(let'?s (talk|chat|have a conversation)|conversation mode|talk (to|with) me|chat (with|to) me|keep listening)$/.test(l)&&VX.mode==='wake'){S.convo={until:Date.now()+5*60e3};
     sayQuick(v,S.persona==='astra'?'I\'m all yours. Just talk; say "that\'s all" when we\'re done.':'Very good. Just talk, no need for my name. Say "that\'s all" when we\'re done.',via);return true}
@@ -2530,7 +2540,7 @@ else{
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
       const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted')XI.load();if(!EARS()||!S.meta.voiceSetup)return;
-        const fa=await ensureFA();if(fa){XI.load();SPOT.load();LGTV.load();regShortcut()}
+        const fa=await ensureFA();if(fa){XI.load();SPOT.load();LGTV.load();regShortcut();setTimeout(()=>{if(S.vsep==='\\')PCCTL.start().catch(()=>{})},8000)}// warm the PC helper so the first command is instant too
         if(S.meta.earsMode!=='remote'){if(!fa){VX.err='Jarvis needs Full access to use his ears: click Allow when the Claude app asks, or turn it on under Voices → App permissions.';renderVoiceUI();return}
           const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
         VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}

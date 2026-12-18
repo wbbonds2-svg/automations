@@ -61,3 +61,12 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] "Copy that" (last answer to the clipboard), "show the desktop", "take a screenshot" (Pictures\Jarvis), "search YouTube for…", "google…"
 - [x] Conversation mode: "let's talk" → no name needed between turns until "that's all" (5 minutes idle closes it)
 - [ ] Sharper ears on the graphics card (Whisper small.en, ~410 MB): on public benchmarks about 10-15% fewer word errors than Moonshine base. Offer as an opt-in once Lucas says how recognition is going with the new build.
+- [x] "What can you do?": a short spoken answer and the full command list on screen
+- [x] PC helper warmed up at launch so the first "turn it up" is instant too
+
+## Next ideas (not started)
+
+- Type what you say into the app you're using ("Jarvis, type…" / dictation mode)
+- Window control: "move this to the other screen", "close this window"
+- Routines Lucas defines himself ("when I say movie time: dim, TV on, Netflix")
+- Spoken morning brief at a set time even if the app wasn't just opened
