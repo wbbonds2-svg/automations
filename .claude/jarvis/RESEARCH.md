@@ -66,7 +66,7 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 
 ## Next ideas (not started)
 
-- [x] "Jarvis, type: …" puts the words into the app in front (paste, clipboard restored). Continuous dictation mode: not yet.
+- [x] "Jarvis, type: …" puts the words into the app in front (paste, clipboard restored), and "start dictation" … "stop dictation" types everything said in between
 - [x] Window control: "close this window", "maximize/minimize it", "snap it left/right", "move this to the other screen" (Jarvis steps aside first so it never closes him)
 - [x] Routines Lucas defines himself: "when I say movie time, turn on the TV, open Netflix, volume 20" (Claude saves them; instant steps run instantly, the rest go to Claude as one request)
-- Spoken morning brief at a set time even if the app wasn't just opened
+- [x] Morning greeting also when Jarvis stayed open overnight: on the first click, key or focus after 5 AM (never to an empty room), and it waits if he's mid-command

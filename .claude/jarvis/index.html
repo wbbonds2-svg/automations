@@ -688,7 +688,7 @@ function fillKind(t){t=String(t||'').toLowerCase();
   return 'wait'}
 // requests that are things to do get "On it." right away; questions get a filler only if the answer is slow
 const ACTRX=/^(?:please\s+|can you\s+|could you\s+)?(?:play|put on|queue|pause|stop|skip|next|resume|turn|send|email|text|reply|call|book|schedule|set|remind|open|launch|start|run|make|build|create|draft|write|add|save|remember|note|research|look up|find|check|update|fix|cancel|move|show|archive|mark)\b/i;
-const NOACK=/^(?:pause|stop the music|resume|unpause|next|skip|previous|go back|volume|louder|quieter|softer|(?:turn|crank) (?:it|the music|the volume|spotify|the computer|my computer|the pc) |shuffle|repeat|loop|mute|unmute|lock|stop listening|go to sleep|copy (?:that|this|it)|type\b|close (?:this|that|it)|maximi[sz]e|snap |move (?:this|it) to|show (?:me )?(?:the |my )?desktop|minimi[sz]e|say (?:that|it) again|repeat (?:that|it|yourself)|good ?night|i'?m (?:home|back|heading out|leaving))\b/i;
+const NOACK=/^(?:pause|stop the music|resume|unpause|next|skip|previous|go back|volume|louder|quieter|softer|(?:turn|crank) (?:it|the music|the volume|spotify|the computer|my computer|the pc) |shuffle|repeat|loop|mute|unmute|lock|stop listening|go to sleep|copy (?:that|this|it)|type\b|start dictation|dictat|close (?:this|that|it)|maximi[sz]e|snap |move (?:this|it) to|show (?:me )?(?:the |my )?desktop|minimi[sz]e|say (?:that|it) again|repeat (?:that|it|yourself)|good ?night|i'?m (?:home|back|heading out|leaving))\b/i;
 const hsh=t=>([...String(t)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7)>>>0).toString(36);
 /* speak while Claude is still writing: whole sentences go to the voice as soon as they are complete */
 function voiceStream(p){const ord=engineOrder(),eng=ord[0];
@@ -812,6 +812,9 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(convo){setState('listening');caption('Go ahead… (say "that\'s all" to finish)',true);clearTimeout(this.followT);this.followT=setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>=this.follow_.until-300){setState('idle');caption('')}},ms+200)}},
   ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
+    // dictation: everything heard is typed into the app in front until "stop dictation"
+    if(S.dictate&&m.mode==='wake'&&text&&!this.talking){if(/^\W*(?:(?:jarvis|astra)\W+)?(stop|end|finish|cancel) dictat\w*\W*$/i.test(text)){S.dictate=false;setState('idle');caption('Dictation off.');tone([660,440],.1,.12);return}
+      if(/^(\W*|you|uh|um|hmm)$/i.test(text))return;const t=text.replace(/\s+/g,' ').trim();PCCTL.run('paste '+btoa(unescape(encodeURIComponent(t+' ')))).then(r=>{if(r.error){S.dictate=false;caption('Dictation stopped: '+r.error)}else caption('Typed: '+t.slice(-160),true)});return}
     if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
     if(m.mode!=='wake'||!text)return;
     const w=wakeParse(text);
@@ -983,7 +986,10 @@ function pcStatusText(r,only){if(r.error)return r.error;const bat=r.battery!=nul
   if(only==='battery')return bat?bat[0].toUpperCase()+bat.slice(1)+'.':'This PC has no battery; it\'s on mains power.';
   const up=r.uptimeHours<48?`${Math.round(r.uptimeHours)} hours`:`${Math.round(r.uptimeHours/24)} days`;
   return `Processor at ${r.cpu}%, memory ${r.memUsedGb} of ${r.memTotalGb} gigs${bat?', '+bat:''}, ${r.diskFreeGb} gigs free on C, up for ${up}.`}
-/* morning greeting: the first time the app opens each morning, a short spoken brief built from what's already on the page */
+/* morning greeting: the first time the app opens each morning, a short spoken brief built from what's already on the page.
+   If Jarvis stayed open overnight, it waits for the first click, key or focus after 5 AM, so it never talks to an empty room. */
+for(const ev of ['pointerdown','keydown'])addEventListener(ev,()=>{if(S.meta&&S.meta.greetDay!==today())setTimeout(maybeGreet,400)},{passive:true});
+addEventListener('focus',()=>{if(S.meta&&S.meta.greetDay!==today())setTimeout(maybeGreet,600)});
 function greetText(){const h=new Date().getHours(),p=S.persona,name=p==='astra'?(NAME()||'').split(' ')[0]:'sir';
   const hi=h<12?`Good morning${name?', '+name:''}.`:h<17?`Good afternoon${name?', '+name:''}.`:`Good evening${name?', '+name:''}.`;const out=[hi];
   const w=S.weather;if(w&&w.now&&w.now.temp!=null){const t=w.today||{};out.push(`It's ${Math.round(w.now.temp)} and ${wxDesc(w).toLowerCase()}${t.hi!=null?`, high of ${Math.round(t.hi)}`:''}${t.pop>=40?`, ${Math.round(t.pop)}% chance of rain`:''}.`)}
@@ -992,9 +998,10 @@ function greetText(){const h=new Date().getHours(),p=S.persona,name=p==='astra'?
   const n=needsList().length;if(n)out.push(n===1?'One thing needs you.':`${n} things need you.`);
   const rem=TIMERS.reminders().filter(x=>x.day==='today');if(rem.length)out.push(`Reminder at ${rem[0].at}: ${rem[0].about}.`);
   return out.join(' ')}
-async function maybeGreet(){if(S.meta.greet===false||S.greeted||!inApp()||document.hidden)return;const h=new Date().getHours();if(h<5||h>=12)return;if(S.meta.greetDay===today())return;
-  S.greeted=true;for(let i=0;i<40&&!S.calLoaded;i++)await new Promise(r=>setTimeout(r,500));// give the calendar a moment
-  if(S.meta.greetDay===today()||S.state==='speaking'||S.state==='working')return;saveMeta({greetDay:today()});const t=greetText();caption(t.slice(0,180));speak(t,S.persona)}
+async function maybeGreet(){if(S.meta.greet===false||S.greeted===today()||!inApp()||document.hidden||!S.metaReady)return;const h=new Date().getHours();if(h<5||h>=12)return;if(S.meta.greetDay===today())return;
+  S.greeted=today();for(let i=0;i<40&&!S.calLoaded;i++)await new Promise(r=>setTimeout(r,500));// give the calendar a moment
+  if(S.meta.greetDay===today())return;if(S.state!=='idle'||S.listening||S.dictate){S.greeted='';return}// busy: try again at the next click or focus
+  saveMeta({greetDay:today()});const t=greetText();caption(t.slice(0,180));speak(t,S.persona)}
 // routines: a few words that do several things at once, like the films
 function dayBrief(when){const ev=S.events.filter(e=>!e.allDay&&(when==='tomorrow'?ymd(e.start)===ymd(new Date(Date.now()+864e5)):ymd(e.start)===today()&&e.start>Date.now()));const out=[];
   if(when==='tomorrow'){const w=S.weather;if(w&&w.tomorrow)out.push(`Tomorrow: ${String(w.tomorrow).replace(/\.$/,'')}.`)}
@@ -1027,7 +1034,7 @@ const HELP_TEXT=`Music: "play Get Lucky by Daft Punk on the basement TV" · "pla
 TV: "turn on the TV" · "open Netflix on the TV" · "turn off the TV"
 Time: "set a 10 minute timer for the pizza" · "remind me at 3 to call Pam" · "what are my reminders" · "what time is it"
 Your day: "what's on my calendar today" · "what's my next meeting" · "give me an update" · "good night" · "I'm heading out" · "I'm home"
-Your PC: "open YouTube" · "open Excel" · "type: thanks, talk soon" (into the app you're in) · "look at my screen, what does this error mean" · "take a screenshot" · "copy that" · "show the desktop" · "close this window" · "snap it left" · "move this to the other screen" · "mute" · "lock my computer" · "how's my computer doing"
+Your PC: "open YouTube" · "open Excel" · "type: thanks, talk soon" (into the app you're in) · "start dictation" … "stop dictation" · "look at my screen, what does this error mean" · "take a screenshot" · "copy that" · "show the desktop" · "close this window" · "snap it left" · "move this to the other screen" · "mute" · "lock my computer" · "how's my computer doing"
 Routines: "when I say movie time, turn on the TV, open Netflix and set the volume to 20" · "movie time" · "what routines do I have"
 Talking: "let's talk" (no name needed until "that's all") · "say that again" · "talk slower" · "stop listening" · "Jarvis, stop"
 Anything else goes to Claude: questions, email, research, jobs for Claude Code, projects with Astra.`;
@@ -1056,6 +1063,9 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
     if((m=s.match(/^(?:open|launch|start|pull up|put)\s+(.+?)\s+on\s+(?:the\s+|my\s+)?((?:[a-z]+\s+)?(?:tv|television))$/i))&&!/^(some|music|a song)\b/i.test(m[1])){
       const app=m[1].replace(/^(the|my)\s+/i,'').replace(/\s+app$/i,'');setState('working');caption(`Opening ${app} on the TV…`,true);
       LGTV.up(app,m[2]).then(r=>sayQuick(v,r.error||`${r.launched||app} is on the TV.`,via));return true}}
+  // dictation mode: from now on, what he says is typed into the app in front
+  if(/^(start dictation|dictation mode|take dictation|dictate)$/.test(l)&&EARS()&&VX.mode==='wake'){(async()=>{if(document.hasFocus()){await desk.window.hide().catch(()=>{});await new Promise(r=>setTimeout(r,450))}
+    const r=await PCCTL.start()?{ok:1}:{error:'PC control needs the installed app on Windows.'};if(r.error)return sayQuick(v,r.error,via);S.dictate=true;setState('listening');caption('Dictating: everything you say gets typed. Say "stop dictation" to finish.',true);tone([440,660],.1,.12)})();return true}
   // "type …": into the app in front (Jarvis steps aside first if he has the focus)
   if((m=s.match(/^type(?:\s+this|\s+out)?\s*[:,]?\s+([\s\S]+)$/i))&&EARS()){const text=m[1].trim();(async()=>{if(document.hasFocus()){await desk.window.hide().catch(()=>{});await new Promise(r=>setTimeout(r,450))}
     const r=await PCCTL.run('paste '+btoa(unescape(encodeURIComponent(text))));if(r.error)sayQuick(v,r.error,via);else{setState('idle');showResp(v,'Typed: '+text,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`)}})();return true}
