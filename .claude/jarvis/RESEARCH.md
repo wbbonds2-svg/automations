@@ -41,7 +41,7 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 
 ## Backlog (in order)
 
-- [ ] Spotify by voice, instantly: volume ("turn it up", "volume 40"), "what's playing", "add X to the queue", shuffle and repeat
+- [x] Spotify by voice, instantly: volume ("turn it up", "volume 40"), "what's playing", "add X to the queue", shuffle and repeat
 - [ ] Reminders at a time: "remind me at 3 to call Pam", "remind me in 20 minutes to…" (rings and speaks, survives reloads)
 - [ ] Contextual fillers: "Checking your inbox.", "Pulling up your calendar.", "Looking that up." instead of a generic one
 - [ ] PC control: system volume and mute, media keys, lock the PC, "how's my computer doing" (CPU, memory, battery, disk)
