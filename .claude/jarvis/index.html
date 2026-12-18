@@ -816,7 +816,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(Date.now()<this.muteUntil&&!this.talking)return;this.w.postMessage({type:'audio',data:f},[f.buffer])},
   setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI();try{TRAY.set()}catch(e){}},
   speaking(on){this.talking=on;if(!on)this.muteUntil=Math.max(this.muteUntil,Date.now()+450)},
-  clapWake(){const p=S.persona;if(!NV.playAck(p,'wake')){chime();this.muteUntil=Date.now()+300}setState('listening');caption(p==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p,until:Date.now()+10000};
+  clapWake(){const p=S.persona;if(!(S.meta.wakeReply==='voice'&&NV.playAck(p,'wake'))){chime();this.muteUntil=Date.now()+180}setState('listening');caption(p==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p,until:Date.now()+10000};
     setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},10300)},
   // after an answer: a short window to reply without the name (after a question), or a longer one in conversation mode
   follow(p){if(this.mode!=='wake'||S.lastVia!=='voice')return;const convo=S.convo&&Date.now()<S.convo.until;const ms=convo?15000:10000;this.follow_={p,until:Date.now()+ms};
@@ -833,7 +833,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
       if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff();return}
       if(w&&w.rest&&w.rest.split(/\s+/).length>=2&&!this.ownSpeech(text)){stopSpeak();setPersona(w.who);send(w.rest)}return}
     if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}send(w.rest);return}
-      if(!NV.playAck(w.who,'wake')){chime();this.muteUntil=Date.now()+300}setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
+      if(!(S.meta.wakeReply==='voice'&&NV.playAck(w.who,'wake'))){chime();this.muteUntil=Date.now()+180}setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
     // you paused mid-request and kept going while Jarvis was still thinking: it's one request, so send it again whole
     const ls=S.lastVoiceSend;if(ls&&Date.now()-ls.at<3500&&S.state==='working'&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){S.lastVoiceSend=null;send(ls.text.replace(/[.!?]+\s*$/,'')+', '+text.replace(/^\W+/,''),true);return}
@@ -1050,7 +1050,9 @@ Routines: "when I say movie time, turn on the TV, open Netflix and set the volum
 Talking: "let's talk" (no name needed until "that's all") · "say that again" · "talk slower" · "stop listening" · "Jarvis, stop"
 Anything else goes to Claude: questions, email, research, jobs for Claude Code, projects with Astra.`;
 const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|office|garage|pc|computer|laptop|phone|echo|sonos|chromecast|roku|xbox|playstation|webos|desk)\b/i;
-function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
+const HEARFIX=[[/\bstratif(?:y|ied)\b|\bspot(?:ty)?\s?if(?:y|ie|i)\b|\bspot\s?a\s?fly\b|\bspotted\s?fi\b|\bspott?y\s?fi\b/gi,'Spotify'],[/\becho\s?sh(?:aw|ore|o)\b/gi,'Echo Show'],[/^\s*(?:place|plays|plate|blake)\b(?=.*\b(?:spotify|on the|on my|by)\b)/i,'play'],[/^\s*play\s+and\s+/i,'play '],[/\bbasement t\.?v\.?\b/gi,'basement TV'],[/\bjarvis's\b/gi,'Jarvis']];
+function hearFix(t){for(const [rx,to] of HEARFIX)t=t.replace(rx,to);return t}
+function instantIntent(v,via){v=hearFix(v);const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
   if(/^(what('?s| is) the time( right now| now)?|what time is it( right now| now)?|the time)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}.`,via);return true}
   if(/^(what('?s| is) (the |today'?s )?date( today)?|what day is (it|today)|what('?s| is) today)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}.`,via);return true}
   // reminders: "remind me at 3 to call Pam", "remind me in 20 minutes to check the oven"
@@ -1495,6 +1497,9 @@ async function runSkill(id){
 }
 /* =============== Claude: personas, tools, routing, ask =============== */
 const TIERN={quick:'Haiku',default:'Sonnet',complex:'Opus'};
+// the floor for every answer: Sonnet unless he picks Opus (or Haiku) in Voices → Jarvis's brain
+const TIER_ORDER=['quick','default','complex'];
+function bumpTier(t){const min=S.meta.brainTier||'default';return TIER_ORDER[Math.max(TIER_ORDER.indexOf(t),TIER_ORDER.indexOf(min),0)]}
 function route(q,p){const s=q.toLowerCase();
   const big=q.length>260||/\b(plan|strateg\w*|why|should i|review|prioriti\w*|pricing|analy[sz]e|decide|decision|compare|pros and cons|think through|feedback|business model|idea|ideas|brainstorm)\b/.test(s);
   const small=q.length<110&&/^(what|when|who|where|how many|which|list|show|remind|remember|note|add|log|is|did|do i|am i|hey|hi|yo|thanks|ok|play|put on|track|mark)\b/.test(s.replace(/^(hey |ok |yo )?(jarvis|astra)[,!.:]?\s*/,''));
@@ -1601,12 +1606,12 @@ async function ask(q,opts={}){
   const p=opts.persona||S.persona;if(p!==S.persona)setPersona(p);
   if(!sample){showResp(q,'Jarvis needs Claude, which isn\'t available in this view. Open this page on claude.ai.','');return}
   if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;
-  const via=opts.via||'text';const tier=opts.tier||(via==='voice'&&route(q,p)!=='complex'?'quick':route(q,p));stopSpeak();
+  const via=opts.via||'text';const tier=bumpTier(opts.tier||route(q,p));stopSpeak();
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
   const att=await prepAttachments();S.curAttach=att.list;
   // said out loud: shape the answer for the ear. A short first sentence also means the voice starts sooner.
-  const VOICE_STYLE=`\n\n(They said this out loud and will hear your answer. Open with a short first sentence, under ten words, that answers or acknowledges; then at most three more short sentences unless they asked for detail. Plain spoken English with contractions; no lists, markdown, emoji or links. ${p==='astra'?'Warm and quick.':'Composed, dry wit welcome; call them "sir" now and then, not every time.'})`;
+  const VOICE_STYLE=`\n\n(They said this out loud and will hear your answer. Open with a short first sentence, under ten words, that answers or acknowledges; then at most three more short sentences unless they asked for detail. Plain spoken English with contractions; no lists, markdown, emoji or links. Their words came from speech recognition and may be misheard (for example "stratify" means Spotify, "echo shaw" means Echo Show, "place" can mean play): answer what they most likely meant, and only if it's truly unclear, ask one short question. Never say something happened (music playing, an email sent, a meeting booked) unless a tool result in this turn confirms it. The date and time are in your instructions; never guess them. ${p==='astra'?'Warm and quick.':'Composed, dry wit welcome; call them "sir" now and then, not every time.'})`;
   const qx=q+(att.note?`\n\n${att.note}`:'')+(via==='voice'?VOICE_STYLE:'');
   const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:qx}];
   try{
@@ -1808,11 +1813,11 @@ async function quickAnswer(q,kind,via){
   try{
     let text,sources=[];
     if(kind==='weather'){await refreshWx(true);text=wxSentence(q)||'I couldn\'t get the weather just now.'}
-    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first, in a short opening sentence of under ten words, then at most two more short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{LAT.mark('text');$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
+    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first, in a short opening sentence of under ten words, then at most two more short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:bumpTier(kind==='fact'?'quick':'default'),signal:sig,cache:false,onText:({text})=>{LAT.mark('text');$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
       text=plain(r.text||'');sources=r.sources||[]}
     showResp(q,text,`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>${kind==='weather'?' · weather':' · web'}`,sources);countCall();
     if(!vs)setState('idle');caption(text.slice(0,180));if(vs)vs.finish(text);else if(via==='voice'||$('#speakAll').checked)speak(text,p);
-    saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:kind==='fact'?'quick':'default',via,persona:p});saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
+    saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:bumpTier(kind==='fact'?'quick':'default'),via,persona:p});saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
   }catch(e){if(askAC&&askAC.signal!==sig)return;if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent='(stopped)'}else{setState('error');$('#ra').textContent=errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}}
   finally{if(!askAC||askAC.signal===sig){$('#rstop').hidden=true;$('#sendb').disabled=false}}}
 
@@ -1938,7 +1943,7 @@ const TOOLS_V5=[
     return TIMERS.add(Math.round(i.seconds||0),i.label)}},
  {name:'save_idea',description:'Save a business idea, offer, add-on, automation or feature idea the user just had to their Ideas list. Use it whenever they share one, even in passing.',inputSchema:{type:'object',properties:{title:{type:'string'},pitch:{type:'string'},kind:{type:'string',enum:['business','offer','addon','automation','content','feature']}},required:['title']},execute:i=>saveIdea(i,'jarvis')},
  {name:'search_web',description:'Search the web for anything current or factual about the world: news, people (age, birthday, net worth), sports, weather somewhere else, stock and crypto prices, prices and competitors, how-tos, anything after your training. Never guess these; search.',inputSchema:{type:'object',properties:{query:{type:'string'},thorough:{type:'boolean',description:'true for harder questions that need more sources'}},required:['query']},
-  execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:i.thorough?'default':'quick',cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
+  execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:bumpTier(i.thorough?'default':'quick'),cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
  {name:'deep_research',description:'Thorough research with a second, independent fact-check pass, for questions where being right matters: what competitors charge, whether an offer is saturated, market sizes, tools and vendors to pick. Runs in the background for a minute or two; the full report with sources lands in Reports and they get told when it is ready.',inputSchema:{type:'object',properties:{topic:{type:'string'},focus:{type:'string'}},required:['topic']},
   execute:i=>{research(String(i.topic),String(i.focus||'')).catch(()=>{});return {started:true,note:'Researching now with a fact-check pass; the report will be in Reports and I will say when it is ready.'}}},
  {name:'get_weather',description:'Weather at home (Lake Tapps, WA): now, today\'s high and low, rain chance and tomorrow. For anywhere else use search_web.',inputSchema:{type:'object',properties:{}},execute:async()=>{const w=await refreshWx(false);return w?{city:w.city,updated:w.at,now:`${Math.round(w.now.temp)}°F ${wxDesc(w)}`,today:w.today,tomorrow:w.tomorrow}:{error:'No weather yet'}}},
@@ -2352,6 +2357,8 @@ function renderDrawer(){
         ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${LAT.list.length?`<div class="vchk"><b>Speed</b><span>${esc(LAT.summary())}</span></div>`:''}
+      <h3>Jarvis's brain</h3><select class="inp" id="vbrain" aria-label="Model for answers">${[['default','Sonnet: smart and quick (recommended)'],['complex','Opus: smartest, a little slower'],['quick','Haiku: fastest, more mistakes']].map(([v,n])=>`<option value="${v}"${(S.meta.brainTier||'default')===v?' selected':''}>${n}</option>`).join('')}</select>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vwake"${S.meta.wakeReply==='voice'?' checked':''}> Say "Yes, boss?" when you only say his name (off: a quick chime, like Siri, so you can talk straight away)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vgreet"${S.meta.greet===false?'':' checked'}> Morning greeting: the first time you open Jarvis each morning, he says the weather, your first meeting and what needs you</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vheads"${S.meta.announce===false?'':' checked'}> Heads-ups: he tells you when a reply lands or a job finishes (7 AM–10 PM, while the app is open)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vclap"${S.meta.clap?' checked':''}> Double clap wakes him too (best in a quiet room)</label>
@@ -2390,6 +2397,8 @@ $('#drB').addEventListener('change',e=>{
   const nv=e.target.closest('[data-nvoice]');if(nv){saveMeta({['nvoice_'+nv.dataset.nvoice]:nv.value}).then(()=>NV.renderAcks());return}
   if(e.target.id==='vacks'){saveMeta({acks:e.target.checked});return}
   if(e.target.id==='vgreet'){saveMeta({greet:e.target.checked});return}
+  if(e.target.id==='vbrain'){saveMeta({brainTier:e.target.value});toast(`Jarvis now answers with ${TIERN[e.target.value]}.`);return}
+  if(e.target.id==='vwake'){saveMeta({wakeReply:e.target.checked?'voice':'chime'});return}
   if(e.target.id==='vclap'){saveMeta({clap:e.target.checked});return}
   if(e.target.id==='vheads'){saveMeta({announce:e.target.checked});return}
   if(e.target.id==='veng'){saveMeta({voiceEngine:e.target.value});if(e.target.value==='neural')NV.start();return}
