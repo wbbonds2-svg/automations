@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jarvis</title>
-<meta name="claude:search" content="A Jarvis-style personal AI command center with two assistants: Jarvis, shown as an interactive glowing particle sphere, and Astra, a spiral galaxy. You can spin, grab and zoom the particles; labeled nodes are agents for inbox, outreach, leads, ideas and automations. Includes vitals with sparklines, directives, an overnight report, tap-to-talk voice, Spotify links and a second-brain memory that learns every day. Dark sci-fi HUD; also called an agentic OS or personal assistant dashboard.">
-<script type="application/json" id="claude-artifacts-manifest">{"permissions":[]}</script>
+<meta name="claude:search" content="A Jarvis-style personal AI command center with two assistants: Jarvis, a glowing interactive particle sphere, and Astra, a spiral galaxy. You talk or type; it answers out loud, looks up live facts, news, crypto and weather, runs projects, and shows agents for inbox, outreach, leads, ideas and automations. Includes vitals, directives, a weather line, Mission Control with projects and approvals, Spotify links and a second-brain memory. Dark sci-fi HUD; also called an agentic OS or personal assistant dashboard.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["notifications","shortcuts"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -123,6 +123,10 @@ a{color:var(--acc)}
 .voice{display:flex;align-items:center;gap:10px;margin:10px 0 4px}
 .talk{min-height:40px;padding:0 16px;border:1px solid var(--line2);border-radius:6px;background:rgba(255,255,255,.07);color:var(--ink);font:500 13px var(--sans)}
 .talk.on{background:var(--acc);color:#0b080d;border-color:var(--acc)}
+.vsetup{display:grid;gap:6px;margin:8px 0;padding:10px 12px;border:1px solid var(--acc);border-radius:8px;background:rgba(255,255,255,.04);font-size:13px}.vsetup[hidden]{display:none}.vsetup span{color:var(--mute)}.vsetup .btn{justify-self:start}
+.wx{font-size:12px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22em}
+details summary{cursor:pointer;color:var(--mute);font-size:13px;margin:6px 0}
+.vchk{display:grid;grid-template-columns:9em minmax(0,1fr);gap:4px 10px;font-size:13px;margin:6px 0}.vchk b{font-weight:500}
 .vsel{background:rgba(16,13,19,.8);border:1px solid var(--line2);border-radius:6px;padding:8px;font-size:11px;color:var(--ink2);margin-left:auto}
 .hintt{font-size:12.5px;color:var(--ink);line-height:1.55;margin:8px 0 10px}
 .askrow{display:flex;gap:6px}
@@ -260,7 +264,7 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <button id="mJ" class="on" type="button" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="2"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2"/></g></svg>Jarvis</button>
       <button id="mA" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 8c0-2 2-3 4-2s2 4 0 5.5S5 13 3 10.5 2 4 6 2.5"/><circle cx="8" cy="8" r="1" fill="currentColor"/></g></svg>Astra</button>
     </div>
-    <div class="clock"><div id="time">--:--</div><div id="date"></div><button class="mini" id="install" type="button" hidden>Install app</button></div>
+    <div class="clock"><div id="time">--:--</div><div id="date"></div><div class="wx" id="wx" hidden></div><button class="mini" id="install" type="button" hidden>Install app</button></div>
   </header>
 
   <aside class="col left" aria-label="Vitals and directives">
@@ -311,11 +315,12 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <div class="sec"><b>Voice</b><span>Tap to talk</span><i></i><button class="x" id="openV2" type="button">Voices</button></div>
       <canvas id="wave" aria-hidden="true"></canvas>
       <div class="voice"><button class="talk" id="talk" type="button">Tap to talk</button></div>
-      <div class="small">Claude dictation · Jarvis &amp; Astra voices</div>
+      <div class="small" id="vsub">Claude dictation · Jarvis &amp; Astra voices</div>
+      <div class="vsetup" id="vsetup" hidden><b>Turn on voice for this app</b><span>Say "Jarvis" or "Astra" hands-free while the app is open. Jarvis listens and speaks on this computer, so it works here too. One-time download of about 85 MB.</span><button class="btn p" id="vsetupB" type="button">Turn on voice</button></div>
       <div class="hintt" id="vhint">Tap to talk, then tap again to send. Escape cancels.</div>
       <form class="askrow" id="askf"><label class="clip" title="Attach files" aria-label="Attach files">📎<input type="file" id="files" multiple hidden></label><textarea id="q" name="q" rows="1" placeholder="Ask Jarvis…" aria-label="Ask Jarvis or Astra"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
       <div class="atts" id="att" hidden></div>
-      <div class="row2"><button class="link" id="openT2" type="button">Open transcript</button><label class="tog"><input type="checkbox" id="speakAll"> Speak every reply</label></div>
+      <div class="row2"><button class="link" id="openT2" type="button">Open transcript</button><label class="tog"><input type="checkbox" id="speakAll"> Speak every reply</label><label class="tog" hidden><input type="checkbox" id="hands"> Hands-free</label></div>
       <div class="note">Everything you tell Jarvis or Astra feeds the brain. Say "Jarvis, give me an update" or "Astra, give me ideas".</div>
     </div>
     <div class="resp" id="resp" hidden>
@@ -362,7 +367,7 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
@@ -556,7 +561,7 @@ function setState(st){S.state=st;renderState()}
 function renderState(){const st=S.preview||S.state;$$('#pills [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===st));$('#auto').classList.toggle('on',S.autoHue);
   $('#readyTxt').textContent=(st==='speaking'?(S.persona==='astra'?'Astra is speaking':'Jarvis is speaking'):WORDS[st]);$('#stCore').textContent=`• ${S.persona==='astra'?'Astra':'Jarvis'} · ${st}`;$('#pause').textContent=S.paused?'Resume motion':'Pause motion';FX.redraw()}
 let prevT=0;
-$('#pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='auto'){S.autoHue=!S.autoHue;renderState();return}S.preview=b.dataset.st==='idle'?null:b.dataset.st;renderState();clearTimeout(prevT);if(S.preview)prevT=setTimeout(()=>{S.preview=null;renderState()},5000)});
+$('#pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='auto'){S.autoHue=!S.autoHue;renderState();return}if(b.dataset.st==='speaking'){soundCheck();return}if(b.dataset.st==='listening'){talk();return}S.preview=b.dataset.st==='idle'?null:b.dataset.st;renderState();clearTimeout(prevT);if(S.preview)prevT=setTimeout(()=>{S.preview=null;renderState()},5000)});
 $('#pause').addEventListener('click',()=>{S.paused=!S.paused;renderState()});
 function setPersona(p,quiet){if(p!=='astra')p='jarvis';const ch=S.persona!==p;S.persona=p;$('#tip').hidden=true;
   $('#mJ').classList.toggle('on',p==='jarvis');$('#mA').classList.toggle('on',p==='astra');$('#mJ').setAttribute('aria-pressed',String(p==='jarvis'));$('#mA').setAttribute('aria-pressed',String(p==='astra'));
@@ -566,26 +571,173 @@ $('#mJ').addEventListener('click',()=>setPersona('jarvis'));$('#mA').addEventLis
 let capT=0;function caption(t,hold){const c=$('#caption');c.classList.remove('fade');c.textContent=t;clearTimeout(capT);if(!hold)capT=setTimeout(()=>c.classList.add('fade'),9000)}
 
 /* =============== voices: Jarvis is a he, Astra is a she =============== */
-const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','George','Microsoft Ryan','Microsoft George','Microsoft Thomas','Microsoft Guy','Rishi','Aaron','Alex','Fred'],claude:'rounded',pitch:.9,rate:1.0},
-  astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',pitch:1.04,rate:1.0}};
-let webVoices=[];
+// Three ways to talk back, tried in order until one makes sound:
+//  neural · Kokoro running on this computer (British Jarvis), played with Web Audio
+//  claude · Claude's own voices (tts capability)
+//  web    · the system's voices (speechSynthesis)
+const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','George','Microsoft Ryan','Microsoft George','Microsoft Thomas','Microsoft Guy','Rishi','Aaron','Alex','Fred'],claude:'rounded',neural:'bm_george',speed:1.05,pitch:.9,rate:1.0},
+  astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',neural:'af_heart',speed:1.0,pitch:1.04,rate:1.0}};
+const NVOICES={jarvis:[['bm_george','George · British'],['bm_fable','Fable · British'],['bm_lewis','Lewis · British'],['bm_daniel','Daniel · British']],
+  astra:[['af_heart','Heart · American'],['bf_emma','Emma · British'],['bf_isabella','Isabella · British'],['af_bella','Bella · American'],['af_nicole','Nicole · American']]};
+const ENGN={neural:'on-device voice',claude:'Claude voice',web:'system voice'};
+// On-device listening and the neural voice (voice/*.js) need ~85-180 MB of model files served with the page. Off until those are hosted.
+const LOCAL_VOICE=false;
+let webVoices=[],desk=null;
+const inApp=()=>!!(desk&&desk.window);
 function loadVoices(){try{webVoices=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang))}catch(e){webVoices=[]}if(S.drawer==='voices')renderDrawer()}
 if('speechSynthesis' in window){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}}
-let unlocked=false;function unlockVoice(){if(unlocked||!('speechSynthesis' in window))return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-document.addEventListener('pointerdown',unlockVoice,{once:true,capture:true});
-function pickVoice(p){const want=S.meta['voice_'+p];
-  if(want&&want.startsWith('claude:'))return tts?{engine:'claude',voice:want.slice(7)}:null;
-  if(want){const v=webVoices.find(v=>v.name===want);if(v)return {engine:'web',v}}
-  for(const n of VO[p].pref){const v=webVoices.find(v=>v.name.includes(n));if(v)return {engine:'web',v}}
-  if(tts)return {engine:'claude',voice:VO[p].claude};
-  return webVoices[0]?{engine:'web',v:webVoices[0]}:null}
+let unlocked=false;function unlockVoice(){audioCtx();if(VX.ctx&&VX.ctx.state==='suspended')VX.ctx.resume().then(()=>{VX.needGesture=false;renderVoiceUI()}).catch(()=>{});if(unlocked||!('speechSynthesis' in window))return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+document.addEventListener('pointerdown',unlockVoice,{capture:true});document.addEventListener('keydown',unlockVoice,{capture:true});
+
+/* audio out: chimes, the speaker test and the neural voice share one Web Audio context */
+let actx=null;
+function audioCtx(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){actx=null}}if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function tone(fs,dur,vol){const c=audioCtx();if(!c||c.state!=='running')return false;const t0=c.currentTime+.02;fs.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;const a=t0+i*dur;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(vol||.16,a+.015);g.gain.exponentialRampToValueAtTime(.0008,a+dur);o.connect(g).connect(c.destination);o.start(a);o.stop(a+dur+.03)});return true}
+const chime=()=>tone([660,990],.11,.12),chimeOff=()=>tone([620,420],.1,.1);
+
+/* neural voice (Kokoro, voice/tts-worker.js) */
+const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,endAt:0,gen:false,res:null,
+  start(){if(this.w||this.ready)return;if(!window.Worker){this.err='This view can\'t run the voice engine.';return}
+    try{this.w=new Worker(new URL('voice/tts-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the voice engine.';renderVoiceUI();return}
+    this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The voice engine stopped.';this.w=null;renderVoiceUI()};this.w.postMessage({type:'init'});renderVoiceUI()},
+  msg(m){if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;VX.prog('voice',m);return}
+    if(m.type==='ready'){this.ready=true;this.loading=false;this.pct=100;renderVoiceUI();return}
+    if(m.type==='error'){if(m.where==='init'){this.loading=false;this.err=m.message;this.w=null;renderVoiceUI()}else if(m.id===this.id&&this.res){const r=this.res;this.res=null;r(false)}return}
+    if(m.type==='audio'&&m.id===this.id){this.play(m);return}
+    if(m.type==='done'&&m.id===this.id){this.gen=true;this.check()}},
+  play(m){const c=audioCtx();if(!c)return;const b=c.createBuffer(1,m.pcm.length,m.sr);b.copyToChannel(m.pcm,0);const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);
+    const at=Math.max(c.currentTime+.04,this.endAt);s.start(at);this.endAt=at+b.duration;this.srcs.push(s);this.playing++;const id=this.id;this.started=true;
+    s.onended=()=>{if(id!==this.id)return;this.playing--;this.check()}},
+  check(){if(this.gen&&this.playing<=0&&this.res){const r=this.res;this.res=null;r(true)}},
+  speak(text,voice,speed){return new Promise(res=>{this.halt();this.id++;this.gen=false;this.started=false;this.res=res;this.endAt=0;this.srcs=[];this.playing=0;
+    const c=audioCtx();if(!c||c.state!=='running'){this.res=null;res(false);return}
+    this.w.postMessage({type:'speak',id:this.id,text,voice,speed})})},
+  halt(){if(this.w)this.w.postMessage({type:'cancel'});this.srcs.forEach(s=>{try{s.stop()}catch(e){}});this.srcs=[];this.playing=0;if(this.res){const r=this.res;this.res=null;r(true)}},
+  stop(){this.id++;this.halt()}};
+
+function pickWeb(p){const want=S.meta['voice_'+p];if(want&&!want.startsWith('claude:')){const v=webVoices.find(v=>v.name===want);if(v)return v}
+  for(const n of VO[p].pref){const v=webVoices.find(v=>v.name.includes(n));if(v)return v}return webVoices[0]||null}
+function claudeVoice(p){const want=S.meta['voice_'+p];return want&&want.startsWith('claude:')?want.slice(7):VO[p].claude}
+function neuralVoice(p){const w=S.meta['nvoice_'+p];return NVOICES[p].some(v=>v[0]===w)?w:VO[p].neural}
+// legacy drawer option: a saved claude:/system voice name picks that engine first
+function engineOrder(){const pref=S.meta.voiceEngine||'auto';const out=[];
+  if(pref!=='auto')out.push(pref);
+  for(const e of ['claude','web','neural'])if(!out.includes(e))out.push(e);
+  return out.filter(e=>e==='neural'?LOCAL_VOICE&&NV.ready:e==='claude'?!!tts&&!S.ttsDead:e==='web'?webVoices.length>0&&!S.webDead:false)}
+function pickVoice(p){const e=engineOrder()[0];if(!e)return null;return e==='web'?{engine:'web',v:pickWeb(p)}:{engine:e,voice:e==='claude'?claudeVoice(p):neuralVoice(p)}}
 function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
-async function speak(text,p){p=p||S.persona;const t=plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>]/g,'').trim().slice(0,2400);const pick=pickVoice(p);if(!t||!pick)return;stopSpeak();
-  if(pick.engine==='web'){const parts=chunks(t);setState('speaking');S.speakId=(S.speakId||0)+1;const id=S.speakId;
-    for(const part of parts){if(id!==S.speakId)break;await new Promise(res=>{try{const u=new SpeechSynthesisUtterance(part);u.voice=pick.v;u.lang=pick.v.lang;u.rate=VO[p].rate;u.pitch=VO[p].pitch;u.onend=u.onerror=()=>res();speechSynthesis.speak(u)}catch(e){res()}})}
-    if(id===S.speakId&&S.state==='speaking')setState('idle');return}
-  if(tts){try{await tts.speak(t.slice(0,1900),{voice:pick.voice})}catch(e){}}}
-function stopSpeak(){S.speakId=(S.speakId||0)+1;try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}if(S.state==='speaking')setState('idle')}
+function speechText(text){return plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>|`]/g,'').replace(/\s+/g,' ').trim().slice(0,2400)}
+
+async function speakWeb(t,p,id){const v=pickWeb(p);if(!v)return false;let started=false;
+  for(const part of chunks(t)){if(id!==S.speakId)return true;
+    const ok=await new Promise(r=>{let to=0;try{const u=new SpeechSynthesisUtterance(part);u.voice=v;u.lang=v.lang;u.rate=VO[p].rate;u.pitch=VO[p].pitch;
+      if(!started)to=setTimeout(()=>{if(!started){S.webDead=true;try{speechSynthesis.cancel()}catch(e){}r(false)}},3500);
+      u.onstart=()=>{started=true;clearTimeout(to)};u.onend=()=>{clearTimeout(to);r(true)};u.onerror=()=>{clearTimeout(to);r(started)};speechSynthesis.speak(u)}catch(e){clearTimeout(to);r(false)}});
+    if(!ok)return started}
+  return true}
+async function speakClaude(t,p,id){if(!tts)return false;try{await tts.speak(t.slice(0,1900),{voice:claudeVoice(p)});return true}
+  catch(e){const c=e&&e.code;if(id!==S.speakId||c==='viewer_stopped'||c==='busy')return true;if(c==='not_granted'||c==='unavailable'||c==='not_supported')S.ttsDead=true;return false}}
+async function speakNeural(t,p,id){if(!NV.ready||!NV.w)return false;const ok=await NV.speak(t,neuralVoice(p),VO[p].speed);return ok||id!==S.speakId}
+async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)return null;stopSpeak();const id=S.speakId=(S.speakId||0)+1;
+  const order=engineOrder();if(!order.length){if(LOCAL_VOICE&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
+  setState('speaking');VX.speaking(true);let used=null;
+  for(const e of order){if(id!==S.speakId)return used;const ok=e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
+  if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&/\?\s*$/.test(t))VX.follow(p)}
+  if(!used&&id===S.speakId){if(LOCAL_VOICE&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
+  return used}
+function stopSpeak(){S.speakId=(S.speakId||0)+1;try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
+async function soundCheck(){const out=[];const c=audioCtx();
+  out.push(['Speakers',c&&c.state==='running'&&tone([523,659,784],.13,.14)?'A three-note chime just played. If you didn\'t hear it, check the volume and output device.':'This view blocked audio until you click in it. Click once, then run the check again.']);
+  out.push(['On-device voice',NV.ready?'Ready':NV.loading?`Downloading · ${NV.pct}%`:NV.err?'Didn\'t load: '+NV.err:'Not set up yet']);
+  out.push(['Claude voice',tts?(S.ttsDead?'Not allowed in this view':'Available'):'Not offered in this view']);
+  out.push(['System voices',webVoices.length?(S.webDead?`${webVoices.length} found, but they made no sound here`:`${webVoices.length} found`):'None found']);
+  S.voiceCheck={at:nowIso(),out};if(S.drawer==='voices')renderDrawer();
+  await new Promise(r=>setTimeout(r,700));
+  const p=S.persona,used=await speak(p==='astra'?'Astra here. If you can hear me, my voice is working.':'Jarvis online. If you can hear me, my voice is working.',p);
+  S.voiceCheck.used=used;if(S.drawer==='voices')renderDrawer();
+  toast(used?`Speaking with the ${ENGN[used]}. No sound? Open Voices and pick another.`:'No voice could play here. Open Voices.');return used}
+
+/* =============== ears: hearing you in the desktop app =============== */
+// Claude dictation covers the main Claude window and Chrome. The installed app gets the
+// microphone directly and transcribes on this computer (voice/stt-worker.js), which is
+// also what lets it wait for "Jarvis" or "Astra" hands-free.
+const JV=new Set(['jarvis','jervis','jarvas','jarvus','javis','jarvi','jarviss','jarves','jarvie','garvis','harvis','charvis','travis']),AS=new Set(['astra','astro','astrah','astraa','austra','ostra','asra','astrid','astor']),FILL=new Set(['hey','hi','ok','okay','yo','so','um','uh','oh','and','alright','right','hello']);
+function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function wakeOf(w){w=w.replace(/'s$/,'');if(JV.has(w)||(w.length>=5&&lev(w,'jarvis')<=1))return 'jarvis';if(AS.has(w)||(w.length>=4&&lev(w,'astra')<=1&&w!=='extra'))return 'astra';return null}
+function wakeParse(text){const raw=String(text||'').trim().split(/\s+/);const low=raw.map(x=>x.toLowerCase().replace(/[^a-z']/g,''));
+  for(let i=0;i<Math.min(4,low.length);i++){const k=wakeOf(low[i]);if(!k)continue;if(low.slice(0,i).some(x=>x&&!FILL.has(x)))return null;
+    const rest=raw.slice(i+1).join(' ').replace(/^[\s,.!?;:-]+/,'').trim();return {who:k,rest}}
+  return null}
+const STOPW=/^(stop|quiet|enough|cancel|pause|shut up|hold on|that'?s enough)\b/i;
+const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:null,node:null,mode:'off',talking:false,muteUntil:0,follow_:null,lvl:0,busy:false,prog_:{},
+  can(){return LOCAL_VOICE&&inApp()&&!!(window.Worker&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)},
+  prog(kind,m){this.prog_[kind]={file:m.file,loaded:m.loaded,total:m.total};const n=Date.now();if(n-(this.lastR||0)<400)return;this.lastR=n;renderVoiceUI()},
+  load(){if(this.w||this.ready)return;try{this.w=new Worker(new URL('voice/stt-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the listening engine.';renderVoiceUI();return}
+    this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The listening engine stopped.';this.w=null;renderVoiceUI()};
+    this.w.postMessage({type:'init',asr:S.meta.asr||'moonshine'});renderVoiceUI()},
+  msg(m){if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
+    if(m.type==='ready'){this.ready=true;this.loading=false;this.asr=m.asr;renderVoiceUI();if(this.mode!=='off')this.w.postMessage({type:'mode',mode:this.mode});return}
+    if(m.type==='error'){if(m.where==='init'){this.loading=false;this.err=m.message;this.w=null}else console.warn('ears',m);renderVoiceUI();return}
+    if(m.type==='vad'){this.busy=m.speaking;if(m.speaking&&this.mode==='ptt')caption('…',true);return}
+    if(m.type==='text')this.heard(m)},
+  async mic(){if(this.stream)return true;
+    try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
+    catch(e){this.err=e&&e.name==='NotAllowedError'?'Microphone access is off for this app. Allow it in the app\'s Permissions, or in Windows Settings → Privacy → Microphone.':e&&e.name==='NotFoundError'?'No microphone found.':'Couldn\'t open the microphone ('+((e&&e.name)||'error')+').';renderVoiceUI();return false}
+    try{this.ctx=new AudioContext({sampleRate:16000});await this.ctx.audioWorklet.addModule(new URL('voice/mic-worklet.js',location.href).href);
+      const src=this.ctx.createMediaStreamSource(this.stream);this.node=new AudioWorkletNode(this.ctx,'jarvis-mic');const g=this.ctx.createGain();g.gain.value=0;src.connect(this.node);this.node.connect(g).connect(this.ctx.destination);
+      this.node.port.onmessage=e=>this.frame(e.data);if(this.ctx.state==='suspended')await Promise.race([this.ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,800))]);this.needGesture=this.ctx.state!=='running'}
+    catch(e){this.err='Couldn\'t start audio capture: '+(e&&e.message||e);this.close();renderVoiceUI();return false}
+    this.stream.getAudioTracks().forEach(t=>t.addEventListener('ended',()=>{this.close();this.err='The microphone was disconnected.';renderVoiceUI()}));
+    renderVoiceUI();return true},
+  close(){try{this.stream&&this.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{this.ctx&&this.ctx.close()}catch(e){}this.stream=null;this.ctx=null;this.node=null},
+  frame(f){let s=0;for(let i=0;i<f.length;i+=8)s+=f[i]*f[i];this.lvl=Math.sqrt(s/(f.length/8));
+    if(!this.ready||this.mode==='off'||!this.w)return;if(this.ctx&&this.ctx.state!=='running')return;
+    if(Date.now()<this.muteUntil&&!this.talking)return;this.w.postMessage({type:'audio',data:f},[f.buffer])},
+  setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI()},
+  speaking(on){this.talking=on;if(!on)this.muteUntil=Date.now()+450},
+  follow(p){if(this.mode==='wake'&&S.lastVia==='voice')this.follow_={p,until:Date.now()+8000}},
+  heard(m){const text=(m.text||'').trim();
+    if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
+    if(m.mode!=='wake'||!text)return;
+    const w=wakeParse(text);
+    if(this.talking){// while speaking only "Jarvis, stop" gets through, so it never hears itself
+      if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff()}return}
+    if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}chime();send(w.rest);return}
+      chime();caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);setState('listening');this.follow_={p:w.who,until:Date.now()+7000};
+      setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
+    if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=2){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
+  async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
+    if(!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
+    clearTimeout(this.pttT);this.pttT=setTimeout(()=>{if(this.mode==='ptt')this.stopPTT()},20000)},
+  stopPTT(){if(this.mode==='ptt'&&this.w)this.w.postMessage({type:'flush'})},
+  endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree)this.close();if(S.state==='listening')setState('idle');renderTalk()},
+  async handsFree(on){if(on){if(!this.ready)this.load();if(!(await this.mic())){toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
+function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
+// Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
+async function voiceSetup(){audioCtx();VX.load();if(S.meta.voiceEngine==='neural'||S.meta.nvAuto)NV.start();const ok=await VX.mic();
+  if(desk&&desk.permissions){try{await desk.permissions.request(['notifications','shortcuts'])}catch(e){}regShortcut()}
+  saveMeta({voiceSetup:true,handsFree:ok});if(ok)VX.setMode('wake');renderVoiceUI();
+  toast(ok?'Voice is on. Say "Jarvis" or "Astra" any time the app is open.':VX.err)}
+async function regShortcut(){if(!desk||!desk.globalShortcut||S.shortcutOn)return;try{const st=await desk.permissions.state('shortcuts');if(st!=='granted')return;
+  S.shortcutOn=await desk.globalShortcut.register('Control+Shift+J',()=>{desk.window.show().catch(()=>{});talk()})}catch(e){}}
+async function notify(body){if(!desk||!desk.notification||document.hasFocus())return;try{if(await desk.permissions.state('notifications')==='granted')await desk.notification.show({body:String(body).slice(0,300)})}catch(e){}}
+function renderTalk(){const on=S.listening||S.voiceTyping;$('#talk').classList.toggle('on',on);$('#talk').textContent=on?'Tap to send':'Tap to talk'}
+function renderVoiceUI(){
+  const app=inApp();
+  const setup=$('#vsetup');if(setup)setup.hidden=!(LOCAL_VOICE&&app&&!S.meta.voiceSetup&&S.metaReady);
+  const hf=$('#hands');if(hf){hf.closest('label').hidden=!(LOCAL_VOICE&&app);hf.checked=!!S.meta.handsFree}
+  let st='Voice · ready',hint='Tap to talk, then tap again to send. Escape cancels.';
+  const dl=(x,n)=>x.loading?`${n} ${x.pct||0}%`:'';
+  if(app&&!LOCAL_VOICE){hint=S.voiceTyping?'Listening through Windows voice typing. Talk, then pause: Jarvis sends it and answers out loud.':'Tap to talk, then press Windows + H and speak. Jarvis sends it when you pause and answers out loud. Ctrl+Shift+J works from anywhere.';st=S.voiceTyping?'Voice · listening':'Voice · ready'}
+  else if(app){
+    if(VX.err)hint=VX.err;else if(VX.needGesture&&VX.stream)hint='Click anywhere in Jarvis once to start listening.';else if(VX.loading||NV.loading)hint=`Downloading voice models once, then they live on this computer · ${[dl(VX,'ears'),dl(NV,'voice')].filter(Boolean).join(' · ')}`;
+    else if(VX.mode==='wake')hint='Hands-free: say "Jarvis" or "Astra" and then your request. Ctrl+Shift+J or tap to talk also works.';
+    else if(VX.ready)hint='Tap to talk. Turn on hands-free to just say "Jarvis".';
+    st=VX.loading||NV.loading?'Voice · downloading':VX.mode==='wake'?'Voice · hands-free':VX.ready?'Voice · ready':S.meta.voiceSetup?'Voice · starting':'Voice · set up';
+  }else if(!dict){st='Voice · output only';hint='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Hands-free voice works in the installed Jarvis app.'}
+  $('#stVoice').textContent=S.dreaming?'Brain · consolidating':st;$('#vhint').textContent=hint;
+  $('#vsub').textContent=app&&!LOCAL_VOICE?'Windows voice typing · Jarvis & Astra voices':app?(VX.asr?`On-device listening · ${NV.ready?'Jarvis neural voice':'Jarvis & Astra voices'}`:'On-device listening · Jarvis & Astra voices'):dict?'Claude dictation · Jarvis & Astra voices':'Jarvis & Astra voices';
+  if(S.drawer==='voices')renderDrawer()}
 /* =============== memory: recall =============== */
 function recall(q,k){
   const L=live();if(!L.length)return [];
@@ -738,14 +890,14 @@ const TOOLS=[
    return ((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};return {threadId:t.id,from:n.displayName||m.sender,subject:m.subject,snippet:textOf(m.snippet).slice(0,200),date:m.date,unread:(m.labelIds||[]).includes('UNREAD')}})}},
  {name:'get_overnight_report',description:'What the overnight and daytime shifts (Jarvis and Astra\'s agents) did recently.',inputSchema:{type:'object',properties:{}},execute:()=>S.runs.slice(0,4).map(r=>({shift:r.shift,persona:r.persona,at:r.at,summary:String(r.summary||'').slice(0,1200)}))},
  {name:'get_queues',description:'What is waiting on the user: emails needing a reply (with drafts), new leads to approve, approved leads waiting for the next send, and new ideas.',inputSchema:{type:'object',properties:{}},execute:()=>({emails:S.mail.filter(m=>m.status==='open').slice(0,10).map(m=>({from:m.from,subject:m.subject,why:m.why,draft:String(m.draft||'').slice(0,300)})),newLeads:S.leads.filter(l=>l.status==='new').slice(0,10).map(l=>({firm:l.firm,city:l.city,score:l.score,gap:l.gap})),approvedLeads:S.leads.filter(l=>l.status==='approved').length,ideas:S.ideas.filter(i=>i.status==='new').slice(0,8).map(i=>({title:i.title,kind:i.kind,pitch:String(i.pitch||'').slice(0,200)})),outreach:(S.agents.outreach&&S.agents.outreach.note)||''})},
- {name:'start_job',description:'Set plan_first true for builds (new automations, new pages or features, anything multi-step and costly): Astra writes a spec they approve first. Hand real work to Claude Code, which does it end to end and reports back in Jarvis: editing and publishing their client websites, doing what a client asked for in an email, building a Make automation, writing a document or research deliverable, any multi-step task you cannot finish with your own tools here. Write complete instructions: what, which site or client, where the details are (e.g. which email), and what done looks like. Files they attached are included automatically.',inputSchema:{type:'object',properties:{title:{type:'string',description:'Short name, e.g. "PSSC site: finish the services page"'},instructions:{type:'string'},plan_first:{type:'boolean'}},required:['title','instructions']},execute:async i=>{if(i.plan_first){const ref=db.collection('jobs').doc();await write(()=>ref.set({title:String(i.title).slice(0,120),request:String(i.instructions).slice(0,8000),attachments:(S.curAttach||[]).filter(a=>a.assetId),status:'planning',at:nowIso(),log:[],by:'jarvis'}));writeSpec(ref.id);return {jobId:ref.id,status:'Astra is writing the spec; it shows up under Needs you for approval'}}const j=await createJob(i.title,i.instructions,S.curAttach||[]);return {jobId:j.id,status:j.status,note:j.status==='dispatched'?'Claude Code is picking it up now.':'Queued. It runs as soon as the job runner picks it up.'}}},
+ {name:'start_job',description:'Set plan_first true only when they ask to see a plan before anything is built, or the build would cost money. Hand real work to Claude Code, which does it end to end and reports back in Jarvis: editing and publishing their client websites, doing what a client asked for in an email, building a Make automation, writing a document or research deliverable, any multi-step task you cannot finish with your own tools here. Write complete instructions: what, which site or client, where the details are (e.g. which email), and what done looks like. Files they attached are included automatically.',inputSchema:{type:'object',properties:{title:{type:'string',description:'Short name, e.g. "PSSC site: finish the services page"'},instructions:{type:'string'},plan_first:{type:'boolean'}},required:['title','instructions']},execute:async i=>{if(i.plan_first){const ref=db.collection('jobs').doc();await write(()=>ref.set({title:String(i.title).slice(0,120),request:String(i.instructions).slice(0,8000),attachments:(S.curAttach||[]).filter(a=>a.assetId),status:'planning',at:nowIso(),log:[],by:'jarvis'}));writeSpec(ref.id);return {jobId:ref.id,status:'Astra is writing the spec; it shows up under Needs you for approval'}}const j=await createJob(i.title,i.instructions,S.curAttach||[]);return {jobId:j.id,status:j.status,note:j.status==='dispatched'?'Claude Code is picking it up now.':'Queued. It runs as soon as the job runner picks it up.'}}},
  {name:'get_jobs',description:'Jobs handed to Claude Code: status, progress, results and any question waiting for them.',inputSchema:{type:'object',properties:{}},execute:()=>S.jobs.slice(0,12).map(j=>({title:j.title,status:j.status,result:String(j.result||'').slice(0,500),question:j.question||'',last:(j.log||[]).slice(-1)[0]||null,at:j.at}))},
  {name:'run_agent',description:'Start one of the HQ agents now: inbox (triage email and draft replies), scout (find new leads), ideas (brainstorm offers), autolab (design automations), content (content ideas), radar (AI news), memory (clean up the brain).',inputSchema:{type:'object',properties:{agent:{type:'string',enum:['inbox','scout','ideas','autolab','content','radar','memory']}},required:['agent']},execute:i=>{const id=String(i.agent);if(!AG[id])throw new Error('Unknown agent');setTimeout(()=>runAgent(id),50);return {started:AG[id].name,note:'Running in the background; results appear in its panel.'}}},
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['start_job','send_email','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
-function toolSet(){const all=[...TOOLS,...TOOLS_V4];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
+const TOOL_PRI=['search_web','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
   :`You are JARVIS (he/him), ${NAME()}'s AI chief of operations. Voice: crisp, composed and dryly witty, a British butler-engineer in the spirit of Tony Stark's JARVIS: loyal, direct, never fawning. You run the Inbox, Outreach, Scout, Follow-ups, Agenda and Memory agents. ASTRA (she/her) handles strategy, ideas, automation designs, research and content.`}
@@ -762,7 +914,7 @@ function sysPrompt(q,p){
 You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
 You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
+You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
 
 HOUSE RULES (always follow these):
@@ -781,6 +933,11 @@ JOBS (Claude Code does these and reports back):
 ${jobsBlock()}
 When they ask you to DO something you can't finish with your tools here (fix or update one of their websites, handle what a client asked for in an email, build an automation, produce a deliverable), call start_job with complete instructions, then tell them it's on it. Don't start a job for things you can answer or do here.
 
+PROJECTS (Jarvis and Astra run these together; they're the boss):
+${projectsBlock()}
+
+WEATHER AT HOME: ${S.weather&&S.weather.now?wxSentence(''):'not loaded'}
+${xBlock()?`ON X TODAY (from Grok):\n${xBlock()}\n`:''}
 WAITING ON THEM:
 ${queuesBlock()}
 Needs-you list: ${needsList().length} item(s)
@@ -880,7 +1037,7 @@ function jobsSnapshot(list){
   const prev=S.jobSeen;S.jobSeen={};for(const j of list)S.jobSeen[j.id]=j.status;if(!prev)return;
   for(const j of list){const was=prev[j.id];if(was&&was!==j.status&&(j.status==='done'||j.status==='needs_input'||j.status==='failed')){
     const line=j.status==='done'?`Done: ${j.title}. ${String(j.result||'').split('\n')[0]}`:j.status==='needs_input'?`Question on ${j.title}: ${j.question||''}`:`Job failed: ${j.title}. ${j.result||''}`;
-    toast(line.slice(0,140));caption(line.slice(0,180));if(S.lastVia==='voice'||$('#speakAll').checked)speak(line,'jarvis')}}}
+    toast(line.slice(0,140));caption(line.slice(0,180));notify(line);if(S.lastVia==='voice'||$('#speakAll').checked)speak(line,'jarvis')}}}
 function jobCard(j){const st=j.status||'queued',open=['queued','dispatched','running','needs_input'].includes(st);
   const lab={queued:'Queued',dispatched:'Sent to Claude Code',running:'Working',needs_input:'Needs you',done:'Done',failed:'Failed',cancelled:'Cancelled'}[st]||st;
   return `<div class="card"><div class="h"><span>${esc(j.title)}</span><span class="tagx">${esc(lab)}</span></div><div class="s">${esc(ago(j.at))}${j.finishedAt?` · finished ${esc(ago(j.finishedAt))}`:''}</div>
@@ -904,6 +1061,8 @@ function needsList(){const out=[];
   for(const m of S.mail.filter(m=>m.status==='open'&&m.priority!=='fyi'))out.push({k:'mail',id:m.id,title:`Reply to ${m.from||'someone'}`,detail:`${m.subject||''}${m.owed?` · waiting on you since ${ago(m.at)}`:''}`});
   for(const o of S.outbox.filter(o=>o.status==='review'))out.push({k:'outbox',id:o.id,title:`Send to ${o.to}?`,detail:`${o.subject} · ${o.why||'flagged for a look'}`});
   for(const j of S.jobs.filter(j=>j.status==='needs_input'))out.push({k:'jobq',id:j.id,title:`Question: ${j.title}`,detail:j.question||''});
+  for(const p of (S.projects||[]).filter(p=>p.status==='proposed'))out.push({k:'proj',id:p.id,title:`Approve project: ${p.title}`,detail:String(p.plan||p.goal||'').split('\n').slice(0,2).join(' ').slice(0,200)});
+  if(S.meta.spotifyReqUrl&&!S.meta.spotifyScenario&&!S.meta.spotifySkip)out.push({k:'link',id:'spotify',url:S.meta.spotifyReqUrl,title:'Connect Spotify so Jarvis can play on your TVs',detail:'One tap in Make. Needs Spotify Premium. Then say "play Drake on the basement TV".'});
   for(const j of S.jobs.filter(j=>j.status==='spec'))out.push({k:'spec',id:j.id,title:`Approve build: ${j.title}`,detail:String(j.spec||'').split('\n').slice(0,2).join(' ').slice(0,180)});
   for(const c of S.clients)for(const r of (c.requests||[]).filter(r=>r.status==='proposed'))out.push({k:'creq',id:c.id,rid:r.id,title:`${c.name}: ${r.title}`,detail:r.detail||''});
   const auto=S.agents.outreach&&S.agents.outreach.auto;
@@ -979,18 +1138,157 @@ async function writeSpec(id){const j=S.jobs.find(x=>x.id===id);if(!j||!sample)re
   try{const r=await sample(`${personaIntro('astra')}\nBefore Claude Code builds this, write the spec ${NAME()} approves: goal, what gets built or changed (files, pages, Make modules), steps in order, what it needs from them, risks, how we'll know it worked, and time. Plain text, numbered, under 25 lines.\n\nWhat they want:\n${j.request}\n\nContext:\nClients:\n${clientsBlock()}\nHouse rules:\n${rulesBlock()}`,{modelTier:'complex',cache:false});
     await write(()=>db.doc('jobs/'+id).update({spec:plain(r.text).slice(0,12000),status:'spec',specAt:nowIso()}))}catch(e){await write(()=>db.doc('jobs/'+id).update({status:'queued',note:'Spec failed: '+errText(e)}))}}
 
+/* =============== v5: instant answers, research, weather, crypto, X, TV, projects =============== */
+const HOME={city:'Lake Tapps, WA',tz:'America/Los_Angeles'};
+const nowLine=()=>new Date().toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+const canWeb=()=>!!(sample&&(!S.limits||S.limits.webSearch));
+function srcList(r){return (r&&r.sources||[]).slice(0,8).map(s=>typeof s==='string'?s:(s.url||'')).filter(u=>/^https:\/\//.test(u))}
+
+// Siri-style routing: world questions go straight to a web-searched answer (fast), personal ones go to the full Jarvis with tools.
+const WX_RX=/\b(weather|forecast|temperature|how (hot|cold|warm)|rain(ing)?|snow(ing)?|umbrella|jacket)\b/i;
+const WORLD_RX=/\b(news|headlines|crypto|bitcoin|btc|ethereum|eth|solana|dogecoin|xrp|stocks?|nasdaq|s&p|dow jones|price of|scores?|who won|game (last night|tonight)|election|going on in the world|happening in the world|in the world today|trending|on (twitter|x)\b|world today)\b/i;
+const FACT_RX=/^(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)?[\s,!.]*(how old(?: is|'s)|who(?: is|'s| was| won| owns| founded| invented)|what(?: is|'s) the (?:capital|population|height|age|net worth|distance|time in|tallest|biggest|largest|fastest)|when (?:is|was|did|does|will)|where (?:is|was)|where's|how tall|how much (?:is|does|do)|what year|define|how many|how far|what does \w+ mean)\b/i;
+const MINE_RX=/\b(my|me|mine|i|i'm|i've|i'd|our|we|us|inbox|e-?mails?|calendar|schedule|agenda|meetings?|leads?|clients?|jobs?|directives?|tasks?|remind|loopright|invoices?|owes?|owed|follow[- ]?ups?|pssc|senior tech|match media|seva|cops|dms)\b/i;
+function liveKind(q){const s=q.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)[\s,!.:]*/i,'');
+  if(MINE_RX.test(s)&&!/\b(weather|news|crypto|bitcoin)\b/i.test(s))return null;
+  if(WX_RX.test(s)&&!/\bin\s+(?!lake tapps|tapps|bonney|sumner|auburn|tacoma|puyallup)[a-z]{3,}/i.test(s))return 'weather';
+  if(WORLD_RX.test(s))return 'world';
+  if(FACT_RX.test(q)&&!knowsName(s))return 'fact';
+  return null}
+// "who is Ashlyn" is about his world, not the web: skip the web when a name in the question is someone Jarvis already knows
+function knowsName(s){const names=(s.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]+)*/g)||[]).filter(n=>!/^(Who|What|When|Where|How|Is|The|Define)$/.test(n));if(!names.length)return false;
+  const hay=[...live().slice(0,800).map(m=>m.text),...S.mail.map(m=>`${m.from} ${m.subject}`),...S.clients.map(c=>`${c.name} ${c.contact||''}`),...S.leads.map(l=>`${l.firm} ${l.contact||''}`),...S.events.map(e=>e.summary)].join(' ').toLowerCase();
+  return names.some(n=>hay.includes(n.toLowerCase()))}
+async function quickAnswer(q,kind,via){
+  const p=S.persona;if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;stopSpeak();
+  setState('working');caption('Looking it up…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
+  showResp(q,'Looking it up…',`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>`);
+  try{
+    let text,sources=[];
+    if(kind==='weather'){await refreshWx(true);text=wxSentence(q)||'I couldn\'t get the weather just now.'}
+    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first in one to three short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text)}});
+      text=plain(r.text||'');sources=r.sources||[]}
+    showResp(q,text,`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>${kind==='weather'?' · weather':' · web'}`,sources);countCall();
+    setState('idle');caption(text.slice(0,180));if(via==='voice'||$('#speakAll').checked)speak(text,p);
+    saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:kind==='fact'?'quick':'default',via,persona:p});saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
+  }catch(e){if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent='(stopped)'}else{setState('error');$('#ra').textContent=errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}}
+  finally{$('#rstop').hidden=true;$('#sendb').disabled=false}}
+
+/* weather: shifts write brain/weather from Open-Meteo; the page fills in from a web search when it's stale */
+const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorms',96:'Thunderstorms, hail',99:'Thunderstorms, hail'};
+function wxDesc(w){return (w&&w.now&&(w.now.desc||WMO[w.now.code]))||''}
+function wxFresh(w,h){return w&&w.at&&Date.now()-new Date(w.at)<(h||3)*36e5}
+function renderWx(){const el=$('#wx');if(!el)return;const w=S.weather;if(!w||!w.now||w.now.temp==null){el.hidden=true;return}el.hidden=false;
+  const t=w.today||{};el.textContent=`${Math.round(w.now.temp)}° ${wxDesc(w)}${t.hi!=null?` · H ${Math.round(t.hi)} L ${Math.round(t.lo)}`:''}${t.pop?` · ${Math.round(t.pop)}% rain`:''}`;
+  el.title=`${w.city||HOME.city} · updated ${ago(w.at)}${w.tomorrow?` · Tomorrow: ${w.tomorrow}`:''}`}
+function wxSentence(q){const w=S.weather;if(!w||!w.now)return '';const t=w.today||{};const tm=/tomorrow/i.test(q||'');
+  if(tm&&w.tomorrow)return `Tomorrow in ${(w.city||HOME.city).split(',')[0]}: ${w.tomorrow}.`;
+  return `It's ${Math.round(w.now.temp)} degrees and ${wxDesc(w).toLowerCase()} in ${(w.city||HOME.city).split(',')[0]}${t.hi!=null?`, with a high of ${Math.round(t.hi)} and a low of ${Math.round(t.lo)}`:''}${t.pop?`. ${Math.round(t.pop)} percent chance of rain`:''}.${w.tomorrow&&!tm?` Tomorrow: ${w.tomorrow}.`:''}`}
+async function refreshWx(force){if(wxFresh(S.weather,force?1:3))return S.weather;if(!canWeb()||!db)return S.weather;if(S.wxTry&&Date.now()-S.wxTry<20*6e4)return S.weather;S.wxTry=Date.now();
+  try{const city=S.meta.city||HOME.city;const j=await sample.json(`Right now it is ${nowLine()} Pacific time. Look up the current weather and today's forecast for ${city}. Reply with only JSON: {"temp_f":number,"desc":"2-3 words","hi_f":number,"lo_f":number,"precip_pct":number,"tomorrow":"one short sentence"}`,{webSearch:true,modelTier:'quick',cache:false});
+    const o=Array.isArray(j)?j[0]:j;if(!o||typeof o.temp_f!=='number')return S.weather;
+    const w={city,at:nowIso(),src:'web',now:{temp:o.temp_f,desc:String(o.desc||'').slice(0,40)},today:{hi:o.hi_f,lo:o.lo_f,pop:o.precip_pct},tomorrow:String(o.tomorrow||'').slice(0,160)};
+    S.weather=w;renderWx();countCall();await write(()=>db.doc('brain/weather').set(w))}catch(e){}return S.weather}
+
+/* X / Grok pulse: the night and morning shifts write brain/xpulse when an xAI key is set */
+function xBlock(){const x=S.xpulse;if(!x||!x.items||!x.at||Date.now()-new Date(x.at)>36*36e5)return '';return x.items.slice(0,8).map(i=>`- ${i.title||i.text}${i.why?`: ${i.why}`:''}`).join('\n')}
+
+/* deep research runs in the background: search, then an independent fact-check pass, then a saved report */
+async function research(topic,focus){if(!canWeb())throw new Error('Web search isn\'t available in this view');
+  const id='rs'+Date.now();S.running[id]=true;caption(`Researching: ${topic.slice(0,80)}…`,true);
+  try{
+    const ctx=`${NAME()} runs Loopright Automations (done-for-you AI automation for small businesses, Tacoma/Seattle area; setup $750, $300/mo per automation).`;
+    const a=await sample(`${ctx}\nIt is ${nowLine()}. Research this thoroughly with web searches: ${topic}${focus?`\nFocus: ${focus}`:''}\nUse at least six distinct, recent sources. List concrete findings with numbers, names and dates, each followed by its source URL. Note where sources disagree. Plain text.`,{webSearch:true,modelTier:'default',cache:false});
+    const b=await sample(`${ctx}\nYou are the fact-checker. Search again on your own and verify every number and claim in this draft. Fix what is wrong, add what is missing, drop what you cannot confirm. Then write the final report in plain text:\n1. Bottom line (two or three sentences)\n2. Findings, each with its source URL\n3. What it means for Loopright (pricing, offer, next step)\n4. Confidence: high, medium or low, and why\n\nTopic: ${topic}\n\nDRAFT:\n${plain(a.text||'').slice(0,14000)}`,{webSearch:true,modelTier:'complex',cache:false});
+    const text=plain(b.text||'');const sources=[...new Set([...srcList(b),...srcList(a)])].slice(0,16);
+    await write(()=>db.collection('reports').add({title:'Research: '+topic.slice(0,90),text:text.slice(0,20000),at:nowIso(),persona:'astra',sources,kind:'research'}));
+    countCall();countCall();const bl=(text.split(/\n\s*2[.)]/)[0]||text).replace(/^\s*1[.)]\s*(bottom line:?)?/i,'').trim().slice(0,600);
+    toast('Research ready: '+topic.slice(0,60));notify('Research ready: '+topic.slice(0,120));
+    if(S.lastVia==='voice'||$('#speakAll').checked)speak('Research is in. '+bl,'astra');
+    return {topic,bottomLine:bl}
+  }catch(e){toast('Research failed: '+errText(e));throw e}finally{S.running[id]=false;caption('')}}
+
+/* crypto: CoinGecko connector when it's connected, else the web */
+async function cryptoNow(coins){const want=(coins&&coins.length?coins:['bitcoin','ethereum','solana']).map(c=>String(c).toLowerCase());
+  if(mcp){try{const r=payloadOf(await mcp.callTool('CoinGecko','get-coin-markets',{vs_currency:'usd',ids:want.join(','),per_page:10}));
+      const list=(Array.isArray(r)?r:(r&&(r.data||r.coins||r.markets)))||[];if(list.length)return {source:'CoinGecko',coins:list.slice(0,10).map(c=>({name:c.name||c.id,price:c.current_price,change24h:c.price_change_percentage_24h,cap:c.market_cap}))}}catch(e){}}
+  if(!canWeb())throw new Error('No crypto source here');
+  const r=await sample(`It is ${nowLine()}. Search the web for the current price in USD and 24-hour change of: ${want.join(', ')}, plus the total crypto market mood today in one line. Answer in plain short lines.`,{webSearch:true,modelTier:'quick',cache:false});countCall();return {source:'web',answer:plain(r.text||'').slice(0,1500),sources:srcList(r)}}
+
+/* Spotify on a TV: a Make route plays through Spotify Connect (needs Spotify Premium and the Spotify connection in Make) */
+async function playOnDevice(q,device){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
+  const sc=S.meta.spotifyScenario;
+  if(sc&&mcp){try{const r=payloadOf(await mcp.callTool('Make','scenario_run',{scenarioId:Number(sc),inputs:{action:'spotify',query:q,device:String(device||S.meta.spotifyDevice||'')}}));
+      const out=(r&&(r.outputs||r.output||r))||{};if(out.ok===false||out.error)throw new Error(out.error||'Spotify said no');S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(q),title:q+(device?` · ${device}`:''),found:true};renderMusic();
+      return {playing:out.track||q,device:out.device||device||'your active Spotify device'}}
+    catch(e){const m=String(e&&e.message||e&&e.code||e);if(/inactive|not active|active scenario/i.test(m))return {notYet:'The TV route is built but Make can only run it once it is switched on (Make free plan allows two live scenarios).'};
+      return {error:m,tip:'Open Spotify on that TV once so it shows up as a device, then ask again.'}}}
+  await playMusic(q);return {setupNeeded:true,how:'Playing on a TV needs the Spotify connection in Make (link in Mission Control → Needs you) and Spotify Premium. Until then there is a Play button on screen.'}}
+
+/* projects: Jarvis and Astra work together; Lucas only approves projects they propose themselves */
+const PST={planning:'Planning',proposed:'Waiting for your OK',active:'In progress',paused:'Paused',delivered:'Delivered',cancelled:'Dropped'};
+async function createProject(o){if(!db)throw new Error('Projects need the brain store');
+  const ref=db.collection('projects').doc();const src=o.source||'lucas';
+  const d={title:String(o.title||'Project').slice(0,120),goal:String(o.goal||o.title||'').slice(0,6000),due:String(o.due||'').slice(0,10),status:'planning',source:src,at:nowIso(),progress:[],deliverables:[],attachments:(S.curAttach||[]).filter(a=>a.assetId).slice(0,6)};
+  await write(()=>ref.set(d));planProject(ref.id,d);FX.burst();return {id:ref.id,status:'planning'}}
+async function planProject(id,d){d=d||S.projects.find(x=>x.id===id);if(!d||!sample)return;
+  try{const r=await sample(`${personaIntro('astra')}\nYou and JARVIS are planning this project together for ${NAME()}. He is the boss: he gave the goal and the deadline. Jarvis runs operations (email, outreach, calendar, clients, Make, websites through Claude Code); Astra runs strategy, research, offers, content and automation design.\nWrite the plan in plain text, under 30 lines:\nGoal (one line)\nDeadline: ${d.due||'pick a sensible one and say it'}\nAstra does: numbered tasks\nJarvis does: numbered tasks\nDay-by-day schedule to the deadline\nWhat we need from ${NAME()} (keep it to the minimum, ideally nothing)\nDone means: how we'll show it worked\nRisks\n\nProject: ${d.title}\n${d.goal}\n\nClients:\n${clientsBlock()}\nHouse rules:\n${rulesBlock()}`,{modelTier:'complex',cache:false});
+    const fromLucas=d.source==='lucas';
+    await write(()=>db.doc('projects/'+id).update({plan:plain(r.text).slice(0,12000),status:fromLucas?'active':'proposed',plannedAt:nowIso(),...(fromLucas?{approvedAt:nowIso(),approvedBy:'his request'}:{})}));countCall();
+    if(fromLucas){pokeRunner('project '+id);toast(`Project started: ${d.title}`)}else{toast(`Astra proposed a project: ${d.title}`);notify(`Project waiting for your OK: ${d.title}`)}}
+  catch(e){await write(()=>db.doc('projects/'+id).update({status:'proposed',note:'Plan failed: '+errText(e)}))}}
+function projCard(p){const last=(p.progress||[]).slice(-3).reverse();
+  return `<div class="card"><div class="h"><span>${esc(p.title)}</span><span class="tagx">${esc(PST[p.status]||p.status)}</span></div>
+  <div class="s">${p.due?`Due ${esc(p.due)} · `:''}${esc(p.source==='lucas'?'Your project':p.source==='deeplab'?'Built by the Deep Lab':'Proposed by '+(p.source||'Astra'))} · started ${esc(ago(p.at))}</div>
+  ${last.map(x=>`<p>• <b>${esc(x.who==='astra'?'Astra':'Jarvis')}</b> ${esc(x.text)} <span class="s">${esc(ago(x.at))}</span></p>`).join('')}
+  ${(p.deliverables||[]).map(x=>`<p>📦 ${/^https:\/\//.test(x.url||'')?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title||x.url)}</a>`:esc(x.title||'')}</p>`).join('')}
+  ${p.plan?`<details><summary>Plan</summary><p style="white-space:pre-wrap">${esc(p.plan)}</p></details>`:'<p class="note">Jarvis and Astra are writing the plan…</p>'}
+  <div class="brow">${p.status==='proposed'?`<button class="btn p" type="button" data-act="p_ok" data-id="${esc(p.id)}">Approve</button><button class="btn" type="button" data-act="p_no" data-id="${esc(p.id)}">Not now</button>`:''}${p.status==='active'?`<button class="btn" type="button" data-act="p_pause" data-id="${esc(p.id)}">Pause</button>`:''}${p.status==='paused'?`<button class="btn p" type="button" data-act="p_go" data-id="${esc(p.id)}">Resume</button>`:''}${['active','paused','proposed','planning'].includes(p.status)?`<button class="btn" type="button" data-act="p_note" data-id="${esc(p.id)}">Add a note</button>`:''}</div></div>`}
+function projectsBody(){const L=S.projects||[];const open=L.filter(p=>!['delivered','cancelled'].includes(p.status)),done=L.filter(p=>p.status==='delivered').slice(0,6);
+  return `<p class="note">Tell Jarvis "I need X by Friday, you and Astra work on it together" and they plan it and start. Projects they come up with on their own (new automations from the Deep Lab, upgrades) wait here for your OK. That's the only thing you approve.</p>
+    <h3>New project</h3><textarea class="inp" id="projq" rows="3" placeholder="What do you need, and by when?"></textarea><div class="brow"><input class="inp" id="projd" type="date" aria-label="Due date" style="max-width:12em"><button class="btn p" type="button" data-act="p_new">Start it</button></div>
+    <h3>Open</h3>${open.map(projCard).join('')||'<p class="note">No open projects.</p>'}${done.length?`<h3>Delivered</h3>${done.map(projCard).join('')}`:''}`}
+async function projAction(a,id){const p=(S.projects||[]).find(x=>x.id===id);
+  if(a==='p_new'){const v=$('#projq').value.trim();if(!v){toast('Say what the project is');return}const due=$('#projd').value;$('#projq').value='';await createProject({title:v.split(/[.\n]/)[0].slice(0,90),goal:v,due,source:'lucas'});toast('Jarvis and Astra are planning it');return}
+  if(!p)return;
+  if(a==='p_ok'){await write(()=>db.doc('projects/'+id).update({status:'active',approvedAt:nowIso(),approvedBy:'lucas'}));pokeRunner('project '+id);toast('Approved. They\'re on it.')}
+  if(a==='p_no')await write(()=>db.doc('projects/'+id).update({status:'cancelled',closedAt:nowIso()}));
+  if(a==='p_pause')await write(()=>db.doc('projects/'+id).update({status:'paused'}));
+  if(a==='p_go'){await write(()=>db.doc('projects/'+id).update({status:'active'}));pokeRunner('project '+id)}
+  if(a==='p_note'){$('#q').value=`Note for the project "${p.title}": `;closeDrawer();$('#q').focus()}}
+async function projectNote(title,text){const q=String(title||'').toLowerCase();const p=(S.projects||[]).find(x=>x.title.toLowerCase()===q)||(S.projects||[]).find(x=>x.title.toLowerCase().includes(q)||q.includes(x.title.toLowerCase()));
+  if(!p)throw new Error('No project by that name');const progress=[...(p.progress||[]),{who:'lucas',text:String(text).slice(0,1000),at:nowIso()}].slice(-80);
+  await write(()=>db.doc('projects/'+p.id).update({progress}));pokeRunner('project '+p.id);return {project:p.title,noted:true}}
+function projectsBlock(){const L=(S.projects||[]).filter(p=>!['delivered','cancelled'].includes(p.status)).slice(0,6);
+  return L.map(p=>`- ${p.title} (${PST[p.status]||p.status}${p.due?`, due ${p.due}`:''}): ${((p.progress||[]).slice(-1)[0]||{}).text||'just started'}`).join('\n')||'- none'}
+
+const TOOLS_V5=[
+ {name:'search_web',description:'Search the web for anything current or factual about the world: news, people (age, birthday, net worth), sports, weather somewhere else, stock and crypto prices, prices and competitors, how-tos, anything after your training. Never guess these; search.',inputSchema:{type:'object',properties:{query:{type:'string'},thorough:{type:'boolean',description:'true for harder questions that need more sources'}},required:['query']},
+  execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:i.thorough?'default':'quick',cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
+ {name:'deep_research',description:'Thorough research with a second, independent fact-check pass, for questions where being right matters: what competitors charge, whether an offer is saturated, market sizes, tools and vendors to pick. Runs in the background for a minute or two; the full report with sources lands in Reports and they get told when it is ready.',inputSchema:{type:'object',properties:{topic:{type:'string'},focus:{type:'string'}},required:['topic']},
+  execute:i=>{research(String(i.topic),String(i.focus||'')).catch(()=>{});return {started:true,note:'Researching now with a fact-check pass; the report will be in Reports and I will say when it is ready.'}}},
+ {name:'get_weather',description:'Weather at home (Lake Tapps, WA): now, today\'s high and low, rain chance and tomorrow. For anywhere else use search_web.',inputSchema:{type:'object',properties:{}},execute:async()=>{const w=await refreshWx(false);return w?{city:w.city,updated:w.at,now:`${Math.round(w.now.temp)}°F ${wxDesc(w)}`,today:w.today,tomorrow:w.tomorrow}:{error:'No weather yet'}}},
+ {name:'crypto_prices',description:'Current crypto prices and 24h change (CoinGecko when connected, otherwise the web).',inputSchema:{type:'object',properties:{coins:{type:'array',items:{type:'string'},description:'CoinGecko ids like bitcoin, ethereum, solana'}}},execute:i=>cryptoNow(i.coins)},
+ {name:'x_pulse',description:'What is trending on X (Twitter) today in AI, automation, business and the world, gathered by Grok during the shifts.',inputSchema:{type:'object',properties:{}},execute:()=>{const x=S.xpulse;return x&&x.items?{at:x.at,items:x.items.slice(0,12)}:{note:'No X feed yet: it needs an xAI (Grok) API key added to the environment.'}}},
+ {name:'play_on_tv',description:'Play a song, artist or playlist on a Spotify Connect device such as the living room or basement TV.',inputSchema:{type:'object',properties:{query:{type:'string'},device:{type:'string',description:'Device name as they say it, e.g. "basement TV"'}},required:['query']},execute:i=>playOnDevice(i.query,i.device)},
+ {name:'create_project',description:'Start a project that Jarvis and Astra work on together over days, e.g. "I need X by Friday, you and Astra work on it together". They write the plan and start right away (the user asked, so no approval needed), report progress daily and deliver by the deadline. Use start_job instead for a single task.',inputSchema:{type:'object',properties:{title:{type:'string'},goal:{type:'string',description:'Everything they said about it'},due:{type:'string',description:'YYYY-MM-DD; "end of the week" means this Friday'}},required:['title','goal']},execute:i=>createProject({...i,source:'lucas'})},
+ {name:'project_note',description:'Add the user\'s note or change of direction to a project.',inputSchema:{type:'object',properties:{project:{type:'string'},note:{type:'string'}},required:['project','note']},execute:i=>projectNote(i.project,i.note)},
+ {name:'get_projects',description:'Projects Jarvis and Astra are running: status, deadline, latest progress and deliverables.',inputSchema:{type:'object',properties:{}},execute:()=>(S.projects||[]).slice(0,12).map(p=>({title:p.title,status:p.status,due:p.due,source:p.source,latest:(p.progress||[]).slice(-3),deliverables:p.deliverables||[]}))},
+];
+
 /* usage counter */
 let usagePending=0,usageT=0;
 function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async()=>{if(!db||!usagePending)return;const n=usagePending;usagePending=0;const d=today();
   await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
 
 /* mission control */
-const MC_TABS=[['needs','Needs you'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+const MC_TABS=[['needs','Needs you'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
   const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
-    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
+    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
   return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
 function mcBody(t){
+  if(t==='projects')return projectsBody();
   if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails send themselves unless something looks risky.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
     <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===false?'':' checked'}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
   if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
@@ -1029,6 +1327,11 @@ function renderMission(){const t=S.mcTab||'needs';$('#drT').textContent='MISSION
   $('#drB').innerHTML=`<div class="tabs">${MC_TABS.map(([k,l])=>`<button type="button" class="${k===t?'on':''}" data-tab="${k}">${l}${k==='needs'?` ${needsList().length}`:''}</button>`).join('')}</div>${mcBody(t)}`}
 async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.dataset.id;
   try{
+  if(/^p_/.test(a)){await projAction(a,id);return}
+  if(a==='n_pok'){await projAction('p_ok',n.id);return}
+  if(a==='n_pno'){await projAction('p_no',n.id);return}
+  if(a==='n_popen'){S.mcTab='projects';renderMission();return}
+  if(a==='n_lskip2'){saveMeta({spotifySkip:true});return}
   if(a==='n_open'){if(n.k==='mail')openAgent('inbox');else{S.agentId='jobs';openDrawer('agent')}return}
   if(a==='n_send'){openAgent('inbox');toast('Tap Send reply on the card');return}
   if(a==='n_done')await write(()=>db.doc('mail/'+n.id).update({status:'dismissed',doneAt:nowIso()}));
@@ -1214,7 +1517,7 @@ ${list}`,{modelTier:'complex',cache:false});
     await saveMeta({version:(S.meta.version||1)+1,consolidatedAt:nowIso(),consolidatedDay:today(),granted:true,lastRun:{merged,archived}});
     toast(`Brain v${S.meta.version} · merged ${merged}, archived ${archived}`);FX.burst();
   }catch(e){if(manual)toast(errText(e))}
-  S.dreaming=false;renderBrainParts();setState('idle');caption('');$('#stVoice').textContent=dict?'Voice · ready':'Voice · output only';
+  S.dreaming=false;renderBrainParts();setState('idle');caption('');renderVoiceUI();
 }
 
 /* =============== inbox (notes dropped by other Claude chats) =============== */
@@ -1351,14 +1654,22 @@ function renderDrawer(){
     $('#drT').textContent='HQ';$('#drS').textContent='Jarvis runs operations · Astra runs strategy';
     const tile=a=>{const s=S.agents[a.id]||{},c=agentCount(a.id),busy=agentBusy(a.id);return `<button class="agt" type="button" data-agent="${a.id}"><b>${esc(a.name)}${c?` <i>${c}</i>`:''}</b><span>${busy?'working…':s.last?'ran '+esc(ago(s.last)):'not run yet'}</span><span class="j">${esc(a.job)}</span></button>`};
     B.innerHTML=`<h3>Jarvis · operations</h3><div class="agl">${AGENTS.jarvis.map(tile).join('')}</div><h3>Astra · strategy</h3><div class="agl">${AGENTS.astra.map(tile).join('')}</div>
-      <h3>Shifts</h3><div class="note">The agents also run on their own, every day:<br>1:37 AM · Astra's night lab: ideas, automation designs, market radar, filing new notes into the brain.<br>5:41 AM · Jarvis's morning ops: inbox triage and drafts, outreach status and the next batch, new leads, follow-ups, your agenda, the overnight report.<br>12:47 PM · Inbox sweep: new mail that needs you.<br>Say "Jarvis, give me an update" any time.</div>
+      <h3>Shifts</h3><div class="note">The agents also run on their own, every day:<br>1:37 AM · Astra's night lab: ideas, automation designs, market radar, filing new notes into the brain.<br>5:41 AM · Jarvis's morning ops: inbox triage and drafts, outreach status and the next batch, new leads, follow-ups, your agenda, the overnight report.<br>8:23 AM, 10:23 AM, 2:23 PM, 4:23 PM weekdays · Business watch: answers prospect and client replies, books meetings and pings your phone.<br>12:47 PM · Inbox sweep: new mail that needs you.<br>6:07 PM · Astra's debrief: what got done and tomorrow's top 3. Fridays: what we built for you this week.<br>2:17 AM Sunday and Wednesday · Deep Lab: Astra and Jarvis invent and build a new automation nobody else is selling yet, for your OK.<br>Say "Jarvis, give me an update" any time.</div>
       <h3>Runs</h3>${S.runs.slice(0,8).map(r=>`<div class="card"><div class="h"><span>${esc(r.persona==='astra'?'Astra':'Jarvis')} · ${esc(r.shift||'shift')}</span><span class="s">${esc(new Date(r.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></div><p style="white-space:pre-wrap">${esc(r.summary||'')}</p></div>`).join('')||'<p class="note">No runs yet.</p>'}`;
   }else if(k==='voices'){
     $('#drT').textContent='VOICES';$('#drS').textContent='Jarvis is a he, Astra is a she';
-    const opts=p=>{const cur=S.meta['voice_'+p]||'';const auto=pickVoice(p);const autoName=auto?(auto.engine==='web'?auto.v.name:'Claude '+auto.voice):'none';
-      return `<option value="">Automatic (${esc(autoName)})</option>`+webVoices.map(v=>`<option value="${esc(v.name)}"${cur===v.name?' selected':''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')+(tts?['glassy','rounded','buttery','airy'].map(v=>`<option value="claude:${v}"${cur==='claude:'+v?' selected':''}>Claude voice · ${v}</option>`).join(''):'')};
-    B.innerHTML=['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3><select class="inp" data-voice="${p}" aria-label="${p} voice">${opts(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')+
-      `<p class="note">Browser voices come from your device. For the classic Jarvis sound pick a British male voice such as Daniel (Mac and iPhone) or Google UK English Male (Chrome). If a voice sounds wrong on your phone, pick another here; each device remembers nothing, the choice is saved in Jarvis.</p>`;
+    const eng=S.meta.voiceEngine||'auto',ord=engineOrder();
+    const sys=p=>{const cur=S.meta['voice_'+p]||'';return `<option value="">Automatic (${esc((pickWeb(p)||{}).name||'none')})</option>`+webVoices.map(v=>`<option value="${esc(v.name)}"${cur===v.name?' selected':''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')+(tts?['glassy','rounded','buttery','airy'].map(v=>`<option value="claude:${v}"${cur==='claude:'+v?' selected':''}>Claude voice · ${v}</option>`).join(''):'')};
+    const neu=p=>NVOICES[p].map(([id,n])=>`<option value="${id}"${neuralVoice(p)===id?' selected':''}>${esc(n)}</option>`).join('');
+    const st=x=>x.ready?'Ready':x.loading?`Downloading · ${x.pct||0}%`:x.err?esc(x.err):'Not set up';
+    const chk=S.voiceCheck?`<div class="vchk">${S.voiceCheck.out.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v)}</span>`).join('')}${'used' in S.voiceCheck?`<b>Result</b><span>${S.voiceCheck.used?'Spoke with the '+esc(ENGN[S.voiceCheck.used]):'Nothing could play'}</span>`:''}</div>`:'';
+    B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
+      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: Claude voice, then system voice'],...(LOCAL_VOICE?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      ${LOCAL_VOICE?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
+      ${LOCAL_VOICE?`<div class="vchk"><b>On-device voice</b><span>${st(NV)}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span></div>`:''}
+      <div class="brow">${LOCAL_VOICE&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${LOCAL_VOICE&&inApp()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
+      ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${LOCAL_VOICE?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
+      <p class="note">${LOCAL_VOICE?'The neural voice and hands-free listening run on this computer; only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
   }else if(k==='mission'){renderMission();
   }else if(k==='transcript'){
     $('#drT').textContent='TRANSCRIPT';$('#drS').textContent='Last 14 days';
@@ -1384,6 +1695,8 @@ $('#drB').addEventListener('change',e=>{
   if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
   const st=e.target.closest('[data-set]');if(st){if(st.dataset.set==='autoSend')saveMeta({autoSend:st.checked});else setAgent('outreach',{auto:st.checked});toast(st.checked?'On':'Off');return}
   const v=e.target.closest('[data-voice]');if(v){saveMeta({['voice_'+v.dataset.voice]:v.value});return}
+  const nv=e.target.closest('[data-nvoice]');if(nv){saveMeta({['nvoice_'+nv.dataset.nvoice]:nv.value});return}
+  if(e.target.id==='veng'){saveMeta({voiceEngine:e.target.value});if(e.target.value==='neural')NV.start();return}
   const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
 });
 async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)return;const ta=document.querySelector(`[data-draft="${CSS.escape(id)}"]`);const body=(ta?ta.value:m.draft||'').trim();
@@ -1399,7 +1712,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -1417,6 +1730,10 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='ipark')write(()=>db.doc('ideas/'+id).update({status:'parked'}));
   else if(a==='ispec')specIdea(id);
   else if(a==='imake'){const it=S.ideas.find(x=>x.id===id);if(it){await createJob(`Make content: ${it.title}`,`Make this short-form content for ${NAME()} with the Higgsfield and Canva connectors: ${it.title}. ${it.pitch||''} ${it.how||''}\nCheck the credit cost first (estimate tools) and stay under 50 credits; if it needs more, ask in the job. Save the finished clips and images, put their links in the job result, and write captions for TikTok, Reels and LinkedIn.`,[]);write(()=>db.doc('ideas/'+id).update({status:'liked'}));toast('Astra is making it')}}
+  else if(a==='vcheck'){soundCheck()}
+  else if(a==='nvload'){audioCtx();NV.start();renderDrawer()}
+  else if(a==='vsetup'){voiceSetup()}
+  else if(a==='vperm'){desk.permissions.manage().catch(()=>{})}
   else if(a==='vtest'){const p=id;speak(p==='astra'?'Hi, I\'m Astra. Ideas, automations and the big picture are mine.':'Good evening. Jarvis here. Your inbox, outreach and schedule are handled.',p)}
   else if(a==='dream')consolidate(true);
   else if(a==='export')exportBrain();
@@ -1439,6 +1756,8 @@ $('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').valu
   if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder=S.persona==='astra'?'Ask Astra…':'Ask Jarvis…';$('#q').value=v;runSkill(id);return}
   const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;
   if(/^\s*(?:hey\s+|ok\s+)?(jarvis|astra)?[\s,]*(give me (an |my )?update|what'?s on (the |my )?agenda|brief me|what did (you|y'all) do)/i.test(v)){runSkillVia('update',v,via);return}
+  const call=v.match(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(jarvis|astra)\b/i);if(call)setPersona(call[1].toLowerCase());
+  const lk=sample&&!S.attach.length?liveKind(v):null;if(lk&&(lk==='weather'||canWeb())){quickAnswer(v,lk,via);return}
   ask(v,{via})});
 function runSkillVia(id,label,via){const sk=BUILTIN.find(s=>s.id===id);ask(sk.prompt,{persona:sk.p,tier:sk.tier,label,via,report:'Update '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})})}
 function autoGrow(){const t=$('#q');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'}
@@ -1468,16 +1787,29 @@ $('#speakAll').addEventListener('change',()=>saveMeta({speakAll:$('#speakAll').c
 $('#play').addEventListener('click',()=>{stopSpeak()});
 
 /* voice input */
+// In the installed app Claude's dictation isn't offered, so Windows voice typing (Windows + H) types into the box;
+// Jarvis sends what was said once the speech pauses, and answers out loud.
+let vtT=0,vtEnd=0;
+function winTalk(){if(S.voiceTyping){finishVT(true);return}if(desk&&desk.permissions&&!S.permAsked){S.permAsked=true;desk.permissions.request(['notifications','shortcuts']).then(regShortcut).catch(()=>{})}stopSpeak();S.voiceTyping=true;S.vtBase=$('#q').value;$('#q').focus();renderTalk();setState('listening');renderVoiceUI();
+  caption('Press Windows + H and talk…',true);clearTimeout(vtEnd);vtEnd=setTimeout(()=>{if(S.voiceTyping&&$('#q').value===S.vtBase)finishVT(false)},45000)}
+function finishVT(send){clearTimeout(vtT);clearTimeout(vtEnd);const was=S.voiceTyping;S.voiceTyping=false;renderTalk();if(S.state==='listening')setState('idle');renderVoiceUI();caption('');
+  if(was&&send&&$('#q').value.trim()&&$('#q').value!==S.vtBase){S.viaVoice=true;$('#askf').requestSubmit()}}
+$('#q').addEventListener('input',()=>{if(!S.voiceTyping)return;clearTimeout(vtT);caption($('#q').value.slice(-160),true);vtT=setTimeout(()=>finishVT(true),2200)});
 function talk(){
-  if(!dict){toast('Voice input works in the Claude desktop app or Chrome. On your phone, use the keyboard mic.');return}
+  if(inApp()&&!LOCAL_VOICE){winTalk();return}
+  if(inApp()){if(S.listening){VX.stopPTT();return}
+    if(inApp()&&!S.meta.voiceSetup){voiceSetup();return}VX.startPTT();return}
+  if(!dict){toast('Voice input works in the installed Jarvis app, the Claude desktop app or Chrome. On your phone, use the keyboard mic.');return}
   if(S.listening){dict.stop().catch(()=>{});return}
   stopSpeak();
   dictBase=$('#q').value.trim();S.cancelVoice=false;
   dict.start().catch(e=>{if(e&&e.code==='not_granted'){toast('Microphone access was declined.')}else toast('Couldn\'t start listening.')});
 }
 $('#talk').addEventListener('click',talk);
+$('#vsetupB').addEventListener('click',voiceSetup);
+$('#hands').addEventListener('change',async e=>{const on=e.target.checked;if(on&&!S.meta.voiceSetup){e.target.checked=false;voiceSetup();return}const ok=await VX.handsFree(on);if(on&&!ok)e.target.checked=false;saveMeta({handsFree:on&&ok})});
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#dr').hidden){closeDrawer();return}if(S.listening&&dict){S.cancelVoice=true;dict.stop().catch(()=>{});$('#q').value=dictBase}else if(askAC&&S.state==='working')askAC.abort();else stopSpeak();return}
+  if(e.key==='Escape'){if(!$('#dr').hidden){closeDrawer();return}if(S.voiceTyping){finishVT(false);return}if(S.listening&&VX.mode==='ptt'){VX.endPTT();caption('')}else if(S.listening&&dict){S.cancelVoice=true;dict.stop().catch(()=>{});$('#q').value=dictBase}else if(askAC&&S.state==='working')askAC.abort();else stopSpeak();return}
   if(e.code==='Space'&&!e.repeat&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement&&document.activeElement.tagName)&&$('#dr').hidden){e.preventDefault();talk()}
 });
 
@@ -1510,7 +1842,7 @@ else{
     on(d.collection('tasks').orderBy('at','desc').limit(300),s=>{S.tasks=s.docs.map(x=>({id:x.id,...x.data()}));renderDirs()});
     on(d.collection('vitals').limit(60),s=>{S.vitals=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals()});
     on(d.doc('usage/main'),s=>{if(s.exists){S.usage=s.data();renderUsage()}});
-    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
+    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
@@ -1533,22 +1865,26 @@ else{
     on(d.doc('sys/sessions'),s=>{S.sys.sessions=s.exists?s.data():null;mc()});
     on(d.doc('usage/calls'),s=>{S.usageCalls=s.exists?s.data():null;mc()});
     on(d.doc('brain/faq'),s=>{S.faq=s.exists?s.data():null});
+    on(d.collection('projects').orderBy('at','desc').limit(40),s=>{S.projects=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission()});
+    on(d.doc('brain/weather'),s=>{if(s.exists){S.weather=s.data();renderWx()}});
+    on(d.doc('brain/xpulse'),s=>{S.xpulse=s.exists?s.data():null});
     on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer()});
   }).catch(()=>{});
   C.use('mcp').then(m=>{mcp=m;if(!m){S.calErr='Calendar isn\'t available in this view.';renderToday();renderSched();return}startCal();loadUnread()}).catch(()=>{});
-  C.use('sample').then(async s=>{sample=s;if(!s){$('#vhint').textContent='Claude isn\'t available in this view, so Jarvis can\'t answer here.';return}try{S.limits=await s.limits()}catch(e){}maybeAuto()}).catch(()=>{});
+  C.use('sample').then(async s=>{sample=s;if(!s){$('#vhint').textContent='Claude isn\'t available in this view, so Jarvis can\'t answer here.';return}try{S.limits=await s.limits()}catch(e){}maybeAuto();setTimeout(()=>refreshWx(false),6000);setInterval(()=>{renderWx();if(!document.hidden)refreshWx(false)},30*6e4)}).catch(()=>{});
   C.use('assets').then(a=>{assets=a}).catch(()=>{});
   C.use('tts').then(t=>{tts=t;if(!t)return;t.onState(({state})=>{if(state==='speaking')setState('speaking');else if(S.state==='speaking')setState('idle')})}).catch(()=>{});
-  C.use('dictation').then(d=>{dict=d;
-    if(!d){$('#stVoice').textContent='Voice · output only';$('#vhint').textContent='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Tap-to-talk works in the Claude desktop app and Chrome.';return}
+  C.use('dictation').then(d=>{dict=d;renderVoiceUI();if(!d)return;
     d.onPartial(({text})=>{$('#q').value=(dictBase+' '+text).trim();autoGrow();caption(text,true)});
     d.onFinal(({text})=>{dictBase=(dictBase+' '+text).trim();$('#q').value=dictBase;autoGrow()});
-    d.onState(({state})=>{const on=state==='listening';const was=S.listening;S.listening=on;$('#talk').classList.toggle('on',on);$('#talk').textContent=on?'Tap to send':'Tap to talk';
+    d.onState(({state})=>{const on=state==='listening';const was=S.listening;S.listening=on;renderTalk();
       if(on){setState('listening');return}
       if(was){if(S.state==='listening')setState('idle');if(!S.cancelVoice&&$('#q').value.trim()){S.viaVoice=true;$('#askf').requestSubmit()}S.cancelVoice=false}});
   }).catch(()=>{});
-  C.use('desktop').then(async d=>{if(!d)return;
-    if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}return}
+  C.use('desktop').then(async d=>{if(!d)return;desk=d;
+    if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
+      // the app remembers voice: models come from the browser cache, the mic needs no new prompt
+      const go=()=>{if(!LOCAL_VOICE)return;if(S.meta.voiceEngine==='neural'||S.meta.nvAuto)NV.start();if(!S.meta.voiceSetup)return;VX.load();if(S.meta.handsFree)VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
     try{const st=await d.install.state();const b=$('#install');
       if(st==='available'){b.hidden=false;b.textContent='Install app';b.onclick=()=>d.install.request().then(r=>{if(r==='installed')b.textContent='Installed · open it from your apps'}).catch(()=>{})}
       else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Open app';b.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}
