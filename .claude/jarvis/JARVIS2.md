@@ -1,0 +1,69 @@
+# Jarvis 2.0: autonomous business operating system
+
+Lucas's brief (Dec 18, 2026): make Jarvis the command center for the automation business: find clients, run outreach,
+invent offers, manage clients and money, watch the automations, think ahead. **The design does not change**: same layout,
+colors, type, animations, components and personality. New features live inside the existing screens (Mission Control
+tabs, cards, buttons, the Voices drawer) and behind voice commands.
+
+## What Jarvis already is (inspected Dec 18)
+
+**Front end:** one installed desktop app (`index.html`, ~380 KB) running inside the Claude desktop app with full access.
+- Brain: Claude through `sample` (Sonnet by default, Opus selectable), with web search, images and about 60 tools.
+- Connectors through `mcp`: Gmail, Google Calendar, Drive, Docs, Zoho CRM/Books/Desk/Projects, Make, Apollo, Canva, Higgsfield, Zoom, Framer, Zapier, Spotify (search), CoinGecko.
+- On the PC, through PowerShell helpers: Spotify Web API (play on any device), LG TV (power, apps), volume, media keys, windows, screenshots + vision, dictation, timers and reminders.
+- Voice: on-device recognition (Moonshine), Kokoro British voice on the GPU, ElevenLabs or Fish Audio optional, wake words, tray icon.
+
+**Database** (the artifact's db; this is the persistent store):
+`mem` (memories), `brain/profile`, `rules`, `tasks` (directives), `ideas`, `leads`, `outbox`, `mail`, `clients` (+ requests),
+`invoices`, `ledger`, `projects`, `jobs`, `meetings`, `runs`, `agents/*`, `sys/health`, `sys/latency`, `turns`, `wire/latest`.
+
+**Back end:** scheduled Claude Code shifts that do the heavy work with real connectors and write to the db (`SHIFTS.md`):
+- night lab (1:37 AM)
+- morning ops (5:41 AM: inbox, outreach, lead scout, client radar, money, follow-ups)
+- midday sweep (12:47 PM)
+- business watch (weekdays 8:23, 10:23, 2:23, 4:23)
+- debrief (6:07 PM)
+- Deep Lab (Sun/Wed)
+- job runner (on demand)
+
+Sending goes through the Loopright Gmail (Make; free plan, 2 active scenarios).
+
+**Secrets:** API keys and tokens live only on the PC in `~/.jarvis-voice` (Spotify, ElevenLabs, Fish, LG TV) or in the connectors' own OAuth. Never in the page or the db.
+
+## What each part needs
+
+| Part | Already there | To add |
+|---|---|---|
+| 1 Lead gen + outreach | Scout 5–8 leads/day, `leads`, outbox, Make sender, reply watch | 20–30 researched leads/day with industry, contact, opportunity, value, status, last/next contact; dedupe; drafts with approve / edit / reject / schedule; follow-up sequences; unsubscribe + do-not-contact list; bounce tracking; analytics |
+| 2 Idea Engine | Night-lab ideas, Ideas tab | **Done in Phase 4:** 3 researched ideas/day with all 11 fields, 6 statuses, dedupe, launch package on approval |
+| 3 Business manager | `clients`, `invoices`, `ledger`, `projects`, `tasks` | MRR vs one-time, goals, pipeline value; "how is the business doing" and "what should I focus on" tools that read everything |
+| 4 Daily briefings | Morning ops + debrief runs, "give me an update" | The full morning briefing and end-of-day scorecard contents (leads, drafts, follow-ups, ideas, goal progress) |
+| 5 Client management | `clients` (sites, requests) | Onboarding profile, processes, opportunities, proposal, project plan, test/monitor, check-in schedule, a client dashboard tab |
+| 6 Automation monitoring | `sys/health` (Make errors, sites) | Incident history, Make execution scans, disconnected connections, unusual patterns, cause + suggested fix; never auto-fix production |
+| 7 Connectors + voice | Spotify, YouTube/TV apps, Gmail, Calendar, Drive | YouTube video on the TV, Sheets (needs a connector), Notion (connector not connected), smart home (needs a platform, e.g. SmartThings or Home Assistant) |
+| 8 Memory | `mem` + profile + nightly consolidation | Structured business memory: decisions, pricing, offers approved/rejected, lessons; fed into every recommendation |
+| 9 Proactive | Deep Lab, heads-ups | Pipeline slowdown, bottlenecks, upsells for clients, offer improvements, each with why + action |
+
+## Rules that apply to everything
+
+- **Approval before** sending any message, spending money, deleting data or changing production systems (his rule, Dec 18 evening).
+  Drafts and proposals are free to make.
+- **Never delete:** archive or set `rejected`. Never fabricate a contact or claim research that wasn't done.
+- **Email law (CAN-SPAM):** every cold email carries a real postal address and a working opt-out. Unsubscribes are honored at once and permanently. No contact after a "no".
+- **Data:** only public business contact info from the business's own site or permitted APIs (Apollo free tier, web search). Respect site terms and robots.
+
+## Order (each phase tested and shipped before the next)
+
+1. **Phase 4: Idea Engine.** Done Dec 18.
+2. **Phase 5: lead CRM and lead generation.** Structured leads, pipeline view, dedupe, daily 20–30 (morning shift).
+3. **Phase 6: outreach approval.** Drafts queue with approve/edit/reject/schedule, sequences, unsubscribe/DNC, bounces, analytics.
+4. **Phase 7: business manager and briefings.** Goals, MRR, pipeline value, focus advisor, morning briefing, end-of-day scorecard.
+5. **Phase 5b: client management.** Onboarding through proposal, plan, monitoring and check-ins.
+6. **Phase 8: integrations.** YouTube video on the TV, Sheets, Notion, smart home, as connectors allow.
+7. **Phase 9: monitoring and proactive intelligence.** Incidents, explanations, suggested fixes; proactive recommendations.
+
+## Needed from Lucas
+
+- **A postal address for the email footer** (CAN-SPAM). A PO box or virtual mailbox works.
+- **Monthly goals:** revenue, new clients, MRR.
+- **Optional connectors in claude.ai** for Parts 7 and 1: Notion, Google Sheets, HubSpot or another CRM, a smart-home hub.

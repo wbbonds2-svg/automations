@@ -1601,7 +1601,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','save_routine','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','get_ideas','set_idea_status','generate_ideas','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','save_routine','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1966,8 +1966,12 @@ function projectsBody(){const L=S.projects||[];const open=L.filter(p=>!['deliver
   return `<p class="note">Tell Jarvis "I need X by Friday, you and Astra work on it together" and they plan it and start. Projects they come up with on their own (new automations from the Deep Lab, upgrades) wait here for your OK. That's the only thing you approve.</p>
     <h3>New project</h3><textarea class="inp" id="projq" rows="3" placeholder="What do you need, and by when?"></textarea><div class="brow"><input class="inp" id="projd" type="date" aria-label="Due date" style="max-width:12em"><button class="btn p" type="button" data-act="p_new">Start it</button></div>
     <h3>Open</h3>${open.map(projCard).join('')||'<p class="note">No open projects.</p>'}${done.length?`<h3>Delivered</h3>${done.map(projCard).join('')}`:''}`}
-async function projAction(a,id){const p=(S.projects||[]).find(x=>x.id===id);
+async function projAction(a,id,b){const p=(S.projects||[]).find(x=>x.id===id);
   if(a==='p_idea'){const i=S.ideas.find(x=>x.id===id);if(!i)return;await createProject({title:i.title,goal:`${i.title}: ${i.pitch||''}`,source:'lucas'});await write(()=>db.doc('ideas/'+id).update({status:'project'}));toast('Jarvis and Astra are planning it');return}
+  if(a==='i_f'){S.ideaFilter=id;renderMission();return}
+  if(a==='i_st'){const r=await setIdeaStatus(id,b&&b.dataset.st);if(r.error)toast(r.error);else toast(`${r.idea}: ${r.status}`+(r.package?'. Building the launch package…':''));return}
+  if(a==='i_pkg'){buildIdeaPackage(id);renderMission();return}
+  if(a==='i_gen'){S.ideaGen=true;renderMission();try{const n=await generateIdeas(3);toast(n.length?`${n.length} new idea${n.length>1?'s':''} in the Idea Engine.`:'Nothing new that isn\'t a repeat. Try again later.')}catch(e){toast('Idea Engine: '+(e&&e.message||e))}finally{S.ideaGen=false;renderMission()}return}
   if(a==='p_iarch'){await write(()=>db.doc('ideas/'+id).update({status:'archived'}));return}
   if(a==='p_new'){const v=$('#projq').value.trim();if(!v){toast('Say what the project is');return}const due=$('#projd').value;$('#projq').value='';await createProject({title:v.split(/[.\n]/)[0].slice(0,90),goal:v,due,source:'lucas'});toast('Jarvis and Astra are planning it');return}
   if(!p)return;
@@ -1986,9 +1990,76 @@ async function saveIdea(i,source){const title=String(i&&i.title||'').trim().slic
   const t=new Set(toks(title));const dup=S.ideas.find(x=>{const u=new Set(toks(x.title||''));let k=0;for(const w of t)if(u.has(w))k++;return t.size&&k/Math.max(t.size,u.size)>.6});if(dup)return {exists:dup.title};
   const d={title,pitch:String(i.pitch||'').slice(0,600),kind:['business','offer','addon','automation','content','feature'].includes(i.kind)?i.kind:'business',status:'new',by:'lucas',source:source||'jarvis',at:nowIso()};
   await write(()=>db.collection('ideas').add(d));toast('Idea saved: '+title.slice(0,60));return {saved:title}}
-function ideasBody(){const mine=S.ideas.filter(i=>i.by==='lucas'&&i.status!=='archived'),lab=S.ideas.filter(i=>i.by!=='lucas'&&i.status!=='archived').slice(0,15);
+/* =============== Idea Engine: three researched automation business ideas a day ===============
+   ideas/<id> with source "idea-engine": {title, industry, problem, how, tools[], whyPay, setupFee, mrr, difficulty,
+   sell, whyNow, status: new|interested|approved|in_development|launched|rejected, day, package?, at, statusAt}.
+   The night shift adds three every day (SHIFTS.md → Idea Engine); "Generate 3 now" runs the same thing here.
+   Nothing is ever deleted: rejected ideas stay, filed under Rejected. */
+const IDEA_ST=[['new','New'],['interested','Interested'],['approved','Approved'],['in_development','In development'],['launched','Launched'],['rejected','Rejected']];
+const IDEA_LBL=Object.fromEntries(IDEA_ST);
+const engIdeas=()=>S.ideas.filter(i=>i.source==='idea-engine').sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+const ideaNorm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>3&&!/^(automation|automated|agent|assistant|system|business|service|small|with|that|for|and|the)$/.test(w));
+// too close to one we already have? (word overlap on name + industry)
+function ideaDup(t,ind){const a=new Set([...ideaNorm(t),...ideaNorm(ind)]);return S.ideas.some(i=>{const b=new Set([...ideaNorm(i.title),...ideaNorm(i.industry)]);if(!a.size||!b.size)return false;let k=0;for(const w of a)if(b.has(w))k++;return k/Math.min(a.size,b.size)>=.6})}
+async function generateIdeas(n){if(!sample||!db)throw new Error('Needs Claude and the brain.');n=Math.max(1,Math.min(5,n||3));
+  const past=S.ideas.slice(0,150).map(i=>`- ${i.title}${i.industry?' ('+i.industry+')':''}${i.status==='rejected'?' [rejected]':''}`).join('\n');
+  const offers=S.ideas.filter(i=>/approved|in_development|launched/.test(i.status||'')).map(i=>i.title).join('; ')||'none yet';
+  const prof=(S.profile&&S.profile.text||'').slice(0,1500);
+  const j=await sample.json(`You are the Idea Engine for ${NAME()}'s AI automation agency, Loopright Automations (solo founder, Lake Tapps WA; sells done-for-you automations to small businesses).
+It is ${nowLine()} Pacific time. Use web search to ground each idea in something real and current: an industry drowning in repetitive admin, an expensive manual process, a new AI capability or tool released recently, an underserved niche, or a gap competitors handle badly.
+Produce ${n} NEW automation business ideas that could become a flagship offer with monthly recurring revenue. Not generic ("AI chatbot for businesses" is useless): each names a specific industry, a specific painful process, and a concrete workflow.
+Founder profile:\n${prof||'(none)'}\nOffers he has approved or launched: ${offers}
+Already in his idea list (do NOT repeat or lightly reword any of these, including rejected ones):\n${past||'- none'}
+Reply with only JSON: an array of ${n} objects with exactly these keys:
+{"title": short memorable name, "industry": target industry, "problem": the exact problem in 1-2 sentences with numbers if known, "how": how the automation works step by step in 2-4 sentences, "tools": array of tools/APIs/integrations, "whyPay": why a business would pay, "setupFee": e.g. "$1,500-2,500", "mrr": e.g. "$300-500/mo", "difficulty": "easy"|"medium"|"hard" with a few words why, "sell": how to sell it (who to target, the hook, the channel), "whyNow": why this opportunity is interesting now, citing what you found}`,{webSearch:true,modelTier:'complex',cache:false});
+  const arr=(Array.isArray(j)?j:j&&j.ideas||[]).filter(x=>x&&x.title);const saved=[];
+  for(const x of arr){if(ideaDup(x.title,x.industry))continue;const id='eng-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
+    const doc={title:String(x.title).slice(0,90),industry:String(x.industry||'').slice(0,80),problem:String(x.problem||'').slice(0,600),how:String(x.how||'').slice(0,900),tools:(Array.isArray(x.tools)?x.tools:String(x.tools||'').split(/,\s*/)).map(String).slice(0,12),
+      whyPay:String(x.whyPay||'').slice(0,500),setupFee:String(x.setupFee||'').slice(0,40),mrr:String(x.mrr||'').slice(0,40),difficulty:String(x.difficulty||'').slice(0,120),sell:String(x.sell||'').slice(0,600),whyNow:String(x.whyNow||'').slice(0,700),
+      pitch:String(x.problem||'').slice(0,240),kind:'automation',source:'idea-engine',by:'astra',status:'new',day:today(),at:nowIso()};
+    await write(()=>db.doc('ideas/'+id).set(doc));saved.push({id,...doc})}
+  return saved}
+async function setIdeaStatus(ref,status){const st=String(status||'').toLowerCase().replace(/[\s-]+/g,'_').replace(/^develop.*|^building$/,'in_development').replace(/^(like|liked|maybe)$/,'interested').replace(/^(no|reject|nope|pass)$/,'rejected').replace(/^(yes|approve|go)$/,'approved');
+  if(!IDEA_LBL[st])return {error:'Status must be one of: '+IDEA_ST.map(x=>x[1]).join(', ')};
+  const r=String(ref||'').toLowerCase().trim();const L=engIdeas();const i=L.find(x=>x.id===ref)||L.find(x=>x.title.toLowerCase()===r)||L.find(x=>r&&x.title.toLowerCase().includes(r))||(/^(newest|latest|first|1)$/.test(r)?L[0]:/^(second|2)$/.test(r)?L[1]:/^(third|3)$/.test(r)?L[2]:null);
+  if(!i)return {error:`I don't have an idea matching "${ref}".`};
+  await write(()=>db.doc('ideas/'+i.id).update({status:st,statusAt:nowIso()}));
+  if(st==='approved'&&!i.package)buildIdeaPackage(i.id).catch(e=>console.warn('package',e));
+  return {idea:i.title,status:IDEA_LBL[st],package:st==='approved'&&!i.package?'building the business plan, architecture, pitch, landing page and pricing now':undefined}}
+// an approved idea becomes a full launch package
+const PKG=[['plan','Business plan'],['architecture','Automation architecture'],['apis','Required APIs and accounts'],['checklist','Build checklist'],['pitch','Sales pitch'],['landing','Landing page draft'],['pricing','Pricing packages'],['roadmap','Implementation roadmap']];
+async function buildIdeaPackage(id){const i=S.ideas.find(x=>x.id===id);if(!i||!sample)return;S.pkgBusy=S.pkgBusy||{};if(S.pkgBusy[id])return;S.pkgBusy[id]=true;if(S.drawer==='mission')renderMission();
+  try{const j=await sample.json(`You are helping ${NAME()} (solo founder of Loopright Automations, an AI automation agency for small businesses) turn this approved idea into a launchable offer.
+IDEA: ${i.title}\nIndustry: ${i.industry||''}\nProblem: ${i.problem||i.pitch||''}\nHow it works: ${i.how||''}\nTools: ${(i.tools||[]).join(', ')}\nPricing guess: setup ${i.setupFee||'?'}, monthly ${i.mrr||'?'}\nHow to sell: ${i.sell||''}
+Write practical, specific material he can use this week (plain text, short paragraphs and dash lists, no markdown headings). Reply with only JSON with these string keys:
+{"plan": business plan (target customer, offer, positioning, revenue model, first 10 customers plan, risks),
+ "architecture": the automation architecture step by step (triggers, data flow, AI steps, human checkpoints, error handling) for Make or n8n plus the APIs,
+ "apis": every API, account and credential needed, what each is for, and its cost,
+ "checklist": a numbered build checklist from empty account to tested and live,
+ "pitch": a 60-second sales pitch plus a 4-sentence cold email,
+ "landing": a landing page draft: headline, subheadline, 3 benefit blocks, how it works in 3 steps, pricing teaser, FAQ (4), call to action,
+ "pricing": three packages (name, what's included, setup fee, monthly) with the reasoning,
+ "roadmap": a week-by-week roadmap from build to first paying client}`,{modelTier:'complex',cache:false});
+    const pkg={at:nowIso()};for(const [k] of PKG)pkg[k]=String(j&&j[k]||'').slice(0,9000);
+    await write(()=>db.doc('ideas/'+id).update({package:pkg,status:(S.ideas.find(x=>x.id===id)||{}).status==='new'?'approved':(S.ideas.find(x=>x.id===id)||{}).status}));toast('Launch package ready: '+i.title)}
+  catch(e){toast('Couldn\'t build the package: '+(e&&e.message||e))}finally{delete S.pkgBusy[id];if(S.drawer==='mission')renderMission()}}
+function engineCard(i){const st=i.status||'new';const pk=i.package;
+  return `<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="tagx">${esc(IDEA_LBL[st]||st)}</span></div>
+    <div class="s">${esc(i.industry||'')}${i.day?' · '+esc(i.day.slice(5)):''}${i.difficulty?' · '+esc(i.difficulty.split(/[,(;:]/)[0])+' build':''}${i.setupFee||i.mrr?' · '+esc([i.setupFee&&('setup '+i.setupFee),i.mrr&&i.mrr].filter(Boolean).join(' + ')):''}</div>
+    ${i.problem?`<p>${esc(i.problem)}</p>`:''}
+    <details><summary class="s" style="cursor:pointer">How it works, why they'd pay, how to sell it</summary>
+      ${[['How it works',i.how],['Tools',(i.tools||[]).join(', ')],['Why they pay',i.whyPay],['Pricing',[i.setupFee&&'Setup '+i.setupFee,i.mrr&&'Monthly '+i.mrr].filter(Boolean).join(' · ')],['Difficulty',i.difficulty],['How to sell it',i.sell],['Why now',i.whyNow]].filter(x=>x[1]).map(([k,v])=>`<p><b>${k}:</b> ${esc(v)}</p>`).join('')}</details>
+    ${pk?`<details><summary class="s" style="cursor:pointer">Launch package (${esc(String(pk.at||'').slice(5,10))})</summary>${PKG.filter(([k])=>pk[k]).map(([k,n])=>`<details><summary class="s" style="cursor:pointer">${n}</summary><p style="white-space:pre-wrap">${esc(pk[k])}</p></details>`).join('')}</details>`:''}
+    <div class="brow">${IDEA_ST.filter(([k])=>k!==st&&k!=='new').map(([k,n])=>`<button class="btn${k==='approved'?' p':''}" type="button" data-act="i_st" data-id="${esc(i.id)}" data-st="${k}">${n}</button>`).join('')}
+      ${/approved|in_development|launched/.test(st)?`<button class="btn" type="button" data-act="i_pkg" data-id="${esc(i.id)}"${S.pkgBusy&&S.pkgBusy[i.id]?' disabled':''}>${S.pkgBusy&&S.pkgBusy[i.id]?'Building the package…':pk?'Rebuild the package':'Build the launch package'}</button>`:''}
+      ${/approved|in_development/.test(st)?`<button class="btn" type="button" data-act="p_idea" data-id="${esc(i.id)}">Make it a project</button>`:''}</div></div>`}
+function ideasBody(){const mine=S.ideas.filter(i=>i.by==='lucas'&&i.status!=='archived'),lab=S.ideas.filter(i=>i.by!=='lucas'&&i.status!=='archived'&&i.source!=='idea-engine').slice(0,15);
   const card=i=>`<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="s">${esc((i.at||'').slice(5,10))}</span></div>${i.pitch?`<p>${esc(i.pitch)}</p>`:''}<div class="s">${esc(i.kind||'')}${i.source&&i.source!=='jarvis'?' · from '+esc(i.source):''}</div><div class="brow"><button class="btn p" type="button" data-act="p_idea" data-id="${esc(i.id)}">Make it a project</button><button class="btn" type="button" data-act="p_iarch" data-id="${esc(i.id)}">Archive</button></div></div>`;
-  return `<p class="note">Every idea you mention, here or in your other Claude chats, lands here on its own. Say "Jarvis, idea:" to save one on purpose.</p><h3>Your ideas (${mine.length})</h3>${mine.map(card).join('')||'<p class="note">None yet. Just talk; Jarvis catches them.</p>'}<h3>Astra's lab</h3>${lab.map(card).join('')||'<p class="note">Nothing new from the lab.</p>'}`}
+  const f=S.ideaFilter||'open',E=engIdeas(),shown=E.filter(i=>f==='all'?true:f==='open'?!/rejected|launched/.test(i.status||''):(i.status||'new')===f);
+  const eng=`<h3>Idea Engine</h3><p class="note">Three new automation business ideas every night, researched on the web and never repeated. Approve one and Jarvis builds the business plan, architecture, pitch, landing page and pricing.</p>
+    <div class="brow">${[['open','Open'],...IDEA_ST,['all','All']].map(([k,n])=>`<button class="btn${f===k?' p':''}" type="button" data-act="i_f" data-id="${k}">${n} (${k==='all'?E.length:k==='open'?E.filter(i=>!/rejected|launched/.test(i.status||'')).length:E.filter(i=>(i.status||'new')===k).length})</button>`).join('')}<button class="btn" type="button" data-act="i_gen"${S.ideaGen?' disabled':''}>${S.ideaGen?'Researching…':'Generate 3 now'}</button></div>
+    ${shown.map(engineCard).join('')||'<p class="note">Nothing here yet. The night shift adds three by morning, or press Generate 3 now.</p>'}`;
+  return `${eng}<p class="note">Every idea you mention, here or in your other Claude chats, lands here on its own. Say "Jarvis, idea:" to save one on purpose.</p><h3>Your ideas (${mine.length})</h3>${mine.map(card).join('')||'<p class="note">None yet. Just talk; Jarvis catches them.</p>'}<h3>Astra's lab</h3>${lab.map(card).join('')||'<p class="note">Nothing new from the lab.</p>'}`}
 const TOOLS_V5=[
  {name:'spotify_control',description:'Control what is playing on Spotify: action "volume" (value: a number 0-100, or "up"/"down"), "now_playing" (what song is on), "queue" (value: a song to play next), "shuffle" (value "on"/"off"), "repeat" (value "track", "playlist" or "off"). Use play_on_tv to start something.',inputSchema:{type:'object',properties:{action:{type:'string',enum:['volume','now_playing','queue','shuffle','repeat']},value:{type:'string'}},required:['action']},
   execute:async i=>{if(!SPOT.ready())return {error:'Spotify isn\'t connected on this PC yet (Voices → Spotify).'};const v=String(i.value||'').toLowerCase();
@@ -2008,6 +2079,10 @@ const TOOLS_V5=[
   execute:i=>{if(i.action==='cancel')return TIMERS.cancel(i.label);if(i.action==='list')return {timers:TIMERS.left(),reminders:TIMERS.reminders()};
     if(i.action==='remind'){const w=parseWhen(i.when||'')||(i.seconds>0?{end:Date.now()+i.seconds*1000}:null);if(!w)return {error:'I couldn\'t tell when. Say a time like "at 3pm" or "in 20 minutes".'};return TIMERS.remind(w.end,i.label)}
     return TIMERS.add(Math.round(i.seconds||0),i.label)}},
+ {name:'get_ideas',description:'The Idea Engine: list automation business ideas with their status (new, interested, approved, in development, launched, rejected), newest first. Use for "what are my newest ideas", "what ideas did I approve".',inputSchema:{type:'object',properties:{status:{type:'string'},limit:{type:'number'}}},
+  execute:i=>{const st=String(i.status||'').toLowerCase().replace(/\s+/g,'_');return {ideas:engIdeas().filter(x=>!st||st==='all'||(x.status||'new')===st).slice(0,Math.min(10,i.limit||3)).map(x=>({id:x.id,title:x.title,industry:x.industry,problem:x.problem,setupFee:x.setupFee,mrr:x.mrr,difficulty:x.difficulty,status:IDEA_LBL[x.status||'new'],day:x.day,hasPackage:!!x.package}))}}},
+ {name:'set_idea_status',description:'Change an Idea Engine idea\'s status when they say they like, approve, reject, are building or launched it. idea = its id, title or "newest"/"second"/"third". Approving starts the launch package (business plan, architecture, APIs, checklist, pitch, landing page, pricing, roadmap). Rejected ideas are kept, never deleted.',inputSchema:{type:'object',properties:{idea:{type:'string'},status:{type:'string',enum:['interested','approved','in_development','launched','rejected','new']}},required:['idea','status']},execute:i=>setIdeaStatus(i.idea,i.status)},
+ {name:'generate_ideas',description:'Run the Idea Engine now: research and add new automation business ideas (default 3). Only when they ask for new ideas now.',inputSchema:{type:'object',properties:{count:{type:'number'}}},execute:async i=>({added:(await generateIdeas(i.count||3)).map(x=>({title:x.title,industry:x.industry,mrr:x.mrr}))})},
  {name:'save_idea',description:'Save a business idea, offer, add-on, automation or feature idea the user just had to their Ideas list. Use it whenever they share one, even in passing.',inputSchema:{type:'object',properties:{title:{type:'string'},pitch:{type:'string'},kind:{type:'string',enum:['business','offer','addon','automation','content','feature']}},required:['title']},execute:i=>saveIdea(i,'jarvis')},
  {name:'search_web',description:'Search the web for anything current or factual about the world: news, people (age, birthday, net worth), sports, weather somewhere else, stock and crypto prices, prices and competitors, how-tos, anything after your training. Never guess these; search.',inputSchema:{type:'object',properties:{query:{type:'string'},thorough:{type:'boolean',description:'true for harder questions that need more sources'}},required:['query']},
   execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:bumpTier(i.thorough?'default':'quick'),cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
@@ -2074,7 +2149,7 @@ function renderMission(){const t=S.mcTab||'needs';$('#drT').textContent='MISSION
   $('#drB').innerHTML=`<div class="tabs">${MC_TABS.map(([k,l])=>`<button type="button" class="${k===t?'on':''}" data-tab="${k}">${l}${k==='needs'?` ${needsList().length}`:''}</button>`).join('')}</div>${mcBody(t)}`}
 async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.dataset.id;
   try{
-  if(/^p_/.test(a)){await projAction(a,id);return}
+  if(/^p_|^i_/.test(a)){await projAction(a,id,b);return}
   if(a==='n_pok'){await projAction('p_ok',n.id);return}
   if(a==='n_pno'){await projAction('p_no',n.id);return}
   if(a==='n_popen'){S.mcTab='projects';renderMission();return}
@@ -2488,7 +2563,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
