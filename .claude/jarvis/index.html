@@ -764,6 +764,68 @@ const XI={key:null,voices:[],dead:false,src:null,
     if(id!==S.speakId)return true;const c=audioCtx();if(!c)return false;const b=await desk.fs.readFile(out);const buf=await c.decodeAudioData(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
     if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start()})},
   stop(){try{this.src&&this.src.stop()}catch(e){}this.src=null}};
+/* Spotify on the TV: the app calls Spotify's Web API itself with curl (Full access), so no Make slot is needed.
+   Sign-in is PKCE with Lucas's own Spotify developer app (Client ID only); tokens stay in ~/.jarvis-voice/spotify.json.
+   Every curl call reads a config file (-K), so nothing passes through cmd.exe quoting. */
+const SP_REDIRECT='http://127.0.0.1:8888/callback',SP_API='https://api.spotify.com/v1';
+const cq=v=>'"'+String(v).replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r?\n/g,' ')+'"';
+const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
+  ok(){return EARS()&&(S.perm||{})['full-access']==='granted'},
+  ready(){return this.ok()&&!!(this.cfg&&this.cfg.refresh)},
+  async load(){if(!this.ok())return;try{this.cfg=JSON.parse(await desk.fs.readFile(await voicePath('spotify.json'),'utf8'))}catch(e){this.cfg=null}},
+  async save(){await desk.fs.mkdir(await voicePath(''),{recursive:true}).catch(()=>{});await desk.fs.writeFile(await voicePath('spotify.json'),JSON.stringify(this.cfg||{}),'utf8')},
+  async curl(o){const cfg=await voicePath('sp.cfg'),out=await voicePath('sp-out.json');
+    const lines=[`url = ${cq(o.url)}`,`request = ${cq(o.method||'GET')}`,...(o.headers||[]).map(h=>`header = ${cq(h)}`),...(o.data!=null?[`data = ${cq(o.data)}`]:[]),`output = ${cq(out)}`,'write-out = "%{http_code}"','silent'];
+    await desk.fs.writeFile(cfg,lines.join('\n')+'\n','utf8');try{await desk.fs.writeFile(out,'','utf8')}catch(e){}
+    const r=await desk.childProcess.exec(`${S.vsep==='\\'?'curl.exe':'curl'} -K "${cfg}"`,{timeout:30000});const code=Number(String(r.stdout||'').trim().slice(-3))||0;
+    let body=null;try{const t=await desk.fs.readFile(out,'utf8');body=t?JSON.parse(t):null}catch(e){}return {code,body}},
+  async tokenReq(form){const r=await this.curl({url:'https://accounts.spotify.com/api/token',method:'POST',headers:['Content-Type: application/x-www-form-urlencoded'],data:new URLSearchParams(form).toString()});
+    if(r.code!==200||!r.body||!r.body.access_token)throw new Error('Spotify sign-in failed ('+r.code+(r.body&&r.body.error?': '+(r.body.error_description||r.body.error):'')+')');
+    this.cfg={...this.cfg,access:r.body.access_token,refresh:r.body.refresh_token||this.cfg.refresh,exp:Date.now()+(r.body.expires_in||3600)*1000-60000};await this.save()},
+  async token(){if(!this.cfg||!this.cfg.refresh)throw new Error('Spotify isn\'t connected yet');if(!this.cfg.access||Date.now()>this.cfg.exp)await this.tokenReq({grant_type:'refresh_token',refresh_token:this.cfg.refresh,client_id:this.cfg.clientId});return this.cfg.access},
+  async api(method,path,body,retried){const t=await this.token();const r=await this.curl({url:SP_API+path,method,headers:['Authorization: Bearer '+t,...(body?['Content-Type: application/json']:[])],data:body?JSON.stringify(body):(method==='PUT'||method==='POST'?'':null)});
+    if(r.code===401&&!retried){this.cfg.exp=0;return this.api(method,path,body,true)}return r},
+  async connect(clientId){clientId=String(clientId||'').trim();if(!/^[0-9a-f]{32}$/i.test(clientId))throw new Error('That doesn\'t look like a Spotify Client ID (32 letters and numbers).');
+    const rnd=n=>{const a=crypto.getRandomValues(new Uint8Array(n)),c='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';return Array.from(a,x=>c[x%c.length]).join('')};
+    const verifier=rnd(64),state=rnd(16),dig=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+    const challenge=btoa(String.fromCharCode(...dig)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    this.cfg={clientId};await this.save();this.err='';
+    const src=await (await fetch(new URL('voice/spotify-auth.ps1',location.href))).text();const ps=await voicePath('spotify-auth.ps1');await desk.fs.writeFile(ps,src,'utf8');
+    if(this.p)try{this.p.kill()}catch(e){}
+    this.p=desk.childProcess.spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',ps]);let buf='';
+    this.p.stdout.on('data',c=>{buf+=c;const m=buf.match(/LINE:GET\s+(\S+)/);if(m){buf='';this.finish(m[1],state,verifier).catch(e=>{this.err=String(e.message||e);this.authUrl='';renderDrawer();toast(this.err)})}else if(/TIMEOUT/.test(buf)){this.authUrl='';this.err='Spotify sign-in timed out. Tap Connect again.';renderDrawer()}});
+    this.p.stderr.on('data',c=>{this.err=String(c).slice(-200);renderDrawer()});
+    this.authUrl='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:clientId,scope:'user-read-playback-state user-modify-playback-state',redirect_uri:SP_REDIRECT,code_challenge_method:'S256',code_challenge:challenge,state}).toString();renderDrawer()},
+  async finish(path,state,verifier){const q=new URLSearchParams(path.split('?')[1]||'');this.p=null;
+    if(q.get('state')!==state)throw new Error('Spotify sign-in didn\'t match. Tap Connect again.');if(!q.get('code'))throw new Error('Spotify said: '+(q.get('error')||'no code'));
+    await this.tokenReq({grant_type:'authorization_code',code:q.get('code'),redirect_uri:SP_REDIRECT,client_id:this.cfg.clientId,code_verifier:verifier});
+    this.authUrl='';await this.listDevices().catch(()=>{});renderDrawer();toast('Spotify connected. Say "Jarvis, play Daft Punk on the TV."');speak('Spotify is connected. Tell me what to play.','jarvis')},
+  async listDevices(){const r=await this.api('GET','/me/player/devices');if(r.code!==200)throw new Error('Couldn\'t list Spotify devices ('+r.code+')');this.devices=(r.body&&r.body.devices||[]).map(d=>({id:d.id,name:d.name,type:d.type,active:d.is_active}));return this.devices},
+  pickDevice(want){const L=this.devices;if(!L.length)return null;const w=String(want||'').toLowerCase().replace(/\b(the|my|on|spotify)\b/g,'').replace(/\s+/g,' ').trim();
+    if(!w)return L.find(d=>d.active)||L.find(d=>d.type==='TV')||L[0];
+    const al=(S.meta.spAliases||{})[w];if(al){const d=L.find(x=>x.name===al);if(d)return d}
+    const by=f=>L.find(f);const d=by(x=>x.name.toLowerCase()===w)||by(x=>x.name.toLowerCase().includes(w))||by(x=>w.split(' ').filter(t=>!/^(tv|room)$/.test(t)).every(t=>x.name.toLowerCase().includes(t)));
+    if(d)return d;const tvs=L.filter(x=>x.type==='TV'||/tv|webos|roku|fire|chromecast|google/i.test(x.name));
+    if(/\btv\b|television/.test(w)&&tvs.length===1){saveMeta({spAliases:{...(S.meta.spAliases||{}),[w]:tvs[0].name}});return tvs[0]}return null},
+  async play(query,device){const q=String(query||'').replace(/^\s*play\s+/i,'').replace(/\s+on\s+(the\s+)?(spotify|tv|basement tv|living room tv)\s*$/i,'').trim();
+    const ctl=/^(pause|stop)( the)?( music| it)?$/i.test(q)?['PUT','/me/player/pause']:/^(resume|unpause|keep playing)/i.test(q)?['PUT','/me/player/play']:/^(next|skip)/i.test(q)?['POST','/me/player/next']:/^(previous|back|go back)/i.test(q)?['POST','/me/player/previous']:null;
+    await this.listDevices();
+    if(!this.devices.length)return {error:'Spotify doesn\'t see any devices. Turn the TV on and open the Spotify app on it, then ask again.'};
+    const dev=this.pickDevice(device);if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
+    if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
+    const want=/playlist/i.test(q)?'playlist':/album/i.test(q)?'album':'track,artist';const term=q.replace(/\b(the\s+)?(playlist|album)\b/ig,'').replace(/\s+by\s+/i,' ').trim()||q;
+    const sr=await this.api('GET','/search?'+new URLSearchParams({q:term,type:want==='track,artist'?'track,artist':want,limit:'1'}).toString());
+    if(sr.code!==200)return {error:'Spotify search failed ('+sr.code+')'};const B=sr.body||{};
+    const art=(B.artists&&B.artists.items||[])[0],trk=(B.tracks&&B.tracks.items||[])[0],pl=(B.playlists&&B.playlists.items||[]).filter(Boolean)[0],al=(B.albums&&B.albums.items||[])[0];
+    let body,label;
+    if(want==='playlist'&&pl){body={context_uri:pl.uri};label=pl.name+' (playlist)'}else if(want==='album'&&al){body={context_uri:al.uri};label=al.name+' · '+((al.artists||[])[0]||{}).name}
+    else if(art&&art.name.toLowerCase()===term.toLowerCase()){body={context_uri:art.uri};label=art.name}else if(trk){body={uris:[trk.uri]};label=trk.name+' · '+((trk.artists||[])[0]||{}).name}
+    if(!body)return {error:`Spotify found nothing for "${term}".`};
+    let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
+    if(r.code===404){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,800));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
+    if(r.code===403)return {error:'Spotify only lets apps control playback on Premium accounts.'};
+    if(r.code>=300)return {error:'Spotify said '+r.code+(r.body&&r.body.error?': '+r.body.error.message:'')};
+    S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(term),title:label+' · '+dev.name,found:true};renderMusic();return {playing:label,device:dev.name}}};
 /* Windows mic: the Claude app won't give its installed apps the microphone, so the app records it with a small
    PowerShell helper (voice/winmic.ps1, Windows' own waveIn API) and feeds 16 kHz audio to the on-device engine. */
 function b64pcm(b){const bin=atob(b),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return f}
@@ -1307,6 +1369,7 @@ async function cryptoNow(coins){const want=(coins&&coins.length?coins:['bitcoin'
 
 /* Spotify on a TV: a Make route plays through Spotify Connect (needs Spotify Premium and the Spotify connection in Make) */
 async function playOnDevice(q,device){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
+  if(SPOT.ready()){try{return await SPOT.play(q,device)}catch(e){return {error:String(e&&e.message||e)}}}
   const sc=S.meta.spotifyScenario;
   if(sc&&mcp){const list=S.meta.spotifyDevices||[];const want=String(device||S.meta.spotifyDevice||'').toLowerCase().replace(/\b(the|my|on)\b/g,'').trim();
     const exact=want?(list.find(d=>d.toLowerCase()===want)||list.find(d=>d.toLowerCase().includes(want))||list.find(d=>want.split(/\s+/).every(w=>d.toLowerCase().includes(w)))||''):'';
@@ -1373,7 +1436,7 @@ const TOOLS_V5=[
  {name:'get_weather',description:'Weather at home (Lake Tapps, WA): now, today\'s high and low, rain chance and tomorrow. For anywhere else use search_web.',inputSchema:{type:'object',properties:{}},execute:async()=>{const w=await refreshWx(false);return w?{city:w.city,updated:w.at,now:`${Math.round(w.now.temp)}°F ${wxDesc(w)}`,today:w.today,tomorrow:w.tomorrow}:{error:'No weather yet'}}},
  {name:'crypto_prices',description:'Current crypto prices and 24h change (CoinGecko when connected, otherwise the web).',inputSchema:{type:'object',properties:{coins:{type:'array',items:{type:'string'},description:'CoinGecko ids like bitcoin, ethereum, solana'}}},execute:i=>cryptoNow(i.coins)},
  {name:'x_pulse',description:'What is trending on X (Twitter) today in AI, automation, business and the world, gathered by Grok during the shifts.',inputSchema:{type:'object',properties:{}},execute:()=>{const x=S.xpulse;return x&&x.items?{at:x.at,items:x.items.slice(0,12)}:{note:'No X feed yet: it needs an xAI (Grok) API key added to the environment.'}}},
- {name:'play_on_tv',description:'Play a song, artist or playlist on a Spotify Connect device such as the living room or basement TV.',inputSchema:{type:'object',properties:{query:{type:'string'},device:{type:'string',description:'Device name as they say it, e.g. "basement TV"'}},required:['query']},execute:i=>playOnDevice(i.query,i.device)},
+ {name:'play_on_tv',description:'Play a song, artist, album or playlist on a Spotify device (their TVs, speakers or this PC), or control it: query "pause", "resume", "next", "previous". Use this for any "play X" request; pass the device they named (e.g. "basement TV") or leave it empty for the active one.',inputSchema:{type:'object',properties:{query:{type:'string'},device:{type:'string',description:'Device name as they say it, e.g. "basement TV"'}},required:['query']},execute:i=>playOnDevice(i.query,i.device)},
  {name:'create_project',description:'Start a project that Jarvis and Astra work on together over days, e.g. "I need X by Friday, you and Astra work on it together". They write the plan and start right away (the user asked, so no approval needed), report progress daily and deliver by the deadline. Use start_job instead for a single task.',inputSchema:{type:'object',properties:{title:{type:'string'},goal:{type:'string',description:'Everything they said about it'},due:{type:'string',description:'YYYY-MM-DD; "end of the week" means this Friday'}},required:['title','goal']},execute:i=>createProject({...i,source:'lucas'})},
  {name:'project_note',description:'Add the user\'s note or change of direction to a project.',inputSchema:{type:'object',properties:{project:{type:'string'},note:{type:'string'}},required:['project','note']},execute:i=>projectNote(i.project,i.note)},
  {name:'get_projects',description:'Projects Jarvis and Astra are running: status, deadline, latest progress and deliverables.',inputSchema:{type:'object',properties:{}},execute:()=>(S.projects||[]).slice(0,12).map(p=>({title:p.title,status:p.status,due:p.due,source:p.source,latest:(p.progress||[]).slice(-3),deliverables:p.deliverables||[]}))},
@@ -1772,6 +1835,9 @@ function renderDrawer(){
     B.innerHTML=`<h3>Sound check</h3><p class="note">Plays a chime, then speaks with the first voice that works here. Now speaking with: <b>${ord[0]?esc(ENGN[ord[0]]):'no voice found'}</b>.</p><div class="brow"><button class="btn p" type="button" data-act="vcheck">Run sound check</button></div>${chk}
       ${EARS()?`<h3>ElevenLabs</h3>${XI.key?`<div class="vchk"><b>Status</b><span>${XI.dead?'Out of credits or key refused: using the free British voice':'On: Jarvis and Astra speak with ElevenLabs until the credits run out'}</span></div>${['jarvis','astra'].map(p=>`<label class="note">${p==='astra'?'Astra':'Jarvis'}</label><select class="inp" data-xivoice="${p}" aria-label="${p} ElevenLabs voice">${XI.voices.map(v=>`<option value="${esc(v.id)}"${XI.pick(p)===v.id?' selected':''}>${esc(v.name)}${v.accent?' · '+esc(v.accent):''}</option>`).join('')}</select>`).join('')}<div class="brow"><button class="btn" type="button" data-act="xioff">Remove key</button></div>`
         :`<p class="note">Paste your ElevenLabs API key (elevenlabs.io → Developers → API keys). It's saved only on this PC, never in Jarvis's database. Free plan: about 10 minutes of speech a month; when it runs out Jarvis switches back to the free British voice.</p><div class="brow"><input class="inp" id="xikey" type="password" autocomplete="off" placeholder="ElevenLabs API key" style="flex:1"><button class="btn p" type="button" data-act="xisave">Save</button></div>`}`:''}
+      ${EARS()?`<h3>Spotify on your TV</h3>${SPOT.ready()?`<div class="vchk"><b>Status</b><span>Connected${SPOT.devices.length?' · devices: '+esc(SPOT.devices.map(d=>d.name).join(', ')):''}</span></div><div class="brow"><button class="btn" type="button" data-act="spdev">Refresh devices</button><button class="btn" type="button" data-act="spoff">Disconnect</button></div>`
+        :SPOT.authUrl?`<p class="note">Step 2: approve Jarvis in Spotify. A page will say "Jarvis is connected", then come back here.</p><div class="brow"><a class="btn p" href="${esc(SPOT.authUrl)}" target="_blank" rel="noopener">Approve in Spotify</a></div>`
+        :`<p class="note">One time, about 3 minutes: go to developer.spotify.com/dashboard → Create app. Name it Jarvis, set Redirect URI to <b>${SP_REDIRECT}</b>, tick Web API, Save. Then copy the app's Client ID here. Needs Spotify Premium.</p><div class="brow"><input class="inp" id="spid" autocomplete="off" placeholder="Spotify Client ID" style="flex:1"><button class="btn p" type="button" data-act="spconn">Connect</button></div>`}${SPOT.err?`<p class="note">${esc(SPOT.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
       ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
@@ -1842,6 +1908,9 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='vcheck'){soundCheck()}
   else if(a==='nvload'){audioCtx();NV.start();renderDrawer()}
   else if(a==='vsetup'){voiceSetup()}
+  else if(a==='spconn'){const v=$('#spid').value;SPOT.connect(v).catch(e=>{SPOT.err=String(e.message||e);renderDrawer()})}
+  else if(a==='spdev'){SPOT.listDevices().then(renderDrawer).catch(e=>{SPOT.err=String(e.message||e);renderDrawer()})}
+  else if(a==='spoff'){SPOT.cfg={};SPOT.save().then(renderDrawer)}
   else if(a==='xisave'){const k=$('#xikey').value;$('#xikey').value='';if(k.trim())XI.save(k).catch(e=>toast('Couldn\'t save the key: '+(e.message||e)))}
   else if(a==='xioff'){XI.save('').catch(()=>{})}
   else if(a==='micagain'){VX.err='';S.micDiag='';VX.handsFree(true).then(ok=>{if(ok){VX.load();toast('Mic on. Say "Jarvis".')}else toast(VX.err)});renderDrawer()}
@@ -1997,7 +2066,7 @@ else{
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
       const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted')XI.load();if(!EARS()||!S.meta.voiceSetup)return;
-        const fa=await ensureFA();if(fa){XI.load();regShortcut()}
+        const fa=await ensureFA();if(fa){XI.load();SPOT.load();regShortcut()}
         if(S.meta.earsMode!=='remote'){if(!fa){VX.err='Jarvis needs Full access to use his ears: click Allow when the Claude app asks, or turn it on under Voices → App permissions.';renderVoiceUI();return}
           const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
         VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}
