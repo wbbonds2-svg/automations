@@ -59,3 +59,5 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [ ] Leaner prompt for voice turns so the first words come sooner (measure before and after). Not done: Claude's time to first word can only be measured inside the app on Lucas's PC, and trimming blind could make answers worse for a few hundred ms. Most of the delay was speech, which is fixed.
 - [x] Routines: "good night", "I'm heading out", "I'm home"; instant agenda from the calendar
 - [x] "Copy that" (last answer to the clipboard), "show the desktop", "take a screenshot" (Pictures\Jarvis), "search YouTube for…", "google…"
+- [x] Conversation mode: "let's talk" → no name needed between turns until "that's all" (5 minutes idle closes it)
+- [ ] Sharper ears on the graphics card (Whisper small.en, ~410 MB): on public benchmarks about 10-15% fewer word errors than Moonshine base. Offer as an opt-in once Lucas says how recognition is going with the new build.

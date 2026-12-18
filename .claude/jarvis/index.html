@@ -706,7 +706,7 @@ function voiceStream(p){const ord=engineOrder(),eng=ord[0];
     async finish(full){if(id!==S.speakId)return;const t=plain(full);if(t.length>sent)push(t.slice(sent));h.end();const r=await h.done;
       if(id!==S.speakId)return;
       if(r&&r.rest){await speak(r.rest,p);return}
-      S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(/\?\s*$/.test(all))VX.follow(p)},
+      S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(/\?\s*$/.test(all)||S.convo)VX.follow(p)},
     cancel(){if(id===S.speakId)stopSpeak()}}}
 
 function pickWeb(p){const want=S.meta['voice_'+p];if(want&&!want.startsWith('claude:')){const v=webVoices.find(v=>v.name===want);if(v)return v}
@@ -738,7 +738,7 @@ async function speak(text,p){p=p||S.persona;const t=speechText(text);if(!t)retur
   const order=engineOrder();if(!order.length){if(NEURAL()&&inApp()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice is available here, so Jarvis is downloading his own on-device voice (about 95 MB, once).')}else toast('No voice is working in this view. Open Voices and run the sound check.');return null}
   setState('speaking');VX.speaking(true);let used=null;
   for(const e of order){if(id!==S.speakId)return used;const ok=e==='eleven'?await XI.speak(t,p,id).catch(()=>false):e==='neural'?await speakNeural(t,p,id):e==='claude'?await speakClaude(t,p,id):await speakWeb(t,p,id);if(ok){used=e;break}}
-  if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&/\?\s*$/.test(t))VX.follow(p)}
+  if(id===S.speakId){S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(used&&(/\?\s*$/.test(t)||S.convo))VX.follow(p)}
   if(!used&&id===S.speakId){if(NEURAL()&&!NV.ready&&!NV.loading&&!NV.err){saveMeta({nvAuto:true});NV.start();toast('No voice played here, so Jarvis is downloading his own on-device voice (about 95 MB, once). Try again in a minute.')}else toast('Couldn\'t play a voice here. Open Voices → Sound check.')}
   return used}
 function stopSpeak(){S.speakId=(S.speakId||0)+1;XI.stop();try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}NV.stop();VX.speaking(false);if(S.state==='speaking')setState('idle')}
@@ -807,7 +807,9 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   speaking(on){this.talking=on;if(!on)this.muteUntil=Math.max(this.muteUntil,Date.now()+450)},
   clapWake(){const p=S.persona;if(!NV.playAck(p,'wake')){chime();this.muteUntil=Date.now()+300}setState('listening');caption(p==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p,until:Date.now()+10000};
     setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},10300)},
-  follow(p){if(this.mode==="wake"&&S.lastVia==="voice")this.follow_={p,until:Date.now()+10000}},
+  // after an answer: a short window to reply without the name (after a question), or a longer one in conversation mode
+  follow(p){if(this.mode!=='wake'||S.lastVia!=='voice')return;const convo=S.convo&&Date.now()<S.convo.until;const ms=convo?15000:10000;this.follow_={p,until:Date.now()+ms};
+    if(convo){setState('listening');caption('Go ahead… (say "that\'s all" to finish)',true);clearTimeout(this.followT);this.followT=setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>=this.follow_.until-300){setState('idle');caption('')}},ms+200)}},
   ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
     if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
@@ -1044,6 +1046,11 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
   // open apps and sites
   if((m=s.match(/^(?:open|launch|pull up|bring up|go to)\s+(.+?)(?:\s+(?:for me|please|on (?:my|the) (?:pc|computer)))?$/i))&&pcTarget(m[1])&&EARS()){
     openOnPc(m[1]).then(r=>sayQuick(v,r.opened?`Opening ${r.opened}.`:r.error,via));return true}
+  // conversation mode: no need to say the name between turns until "that's all"
+  if(/^(let'?s (talk|chat|have a conversation)|conversation mode|talk (to|with) me|chat (with|to) me|keep listening)$/.test(l)&&VX.mode==='wake'){S.convo={until:Date.now()+5*60e3};
+    sayQuick(v,S.persona==='astra'?'I\'m all yours. Just talk; say "that\'s all" when we\'re done.':'Very good. Just talk, no need for my name. Say "that\'s all" when we\'re done.',via);return true}
+  if(S.convo&&/^(that'?s (all|it)( for now)?|thanks?( you)?,? that'?s (all|it)|we'?re done|end (the )?conversation|stop (the )?conversation|conversation over|i'?m done)$/.test(l)){S.convo=null;VX.follow_=null;sayQuick(v,S.persona==='astra'?'Anytime.':'Very good, sir.',via);return true}
+  if(S.convo)S.convo.until=Date.now()+5*60e3;// every turn keeps the conversation open a while longer
   // routines and the day at a glance
   if(/^(good ?night|night night|i'?m (going to bed|heading to bed|off to bed)|going to bed)$/.test(l)){setState('working');routine('night',v,via);return true}
   if(/^(i'?m (heading out|leaving|out|off|going out)|goodbye|bye|see you( later)?|catch you later)$/.test(l)){setState('working');routine('out',v,via);return true}
