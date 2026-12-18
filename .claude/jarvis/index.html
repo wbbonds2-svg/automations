@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jarvis</title>
-<meta name="claude:search" content="A Jarvis-style AI command center with a glowing particle-sphere core that changes color, a spiral-galaxy deep mode, system vitals with sparklines, directives, quick-access skills, tap-to-talk voice and an AI news wire. It works as a second brain: it remembers what you tell it, learns from imported chats and cleans up its memory every day. Dark sci-fi HUD; also called an agentic OS, personal assistant dashboard or second brain.">
+<meta name="claude:search" content="A Jarvis-style personal AI command center with two assistants: Jarvis, shown as an interactive glowing particle sphere, and Astra, a spiral galaxy. You can spin, grab and zoom the particles; labeled nodes are agents for inbox, outreach, leads, ideas and automations. Includes vitals with sparklines, directives, an overnight report, tap-to-talk voice, Spotify links and a second-brain memory that learns every day. Dark sci-fi HUD; also called an agentic OS or personal assistant dashboard.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":[]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -193,6 +194,26 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:#ece7ef;color:#0b080d;padding:9px 16px;border-radius:999px;font:500 13px var(--sans);max-width:calc(100% - 32px)}
 #boot{position:fixed;inset:auto 0 30px;z-index:30;text-align:center;font-size:12px;color:var(--mute)}
 
+#orb{touch-action:none;position:relative;z-index:2;width:100%;outline:none}
+#orb:focus-visible{outline:1px dashed var(--acc);outline-offset:-6px}
+.tip{position:fixed;z-index:15;background:rgba(12,10,15,.94);border:1px solid var(--line2);border-radius:8px;padding:9px 11px;font:400 12.5px/1.45 var(--sans);color:var(--ink);pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.tip b{display:block;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin-bottom:3px}
+.ovb{display:block;width:100%;text-align:left;background:rgba(16,13,19,.6);border:1px solid var(--line2);border-radius:4px;padding:10px 12px;color:var(--ink2);font:400 12px/1.5 var(--mono);white-space:pre-wrap;max-height:9.6em;overflow:hidden}
+.ovb:hover{border-color:var(--acc)}
+.card{border:1px solid var(--line2);border-radius:8px;padding:12px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+.card .h{display:flex;justify-content:space-between;gap:10px;font:600 13.5px/1.35 var(--sans)}
+.card .s{font:400 11.5px/1.4 var(--mono);color:var(--mute);margin-top:2px}
+.card p{font:400 13px/1.5 var(--sans);color:var(--ink2);margin:6px 0}
+.card textarea{margin-top:8px;font-size:15px}
+.tagx{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:3px 8px}
+.job{font:400 14px/1.5 var(--sans);color:var(--ink2);margin:0 0 10px}
+.agl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.agt{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--line2);border-radius:6px;background:rgba(16,13,19,.6);padding:10px;color:var(--ink)}
+.agt b{font:600 13px var(--sans)}.agt i{font-style:normal;background:var(--acc);color:#0b080d;border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}
+.agt span{font-size:10.5px;color:var(--mute)}.agt .j{font:400 11.5px/1.4 var(--sans);color:var(--ink2)}
+.agt:hover{border-color:var(--acc)}
+.play{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:40px;padding:0 14px;border-radius:999px;background:#1ed760;color:#06140b;font:600 13px var(--sans);text-decoration:none;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#install{margin-top:8px}
 @media (max-width:1180px){#app{grid-template-columns:260px minmax(0,1fr) 300px;gap:0 18px}}
 @media (max-width:960px){
   body{overflow:auto}
@@ -208,6 +229,7 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
   .right .vsec{order:-2}.right .resp{order:-1}
   .right,.left{background:linear-gradient(180deg,rgba(7,6,10,.86),rgba(7,6,10,.94));border-radius:10px;padding:2px 14px 16px;margin-bottom:14px}
   .ready{flex-wrap:wrap;gap:12px}
+  .agl{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.sk.run{animation:none}}
 </style>
@@ -224,7 +246,7 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <button id="mJ" class="on" type="button" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="2"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2"/></g></svg>Jarvis</button>
       <button id="mA" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 8c0-2 2-3 4-2s2 4 0 5.5S5 13 3 10.5 2 4 6 2.5"/><circle cx="8" cy="8" r="1" fill="currentColor"/></g></svg>Astra</button>
     </div>
-    <div class="clock"><div id="time">--:--</div><div id="date"></div></div>
+    <div class="clock"><div id="time">--:--</div><div id="date"></div><button class="mini" id="install" type="button" hidden>Install app</button></div>
   </header>
 
   <aside class="col left" aria-label="Vitals and directives">
@@ -241,23 +263,25 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
     <div class="uedit" id="uedit" hidden><input id="uin" type="number" min="0" max="100" inputmode="numeric" aria-label="Weekly usage percent"><button class="btn p" id="usave" type="button">Save</button><button class="btn" id="ucancel" type="button">Cancel</button></div>
     <div class="sec"><b>Directives</b><span>Top 3</span><i></i></div>
     <ul id="dirs"></ul>
+    <div class="sec"><b>Overnight</b><span id="ovWhen"></span><i></i></div>
+    <button class="ovb" id="ov" type="button" aria-label="Overnight report, open HQ"></button>
     <div class="sec"><b>Today</b><i></i></div>
     <div class="today" id="today"></div>
-    <div class="dock"><button class="chipb" id="openT" type="button">Transcript</button><button class="chipb" id="openB" type="button">Brain</button></div>
+    <div class="dock"><button class="chipb" id="openHQ" type="button">HQ</button><button class="chipb" id="openB" type="button">Brain</button><button class="chipb" id="openT" type="button">Transcript</button><button class="chipb" id="openV" type="button">Voices</button></div>
   </aside>
 
   <main class="stage" id="stage">
-    <div class="status"><span id="stCore">• Core · idle</span><button id="stBrain" type="button">Connected brain · 0</button><span class="m" id="stVoice">Voice · ready</span></div>
-    <div class="spacer" id="orb"></div>
+    <div class="status"><span id="stCore">• Jarvis · idle</span><button id="stBrain" type="button">Connected brain · 0</button><span class="m" id="stVoice">Voice · ready</span></div>
+    <div class="spacer" id="orb" tabindex="0" aria-label="Jarvis core. Drag to spin, grab particles, scroll to zoom, tap a node to open an agent."></div>
     <div class="core">
-      <div class="name" id="coreName">CLAUDE</div>
-      <div class="sub" id="coreSub">Jarvis core · Auto-route mode</div>
+      <div class="name" id="coreName">JARVIS</div>
+      <div class="sub" id="coreSub">He · inbox, outreach, leads, your day</div>
       <div class="caption" id="caption"></div>
       <div class="pills" id="pills">
         <button type="button" data-st="idle" class="on">Idle</button><button type="button" data-st="listening">Listening</button><button type="button" data-st="working">Working</button><button type="button" data-st="speaking">Speaking</button><button type="button" data-st="error">Error</button><button type="button" class="auto on" id="auto">Auto</button>
       </div>
       <div class="ready"><span id="readyTxt">Ready · idle</span><button class="u" id="pause" type="button">Pause motion</button></div>
-      <div class="foot">V2 · Connected brain · Claude voice</div>
+      <div class="foot">Drag to spin · grab a particle · scroll or pinch to zoom · tap a node</div>
     </div>
   </main>
 
@@ -270,19 +294,20 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
       <div class="reps" id="reps"></div>
     </div>
     <div class="vsec">
-      <div class="sec"><b>Voice</b><span>Tap to talk</span><i></i><select class="vsel" id="voiceSel" aria-label="Jarvis voice"><option value="glassy">Glassy</option><option value="rounded">Rounded</option><option value="buttery">Buttery</option><option value="airy">Airy</option></select></div>
+      <div class="sec"><b>Voice</b><span>Tap to talk</span><i></i><button class="x" id="openV2" type="button">Voices</button></div>
       <canvas id="wave" aria-hidden="true"></canvas>
       <div class="voice"><button class="talk" id="talk" type="button">Tap to talk</button></div>
-      <div class="small">Claude dictation · Claude voice</div>
+      <div class="small">Claude dictation · Jarvis &amp; Astra voices</div>
       <div class="hintt" id="vhint">Tap to talk, then tap again to send. Escape cancels.</div>
-      <form class="askrow" id="askf"><textarea id="q" name="q" rows="1" placeholder="Ask or continue…" aria-label="Ask Jarvis"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
+      <form class="askrow" id="askf"><textarea id="q" name="q" rows="1" placeholder="Ask Jarvis…" aria-label="Ask Jarvis or Astra"></textarea><button class="send" id="sendb" type="submit" aria-label="Send">➤</button></form>
       <div class="row2"><button class="link" id="openT2" type="button">Open transcript</button><label class="tog"><input type="checkbox" id="speakAll"> Speak every reply</label></div>
-      <div class="note">Everything you tell Jarvis feeds the brain. Voice replies use Claude's voice.</div>
+      <div class="note">Everything you tell Jarvis or Astra feeds the brain. Say "Jarvis, give me an update" or "Astra, give me ideas".</div>
     </div>
     <div class="resp" id="resp" hidden>
       <div class="q" id="rq"></div>
       <div class="a" id="ra"></div>
       <div class="src" id="rsrc"></div>
+      <a class="play" id="play" href="https://open.spotify.com" target="_blank" rel="noopener" hidden>▶ Play on Spotify · <span id="playT"></span></a>
       <div class="meta"><span id="rmeta"></span><span style="display:flex;gap:6px"><button class="mini" id="rstop" type="button" hidden>Stop</button><button class="mini" id="rspeak" type="button">Speak</button><button class="mini" id="rcopy" type="button">Copy</button></span></div>
     </div>
     <details class="sched" id="sched"><summary><span>Schedule</span><span class="small" id="schedN" style="margin:0"></span></summary><div id="evs"></div></details>
@@ -292,6 +317,7 @@ pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid 
 </div>
 
 <div class="dr" id="dr" hidden><div class="dp" role="dialog" aria-modal="true" aria-labelledby="drT"><div class="dh"><div><h2 id="drT">BRAIN</h2><div class="s" id="drS"></div></div><button class="close" id="drX" type="button" aria-label="Close">×</button></div><div class="db" id="drB"></div></div></div>
+<div id="tip" class="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="boot" hidden></div>
 
@@ -319,94 +345,178 @@ function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTim
 async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1300)}}catch(e){toast('Copy was blocked. Select the text and copy it.')}}
 
 /* =============== state =============== */
-const S={mode:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  mem:[],memReady:false,tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,
+const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
 const live=()=>S.mem.filter(m=>!m.archived);
 const write=fn=>(wq=wq.then(fn).catch(e=>{console.warn(e);if(e&&e.code==='quota_exceeded')toast('The brain is full. Archive old memories.')}),wq);
 
-/* =============== FX: particle core =============== */
+/* =============== agents (the HQ) =============== */
+const AGENTS={
+ jarvis:[
+  {id:'inbox',name:'Inbox',job:'Reads your Gmail, flags what needs you and drafts the replies.'},
+  {id:'outreach',name:'Outreach',job:'Runs the 7 AM sends and queues the next batch from approved leads.'},
+  {id:'scout',name:'Scout',job:'Finds high-fit firms to sell your automations to.'},
+  {id:'followup',name:'Follow-ups',job:'Tracks replies, callbacks and who to nudge.'},
+  {id:'agenda',name:'Agenda',job:'Builds your day from the calendar, directives and overnight work.'},
+  {id:'memory',name:'Memory',job:'Files everything into the brain and cleans it up every night.'}],
+ astra:[
+  {id:'ideas',name:'Idea Lab',job:'Brainstorms new offers and the next big thing.'},
+  {id:'autolab',name:'Automation Lab',job:'Designs automations you can sell or run yourself.'},
+  {id:'radar',name:'Market Radar',job:'Watches AI news and what competitors ship.'},
+  {id:'content',name:'Content',job:'Turns your week into posts and scripts.'},
+  {id:'strategy',name:'Strategist',job:'Weekly review, pricing and the plan.'}]
+};
+const AG=Object.fromEntries([...AGENTS.jarvis.map(a=>[a.id,{...a,persona:'jarvis'}]),...AGENTS.astra.map(a=>[a.id,{...a,persona:'astra'}])]);
+function agentCount(id){switch(id){
+  case 'inbox':return S.mail.filter(m=>m.status==='open').length;
+  case 'scout':return S.leads.filter(l=>l.status==='new').length;
+  case 'outreach':return S.leads.filter(l=>l.status==='approved').length;
+  case 'ideas':return S.ideas.filter(i=>i.status==='new'&&(i.kind||'offer')==='offer').length;
+  case 'autolab':return S.ideas.filter(i=>i.status==='new'&&i.kind==='automation').length;
+  case 'content':return S.ideas.filter(i=>i.status==='new'&&i.kind==='content').length;
+  case 'radar':return S.wire&&S.wire.items?S.wire.items.length:0;
+  default:{const a=S.agents[id];return a&&Number(a.newCount)||0}}}
+function agentBusy(id){return !!(S.running[id]||(S.agents[id]&&S.agents[id].status==='working'&&Date.now()-new Date(S.agents[id].last||0)<2*36e5))}
+
+/* =============== FX: particle core (interactive) =============== */
 const FX=(()=>{
-  const cv=$('#fx'),cx2=cv.getContext('2d'),orb=$('#orb'),stage=$('#stage');
-  let W=0,H=0,dpr=1,pts=[],links=[],kind='',count=0,hue=320,shownHue=320,spr=null,sprHot=null,sprHue=-1,ry=0,last=performance.now(),t=0,amp=0,burst=0,gridOff=0,drewStatic=false,lastVar=0;
+  const cv=$('#fx'),cx2=cv.getContext('2d'),orb=$('#orb'),stage=$('#stage'),tip=$('#tip');
+  let W=0,H=0,dpr=1,pts=[],links=[],D=new Float32Array(0),P=new Float32Array(0),kind='',count=0,hue=320,shownHue=320,spr=null,sprHot=null,sprKey='',ry=0,last=performance.now(),t=0,amp=0,burst=0,gridOff=0,drewStatic=false,lastVar=0;
+  let yaw=0,vyaw=0,pitch=0,zoom=1,drag=null,ptr={x:-1e4,y:-1e4,on:false},AP=[],hoverAgent=null,settling=0,mapKey='',tipT=0;
   const rnd=(a,b)=>a+Math.random()*(b-a);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+  const nodes={jarvis:[],astra:[]};
+  AGENTS.jarvis.forEach((a,i,arr)=>{const y=1-(i+.5)/arr.length*2,rr=Math.sqrt(1-y*y),th=i*2.39996+.6;nodes.jarvis.push({id:a.id,x:Math.cos(th)*rr*.92,y:y*.86,z:Math.sin(th)*rr*.92,r:.92})});
+  AGENTS.astra.forEach((a,i)=>{const d=.22+i*.17,ang=(i%2)*Math.PI+d*6.4,r=.08+d;nodes.astra.push({id:a.id,x:r*Math.cos(ang),y:0,z:r*Math.sin(ang),r})});
   function resize(){dpr=Math.min(window.devicePixelRatio||1,1.75);W=innerWidth;H=innerHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.width=W+'px';cv.style.height=H+'px';drewStatic=false}
-  function sprite(h,hot,sat){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);sat=sat==null?85:sat;
+  function sprite(h,hot,sat){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);
     gr.addColorStop(0,hot?'rgba(255,255,255,1)':`hsla(${h},${sat}%,92%,1)`);gr.addColorStop(.1,`hsla(${h},${sat}%,${hot?84:72}%,.95)`);gr.addColorStop(.3,`hsla(${h},${Math.round(sat*.9)}%,62%,.22)`);gr.addColorStop(1,`hsla(${h},${sat}%,50%,0)`);
     g.fillStyle=gr;g.fillRect(0,0,64,64);return c}
   function buildSphere(n){
     pts=[];for(let i=0;i<n;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(rnd(-1,1));let r=Math.pow(Math.random(),.62);if(i%7===0)r*=.45;
-      pts.push({x:r*Math.sin(ph)*Math.cos(th),y:r*Math.cos(ph),z:r*Math.sin(ph)*Math.sin(th),r,p:Math.random()*6.283,s:rnd(.55,1.5),hot:r<.3?Math.random()<.45:Math.random()<.08})}
+      pts.push({x:r*Math.sin(ph)*Math.cos(th),y:r*Math.cos(ph),z:r*Math.sin(ph)*Math.sin(th),r,p:Math.random()*6.283,s:rnd(.55,1.5),hot:r<.3?Math.random()<.35:Math.random()<.05,info:-1})}
     links=[];const md=.2*.2;for(let i=0;i<n;i++){let c=0;const a=pts[i];for(let j=i+1;j<n&&c<4;j++){const b=pts[j],dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z;if(dx*dx+dy*dy+dz*dz<md){links.push(i,j);c++}}}
   }
   function buildGalaxy(n){
     pts=[];links=[];const arms=2;for(let i=0;i<n;i++){
-      if(i<n*.22){const r=Math.min(.26,Math.abs(gauss())*.09),th=Math.random()*6.283,ph=Math.acos(rnd(-1,1));pts.push({x:r*Math.sin(ph)*Math.cos(th),y:r*Math.cos(ph)*.5,z:r*Math.sin(ph)*Math.sin(th),r,p:Math.random()*6.283,s:rnd(.5,1.2),hot:true})}
-      else if(i<n*.32){const r=Math.pow(Math.random(),.6)*1.05,a=Math.random()*6.283;pts.push({x:r*Math.cos(a),y:gauss()*.03,z:r*Math.sin(a),r,p:Math.random()*6.283,s:rnd(.3,.7),hot:false})}
-      else{const a=i%arms,d=Math.pow(Math.random(),.8),ang=a*Math.PI+d*6.4+gauss()*.2*(1-.4*d),r=.08+d*1.0;pts.push({x:r*Math.cos(ang)+gauss()*.02,y:gauss()*.015,z:r*Math.sin(ang)+gauss()*.02,r,p:Math.random()*6.283,s:rnd(.35,1.05),hot:Math.random()<.14})}
+      if(i<n*.22){const r=Math.min(.26,Math.abs(gauss())*.09),th=Math.random()*6.283,ph=Math.acos(rnd(-1,1));pts.push({x:r*Math.sin(ph)*Math.cos(th),y:r*Math.cos(ph)*.5,z:r*Math.sin(ph)*Math.sin(th),r,p:Math.random()*6.283,s:rnd(.5,1.2),hot:true,info:-1})}
+      else if(i<n*.32){const r=Math.pow(Math.random(),.6)*1.05,a=Math.random()*6.283;pts.push({x:r*Math.cos(a),y:gauss()*.03,z:r*Math.sin(a),r,p:Math.random()*6.283,s:rnd(.3,.7),hot:false,info:-1})}
+      else{const a=i%arms,d=Math.pow(Math.random(),.8),ang=a*Math.PI+d*6.4+gauss()*.2*(1-.4*d),r=.08+d*1.0;pts.push({x:r*Math.cos(ang)+gauss()*.02,y:gauss()*.015,z:r*Math.sin(ang)+gauss()*.02,r,p:Math.random()*6.283,s:rnd(.35,1.05),hot:Math.random()<.1,info:-1})}
     }
   }
+  // which particles stand for a memory (Jarvis) or an idea, report or headline (Astra)
+  function infoList(){return S.persona==='astra'?S.astraItems:S.memOrder}
+  function remap(){const L=infoList(),n=pts.length;const key=S.persona+':'+L.length+':'+n+':'+(L[0]&&L[0].id||'');if(key===mapKey)return;mapKey=key;
+    for(const p of pts)p.info=-1;const m=Math.min(L.length,n);
+    // spread them out, skipping the galaxy's dense core so they're easy to tap
+    const start=kind==='galaxy'?Math.floor(n*.32):0,span=n-start;for(let j=0;j<m;j++){const i=start+Math.floor((j+.5)*span/Math.max(m,1))%span;pts[i].info=j}}
   function ensure(){
-    const want=S.mode==='astra'?'galaxy':'sphere';
+    const want=S.persona==='astra'?'galaxy':'sphere';
     const n=want==='galaxy'?2300:Math.round(780+Math.min(live().length,700)*.5);
-    if(want!==kind||Math.abs(n-count)>=12){kind=want;count=n;want==='galaxy'?buildGalaxy(n):buildSphere(n);drewStatic=false}
+    if(want!==kind||Math.abs(n-count)>=12){kind=want;count=n;want==='galaxy'?buildGalaxy(n):buildSphere(n);D=new Float32Array(n*4);P=new Float32Array(n*3);mapKey='';drewStatic=false}
+    remap();
   }
   function frame(now){
     requestAnimationFrame(frame);
     const dt=Math.min(.05,(now-last)/1000);last=now;
     if(document.hidden)return;
-    const st=S.preview||S.state;
-    if(S.paused&&drewStatic)return;
+    const st=S.preview||S.state,ast=S.persona==='astra';
+    const moving=drag||ptr.on||Math.abs(vyaw)>1e-4||settling;
+    if(S.paused&&drewStatic&&!moving)return;
     ensure();
-    if(!S.paused){t+=dt;if(S.autoHue)hue=(hue+dt*4.5)%360}
-    const target=st==='error'?2:hue;let dh=((target-shownHue+540)%360)-180;shownHue=(shownHue+dh*Math.min(1,dt*3)+360)%360;
+    if(!S.paused){t+=dt;if(S.autoHue&&!ast)hue=(hue+dt*4.5)%360}
+    const target=st==='error'?2:ast?268:hue;let dh=((target-shownHue+540)%360)-180;shownHue=(shownHue+dh*Math.min(1,dt*3)+360)%360;
     if(now-lastVar>180){document.documentElement.style.setProperty('--h',Math.round(shownHue));lastVar=now}
-    const h=Math.round(shownHue);
-    const ast=S.mode==='astra';if(Math.abs(h-sprHue)>=2||!spr||ast!==S._spAst){spr=sprite(h,false,ast?14:85);sprHot=sprite(h,true,ast?8:85);sprHue=h;S._spAst=ast}
+    const h=Math.round(shownHue),key=(ast?'a':'j')+Math.round(h/2);
+    if(key!==sprKey){spr=sprite(h,false,ast?14:85);sprHot=sprite(h,true,ast?8:85);sprKey=key}
     const r=orb.getBoundingClientRect(),sr=stage.getBoundingClientRect();
     cx2.setTransform(dpr,0,0,dpr,0,0);cx2.clearRect(0,0,W,H);
     if(r.bottom<-200||r.top>H+200){drewStatic=true;return}
     const cx=r.left+r.width/2,cy=r.top+r.height*.52;
     let R=Math.min(sr.width*.42,r.height*.62,380);if(innerWidth<=960)R=Math.min(innerWidth*.42,r.height*.58,300);
-    if(S.mode==='astra')R*=1.12;
-    // speaking / listening amplitude
-    let tgt=0;if(st==='speaking')tgt=.55+.45*Math.abs(Math.sin(t*7.1)*Math.sin(t*2.3+1));else if(st==='listening')tgt=.25+.2*Math.sin(t*3);else if(st==='working')tgt=.2;
-    amp+=(tgt-amp)*Math.min(1,dt*6);burst*=Math.pow(.25,dt);
-    const spin=(st==='working'?.55:st==='speaking'?.22:.12)*(S.mode==='astra'?.9:1);
-    if(!S.paused)ry+=dt*spin;
+    if(ast)R*=1.12;R*=zoom;
+    let tg=0;if(st==='speaking')tg=.55+.45*Math.abs(Math.sin(t*7.1)*Math.sin(t*2.3+1));else if(st==='listening')tg=.25+.2*Math.sin(t*3);else if(st==='working')tg=.2;
+    amp+=(tg-amp)*Math.min(1,dt*6);burst*=Math.pow(.25,dt);
+    const spin=(st==='working'?.55:st==='speaking'?.22:.12)*(ast?.9:1);
+    if(!S.paused&&!drag)ry+=dt*spin;
+    if(!drag){yaw+=vyaw;vyaw*=Math.pow(.05,dt);if(Math.abs(vyaw)<1e-4)vyaw=0;if(!ptr.on)pitch*=Math.pow(.6,dt)}
     gridOff=S.paused?gridOff:(gridOff+dt*.08)%1;
     const scale=1+amp*.07+burst*.12+(st==='listening'?.05:0);
     // floor grid
-    const hy=cy+R*.82,bot=Math.min(H,sr.bottom+40);
+    const hy=cy+R*.82/zoom,bot=Math.min(H,sr.bottom+40);
     if(bot>hy+20){cx2.lineWidth=1;for(let k=0;k<16;k++){const z=((k+gridOff)/16),y=hy+(bot-hy)*z*z;cx2.strokeStyle=`hsla(${h},60%,62%,${(.03+.26*z).toFixed(3)})`;cx2.beginPath();cx2.moveTo(Math.max(0,cx-W),y);cx2.lineTo(Math.min(W,cx+W),y);cx2.stroke()}
       const vg=cx2.createLinearGradient(0,hy,0,bot);vg.addColorStop(0,`hsla(${h},60%,62%,0)`);vg.addColorStop(1,`hsla(${h},60%,62%,.16)`);cx2.strokeStyle=vg;cx2.beginPath();for(let j=-22;j<=22;j++){cx2.moveTo(cx+j*10,hy);cx2.lineTo(cx+j*(W/12),bot)}cx2.stroke()}
     // glow
     const gr=cx2.createRadialGradient(cx,cy,0,cx,cy,R*1.15);gr.addColorStop(0,`hsla(${h},85%,60%,${(.2+amp*.12+burst*.2).toFixed(3)})`);gr.addColorStop(.45,`hsla(${h},80%,45%,.07)`);gr.addColorStop(1,`hsla(${h},80%,40%,0)`);
     cx2.fillStyle=gr;cx2.beginPath();cx2.arc(cx,cy,R*1.15,0,6.283);cx2.fill();
-    const wg=cx2.createRadialGradient(cx,cy,0,cx,cy,R*.38);wg.addColorStop(0,`hsla(${h},40%,92%,${S.mode==='astra'?.28:.13})`);wg.addColorStop(1,`hsla(${h},40%,80%,0)`);cx2.fillStyle=wg;cx2.beginPath();cx2.arc(cx,cy,R*.38,0,6.283);cx2.fill();
+    const wg=cx2.createRadialGradient(cx,cy,0,cx,cy,R*.38);wg.addColorStop(0,`hsla(${h},40%,92%,${ast?.28:.13})`);wg.addColorStop(1,`hsla(${h},40%,80%,0)`);cx2.fillStyle=wg;cx2.beginPath();cx2.arc(cx,cy,R*.38,0,6.283);cx2.fill();
     // project
-    const rx=S.mode==='astra'?1.18+Math.sin(t*.15)*.05:.32+Math.sin(t*.21)*.12,cr=Math.cos(rx),sn=Math.sin(rx),f=2.8;
-    const swirl=st==='working'?.9:0,jit=st==='error'?.012:0;
-    const P=new Float32Array(pts.length*3);
-    for(let i=0;i<pts.length;i++){const p=pts[i];const a=ry+(S.mode==='astra'?(1-p.r)*.9:swirl*(1-p.r)*Math.sin(t*.8));const ca=Math.cos(a),sa=Math.sin(a);
-      const br=(S.mode==='astra'?1:1+.03*Math.sin(t*.9+p.p)+amp*.05*Math.sin(t*9+p.p*3))*scale;
-      let x=(p.x*ca-p.z*sa)*br,z=(p.x*sa+p.z*ca)*br,y=p.y*br;if(jit){x+=rnd(-jit,jit);y+=rnd(-jit,jit)}
-      const y1=y*cr-z*sn,z1=y*sn+z*cr,s=f/(f+z1);P[i*3]=cx+x*R*s;P[i*3+1]=cy+y1*R*s;P[i*3+2]=z1}
+    const rx=(ast?1.18+Math.sin(t*.15)*.05:.32+Math.sin(t*.21)*.12)+pitch,cr=Math.cos(rx),sn=Math.sin(rx),f=2.8;
+    const swirl=st==='working'?.9:0,jit=st==='error'?.012:0,rot=ry+yaw,n=pts.length;
+    const project=(x0,y0,z0,rr,br,out,o)=>{const a=rot+(ast?(1-rr)*.9:swirl*(1-rr)*Math.sin(t*.8));const ca=Math.cos(a),sa=Math.sin(a);
+      let x=(x0*ca-z0*sa)*br,z=(x0*sa+z0*ca)*br,y=y0*br;if(jit){x+=rnd(-jit,jit);y+=rnd(-jit,jit)}
+      const y1=y*cr-z*sn,z1=y*sn+z*cr,s=f/(f+z1);out[o]=cx+x*R*s;out[o+1]=cy+y1*R*s;out[o+2]=z1};
+    for(let i=0;i<n;i++){const p=pts[i];project(p.x,p.y,p.z,p.r,(ast?1:1+.03*Math.sin(t*.9+p.p)+amp*.05*Math.sin(t*9+p.p*3))*scale,P,i*3)}
+    // springs: you can push particles around and grab them; they snap back
+    const K=55,Cd=7.5,PR=80,PF=950,g=drag&&drag.mode==='grab'?drag.i:-1;settling=0;
+    for(let i=0;i<n;i++){const o=i*4;if(i===g){D[o]=ptr.x-P[i*3];D[o+1]=ptr.y-P[i*3+1];D[o+2]=0;D[o+3]=0;continue}
+      let dx=D[o],dy=D[o+1],vx=D[o+2],vy=D[o+3],fx=-K*dx-Cd*vx,fy=-K*dy-Cd*vy;
+      if(ptr.on&&!drag){const ex=P[i*3]+dx-ptr.x,ey=P[i*3+1]+dy-ptr.y,d2=ex*ex+ey*ey;if(d2<PR*PR&&d2>1){const d=Math.sqrt(d2),k=(1-d/PR)*PF/d;fx+=ex*k;fy+=ey*k}}
+      vx+=fx*dt;vy+=fy*dt;dx+=vx*dt;dy+=vy*dt;D[o]=dx;D[o+1]=dy;D[o+2]=vx;D[o+3]=vy;if(Math.abs(dx)+Math.abs(dy)>.3)settling=1}
+    if(g>=0&&drag.near){const gx=D[g*4],gy=D[g*4+1];for(let k=0;k<drag.near.length;k+=2){const o=drag.near[k]*4,w=drag.near[k+1];D[o+2]+=(gx*w-D[o])*K*dt*.8;D[o+3]+=(gy*w-D[o+1])*K*dt*.8}}
     cx2.globalCompositeOperation='lighter';
     if(links.length){cx2.lineWidth=.7;const buckets=[[],[],[]];for(let k=0;k<links.length;k+=2){const a=links[k],b=links[k+1],z=(P[a*3+2]+P[b*3+2])/2;buckets[z<-.3?2:z<.3?1:0].push(a,b)}
-      const al=[.06,.12,.24];for(let q=0;q<3;q++){const L=buckets[q];cx2.strokeStyle=`hsla(${h},85%,68%,${(al[q]*(1+amp*.6)).toFixed(3)})`;cx2.beginPath();for(let k=0;k<L.length;k+=2){cx2.moveTo(P[L[k]*3],P[L[k]*3+1]);cx2.lineTo(P[L[k+1]*3],P[L[k+1]*3+1])}cx2.stroke()}}
-    const base=R*(S.mode==='astra'?.02:.03);
-    for(let i=0;i<pts.length;i++){const p=pts[i],z=P[i*3+2],d=Math.max(.08,Math.min(1,(1.1-z)/1.6));const sz=base*p.s*(p.hot?1.25:1)*(f/(f+z))*(1+burst*.5);
-      cx2.globalAlpha=Math.min(1,d*(p.hot?1:.75)+burst*.2);cx2.drawImage(p.hot?sprHot:spr,P[i*3]-sz,P[i*3+1]-sz,sz*2,sz*2)}
-    cx2.globalAlpha=1;cx2.globalCompositeOperation='source-over';
+      const al=[.06,.12,.24];for(let q=0;q<3;q++){const L=buckets[q];cx2.strokeStyle=`hsla(${h},85%,68%,${(al[q]*(1+amp*.6)).toFixed(3)})`;cx2.beginPath();for(let k=0;k<L.length;k+=2){const a=L[k],b=L[k+1];cx2.moveTo(P[a*3]+D[a*4],P[a*3+1]+D[a*4+1]);cx2.lineTo(P[b*3]+D[b*4],P[b*3+1]+D[b*4+1])}cx2.stroke()}}
+    const base=R*(ast?.02:.03);
+    for(let i=0;i<n;i++){const p=pts[i],z=P[i*3+2],d=Math.max(.08,Math.min(1,(1.1-z)/1.6)),lit=p.hot||p.info>=0;const sz=base*p.s*(lit?1.3:1)*(f/(f+z))*(1+burst*.5)*(i===g?1.8:1);
+      cx2.globalAlpha=Math.min(1,d*(lit?1:.7)+burst*.2);cx2.drawImage(lit?sprHot:spr,P[i*3]+D[i*4]-sz,P[i*3+1]+D[i*4+1]-sz,sz*2,sz*2)}
+    // agent nodes: the HQ
+    const list=nodes[ast?'astra':'jarvis'];AP=list.map(nd=>{const o=[0,0,0];project(nd.x,nd.y,nd.z,nd.r,scale,o,0);return {id:nd.id,x:o[0],y:o[1],z:o[2]}}).sort((a,b)=>b.z-a.z);
+    cx2.globalCompositeOperation='source-over';cx2.font='500 10px "JetBrains Mono",ui-monospace,monospace';cx2.textBaseline='middle';
+    for(const a of AP){const front=a.z<.4,busy=agentBusy(a.id),cnt=agentCount(a.id),hov=hoverAgent===a.id,al=front?1:.32,rr=(hov?9:6.5)*(f/(f+a.z));
+      if(busy){cx2.globalAlpha=.35*al;cx2.strokeStyle=`hsla(${h},90%,75%,1)`;cx2.setLineDash([3,5]);cx2.lineDashOffset=-t*30;cx2.beginPath();cx2.moveTo(a.x,a.y);cx2.lineTo(cx,cy);cx2.stroke();cx2.setLineDash([])}
+      cx2.globalAlpha=al;cx2.lineWidth=1.4;cx2.strokeStyle=`hsla(${h},90%,78%,${busy?.55+.45*Math.sin(t*6):.9})`;cx2.beginPath();cx2.arc(a.x,a.y,rr+(busy?2.5+2*Math.sin(t*5):3),0,6.283);cx2.stroke();
+      cx2.fillStyle='#fff';cx2.shadowColor=`hsla(${h},90%,70%,.9)`;cx2.shadowBlur=12;cx2.beginPath();cx2.arc(a.x,a.y,rr*.45,0,6.283);cx2.fill();cx2.shadowBlur=0;
+      const label=AG[a.id].name.toUpperCase()+(cnt?`  ${cnt}`:'')+(busy?'  ···':'');
+      cx2.shadowColor='rgba(0,0,0,.9)';cx2.shadowBlur=6;cx2.fillStyle=cnt?`hsla(${h},90%,80%,${al})`:`rgba(236,231,239,${front?.88:.35})`;cx2.fillText(label,a.x+rr+8,a.y);cx2.shadowBlur=0}
+    cx2.globalAlpha=1;
     drewStatic=true;
   }
+  function hit(x,y){let best=null,bd=30*30;for(const a of AP){if(a.z>.5)continue;const dx=a.x-x,dy=a.y-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best={type:'agent',id:a.id}}}if(best)return best;
+    bd=15*15;for(let i=0;i<pts.length;i++){if(P[i*3+2]>.55)continue;const dx=P[i*3]+D[i*4]-x,dy=P[i*3+1]+D[i*4+1]-y,d=dx*dx+dy*dy;if(d<bd||(d<bd*1.6&&pts[i].info>=0&&!(best&&pts[best.i].info>=0))){bd=Math.min(bd,d);best={type:'pt',i}}}return best}
+  function showTip(i){const L=infoList(),info=pts[i]&&pts[i].info>=0?L[pts[i].info]:null;const x=P[i*3]+D[i*4],y=P[i*3+1]+D[i*4+1];
+    tip.textContent='';const k=document.createElement('b'),tx=document.createElement('span');
+    if(info){k.textContent=info.k;tx.textContent=info.t}else{k.textContent=S.persona==='astra'?'Open star':'Open slot';tx.textContent=S.persona==='astra'?'Room for Astra\'s next idea. Bright stars are ideas, reports and headlines.':'Room to grow. Every bright particle is something Jarvis remembers.'}
+    tip.append(k,tx);tip.hidden=false;const tw=Math.min(300,innerWidth-24);tip.style.maxWidth=tw+'px';tip.style.left=clamp(x+14,8,innerWidth-tw-8)+'px';tip.style.top=clamp(y-12,8,innerHeight-90)+'px';
+    clearTimeout(tipT);tipT=setTimeout(()=>tip.hidden=true,6500)}
+  const pointers=new Map();let pinch0=0,zoom0=1;
+  orb.addEventListener('pointerdown',e=>{if(e.button>0)return;try{orb.setPointerCapture(e.pointerId)}catch(_){}pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});ptr.x=e.clientX;ptr.y=e.clientY;unlockVoice();
+    if(pointers.size===2){const [a,b]=[...pointers.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y)||1;zoom0=zoom;drag=null;return}
+    const hh=hit(e.clientX,e.clientY);drag={x:e.clientX,y:e.clientY,moved:0,t:performance.now(),hit:hh,mode:hh&&hh.type==='pt'?'grab':'rotate',i:hh&&hh.type==='pt'?hh.i:-1,near:[]};
+    if(drag.mode==='grab'){const gx=P[drag.i*3],gy=P[drag.i*3+1];for(let j=0;j<pts.length;j++){if(j===drag.i)continue;const d=Math.hypot(P[j*3]-gx,P[j*3+1]-gy);if(d<75)drag.near.push(j,(1-d/75)*.75)}}
+    vyaw=0;drewStatic=false});
+  orb.addEventListener('pointermove',e=>{ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=e.pointerType==='mouse'||!!drag;drewStatic=false;
+    if(pointers.has(e.pointerId))pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size>=2&&pinch0){const [a,b]=[...pointers.values()];zoom=clamp(zoom0*Math.hypot(a.x-b.x,a.y-b.y)/pinch0,.55,1.9);return}
+    if(!drag){const hh=hit(e.clientX,e.clientY);hoverAgent=hh&&hh.type==='agent'?hh.id:null;orb.style.cursor=hh?(hh.type==='agent'?'pointer':'grab'):'default';return}
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+    if(drag.mode==='rotate'&&drag.moved>4){yaw+=dx*.0085;pitch=clamp(pitch+dy*.006,-1.2,1.2);vyaw=dx*.0085*.5}
+    orb.style.cursor=drag.mode==='grab'?'grabbing':'move'});
+  function end(e){pointers.delete(e.pointerId);if(pointers.size<2)pinch0=0;if(!drag)return;const d=drag;drag=null;orb.style.cursor='default';
+    if(d.moved<8&&performance.now()-d.t<550&&d.hit){if(d.hit.type==='agent')openAgent(d.hit.id);else showTip(d.hit.i)}
+    if(e.pointerType!=='mouse')ptr.on=false}
+  orb.addEventListener('pointerup',end);orb.addEventListener('pointercancel',end);
+  orb.addEventListener('pointerleave',()=>{if(!drag){ptr.on=false;hoverAgent=null}});
+  orb.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0012),.55,1.9);drewStatic=false},{passive:false});
+  orb.addEventListener('dblclick',()=>{zoom=1;pitch=0;yaw=0;vyaw=0;drewStatic=false});
+  orb.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){yaw-=.2}else if(e.key==='ArrowRight'){yaw+=.2}else if(e.key==='+'||e.key==='='){zoom=clamp(zoom*1.1,.55,1.9)}else if(e.key==='-'){zoom=clamp(zoom/1.1,.55,1.9)}else return;e.preventDefault();drewStatic=false});
   addEventListener('resize',resize);resize();requestAnimationFrame(frame);
-  return {burst(){burst=1;drewStatic=false},redraw(){drewStatic=false},hue:()=>shownHue};
+  return {burst(){burst=1;drewStatic=false},redraw(){drewStatic=false;mapKey=''},hue:()=>shownHue};
 })();
 
 /* wave line */
@@ -417,21 +527,44 @@ const FX=(()=>{
     for(let x=0;x<=w;x+=3){const e=Math.sin(Math.PI*x/w);const y=h/2+Math.sin(x*.09+t*9)*h*a*e*Math.sin(t*2.7+x*.02)+Math.sin(x*.21-t*6)*h*a*.4*e;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
   requestAnimationFrame(f)})();
 
-/* =============== clock & state =============== */
+/* =============== clock, state, persona =============== */
 function tick(){const n=new Date();$('#time').textContent=hm(n);$('#date').textContent=n.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase().replace(/,/g,' ·')}
 tick();setInterval(tick,5000);
 const WORDS={idle:'Ready · idle',listening:'Listening…',working:'Working…',speaking:'Speaking',error:'Error · see the response'};
 function setState(st){S.state=st;renderState()}
 function renderState(){const st=S.preview||S.state;$$('#pills [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===st));$('#auto').classList.toggle('on',S.autoHue);
-  $('#readyTxt').textContent=WORDS[st];$('#stCore').textContent=`• Core · ${st}`;$('#pause').textContent=S.paused?'Resume motion':'Pause motion';FX.redraw()}
+  $('#readyTxt').textContent=(st==='speaking'?(S.persona==='astra'?'Astra is speaking':'Jarvis is speaking'):WORDS[st]);$('#stCore').textContent=`• ${S.persona==='astra'?'Astra':'Jarvis'} · ${st}`;$('#pause').textContent=S.paused?'Resume motion':'Pause motion';FX.redraw()}
 let prevT=0;
 $('#pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='auto'){S.autoHue=!S.autoHue;renderState();return}S.preview=b.dataset.st==='idle'?null:b.dataset.st;renderState();clearTimeout(prevT);if(S.preview)prevT=setTimeout(()=>{S.preview=null;renderState()},5000)});
 $('#pause').addEventListener('click',()=>{S.paused=!S.paused;renderState()});
-function setMode(m){S.mode=m;$('#mJ').classList.toggle('on',m==='jarvis');$('#mA').classList.toggle('on',m==='astra');$('#mJ').setAttribute('aria-pressed',String(m==='jarvis'));$('#mA').setAttribute('aria-pressed',String(m==='astra'));
-  $('#coreName').textContent=m==='astra'?'ASTRA':'CLAUDE';$('#coreSub').textContent=m==='astra'?'Deep core · Opus-class mode':'Jarvis core · Auto-route mode';FX.redraw()}
-$('#mJ').addEventListener('click',()=>setMode('jarvis'));$('#mA').addEventListener('click',()=>setMode('astra'));
+function setPersona(p,quiet){if(p!=='astra')p='jarvis';const ch=S.persona!==p;S.persona=p;$('#tip').hidden=true;
+  $('#mJ').classList.toggle('on',p==='jarvis');$('#mA').classList.toggle('on',p==='astra');$('#mJ').setAttribute('aria-pressed',String(p==='jarvis'));$('#mA').setAttribute('aria-pressed',String(p==='astra'));
+  $('#coreName').textContent=p==='astra'?'ASTRA':'JARVIS';$('#coreSub').textContent=p==='astra'?'She · ideas, automations, research, content':'He · inbox, outreach, leads, your day';
+  $('#q').placeholder=p==='astra'?'Ask Astra…':'Ask Jarvis…';renderSkills();renderState();FX.redraw();if(ch&&!quiet&&S.metaReady)saveMeta({persona:p})}
+$('#mJ').addEventListener('click',()=>setPersona('jarvis'));$('#mA').addEventListener('click',()=>setPersona('astra'));
 let capT=0;function caption(t,hold){const c=$('#caption');c.classList.remove('fade');c.textContent=t;clearTimeout(capT);if(!hold)capT=setTimeout(()=>c.classList.add('fade'),9000)}
 
+/* =============== voices: Jarvis is a he, Astra is a she =============== */
+const VO={jarvis:{pref:['Daniel','Google UK English Male','Arthur','Oliver','George','Microsoft Ryan','Microsoft George','Microsoft Thomas','Microsoft Guy','Rishi','Aaron','Alex','Fred'],claude:'rounded',pitch:.9,rate:1.0},
+  astra:{pref:['Google UK English Female','Serena','Kate','Martha','Stephanie','Microsoft Sonia','Microsoft Libby','Microsoft Aria','Microsoft Jenny','Samantha','Karen','Moira','Tessa','Ava','Allison','Zoe','Victoria'],claude:'airy',pitch:1.04,rate:1.0}};
+let webVoices=[];
+function loadVoices(){try{webVoices=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang))}catch(e){webVoices=[]}if(S.drawer==='voices')renderDrawer()}
+if('speechSynthesis' in window){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}}
+let unlocked=false;function unlockVoice(){if(unlocked||!('speechSynthesis' in window))return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+document.addEventListener('pointerdown',unlockVoice,{once:true,capture:true});
+function pickVoice(p){const want=S.meta['voice_'+p];
+  if(want&&want.startsWith('claude:'))return tts?{engine:'claude',voice:want.slice(7)}:null;
+  if(want){const v=webVoices.find(v=>v.name===want);if(v)return {engine:'web',v}}
+  for(const n of VO[p].pref){const v=webVoices.find(v=>v.name.includes(n));if(v)return {engine:'web',v}}
+  if(tts)return {engine:'claude',voice:VO[p].claude};
+  return webVoices[0]?{engine:'web',v:webVoices[0]}:null}
+function chunks(t){const out=[];let cur='';for(const s of t.split(/(?<=[.!?])\s+/)){if((cur+' '+s).length>220&&cur){out.push(cur);cur=s}else cur=cur?cur+' '+s:s}if(cur)out.push(cur);return out}
+async function speak(text,p){p=p||S.persona;const t=plain(text).replace(/https?:\/\/\S+/g,'').replace(/[•*_#>]/g,'').trim().slice(0,2400);const pick=pickVoice(p);if(!t||!pick)return;stopSpeak();
+  if(pick.engine==='web'){const parts=chunks(t);setState('speaking');S.speakId=(S.speakId||0)+1;const id=S.speakId;
+    for(const part of parts){if(id!==S.speakId)break;await new Promise(res=>{try{const u=new SpeechSynthesisUtterance(part);u.voice=pick.v;u.lang=pick.v.lang;u.rate=VO[p].rate;u.pitch=VO[p].pitch;u.onend=u.onerror=()=>res();speechSynthesis.speak(u)}catch(e){res()}})}
+    if(id===S.speakId&&S.state==='speaking')setState('idle');return}
+  if(tts){try{await tts.speak(t.slice(0,1900),{voice:pick.voice})}catch(e){}}}
+function stopSpeak(){S.speakId=(S.speakId||0)+1;try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}if(S.state==='speaking')setState('idle')}
 /* =============== memory: recall =============== */
 function recall(q,k){
   const L=live();if(!L.length)return [];
@@ -494,17 +627,23 @@ function renderBrainCount(){$('#stBrain').textContent=`Connected brain · ${live
 
 /* =============== render: right =============== */
 const BUILTIN=[
- {id:'plan',name:'Plan Today',quick:true,tier:'default',tools:true,prompt:'Plan my day. First call get_schedule, then look at my open directives and what you know about my goals and projects. Give me my top 3 priorities for today (call add_directive for any that are not already directives), then a short timeline for the rest of the day. Be direct, under 12 lines.'},
- {id:'inbox',name:'Inbox Brief',quick:true,tier:'default',tools:true,prompt:'Brief me on my inbox. Call search_inbox with "newer_than:1d in:inbox -category:promotions -category:social". Tell me what needs me today, who is waiting on me, and what can wait. Ignore newsletters and receipts. Under 10 lines. Add a directive for anything I must act on today.'},
- {id:'research',name:'Deep Research',quick:true,tier:'complex',web:true,ask:'What should I research?',prompt:'Research this thoroughly and give me a sharp brief: what is true, what matters, what to do about it, with sources. Topic: '},
- {id:'cascade',name:'Content Cascade',quick:true,tier:'default',ask:'What idea or story should I turn into content?',prompt:'Turn this idea into content in my voice: a 30-second TikTok/Reels script with a scroll-stopping hook, an Instagram caption, a LinkedIn post, and one X post. Use what you know about me, my business and how I talk. Idea: '},
- {id:'review',name:'Weekly Review',tier:'complex',tools:true,prompt:'Run my weekly review. Call get_recent_conversations for the last 7 days and look at my directives and goals. What did I get done, what slipped, what patterns do you see, and what are the 3 things that matter most next week? Be honest, call me out where I am off track. Under 18 lines.'},
- {id:'brain',name:'Brain Check',tier:'complex',prompt:'Look at everything in your brain about me. Summarize who I am and what I am working toward in 5 lines, then list the 5 most important things you DON\'T know about me yet that would make you more useful, as questions I can answer.'},
- {id:'wire',name:'Morning Intel',run:()=>refreshWire(true)},
- {id:'dream',name:'Consolidate Brain',run:()=>consolidate(true)},
+ {id:'update',name:'Give me an update',p:'jarvis',tier:'default',prompt:'Give me my update. Start with what you and Astra did overnight (get_overnight_report), then what needs me today: emails waiting and leads to approve (get_queues), follow-ups, and today\'s calendar (get_schedule). End with the one thing that matters most today. Spoken style, under 10 sentences.'},
+ {id:'inbox',name:'Inbox Brief',p:'jarvis',agent:'inbox'},
+ {id:'scout',name:'Find Leads',p:'jarvis',agent:'scout'},
+ {id:'plan',name:'Plan Today',p:'jarvis',tier:'default',prompt:'Plan my day. Call get_schedule, look at my open directives, what is waiting on me (get_queues) and my goals. Give me my top 3 priorities (call add_directive for any that are not already directives), then a short timeline for the rest of the day. Under 12 lines.'},
+ {id:'ideas',name:'New Ideas',p:'astra',agent:'ideas'},
+ {id:'autolab',name:'Automation Lab',p:'astra',agent:'autolab'},
+ {id:'research',name:'Deep Research',p:'astra',tier:'complex',web:true,ask:'What should I research?',prompt:'Research this thoroughly and give me a sharp brief: what is true, what matters, what to do about it, with sources. Topic: '},
+ {id:'cascade',name:'Content Cascade',p:'astra',tier:'default',ask:'What idea or story should I turn into content?',prompt:'Turn this idea into content in my voice: a 30-second TikTok/Reels script with a scroll-stopping hook, an Instagram caption, a LinkedIn post, and one X post. Use what you know about me, my business and how I talk. Idea: '},
+ {id:'review',name:'Weekly Review',p:'astra',tier:'complex',prompt:'Run my weekly review. Call get_recent_conversations for the last 7 days and get_overnight_report, and look at my directives and goals. What did I get done, what slipped, what patterns do you see, and what are the 3 things that matter most next week? Be honest; call me out where I am off track. Under 18 lines.'},
+ {id:'brain',name:'Brain Check',p:'jarvis',tier:'complex',prompt:'Look at everything in your brain about me. Summarize who I am and what I am working toward in 5 lines, then list the 5 most important things you DON\'T know about me yet that would make you more useful, as questions I can answer.'},
+ {id:'wire',name:'Morning Intel',p:'astra',run:()=>refreshWire(true)},
+ {id:'dream',name:'Consolidate Brain',p:'jarvis',run:()=>consolidate(true)},
 ];
-function allSkills(){return [...BUILTIN,...S.skills.map(s=>({...s,custom:true}))]}
-function renderSkills(){$('#skills').innerHTML=BUILTIN.filter(s=>s.quick).map(s=>`<button class="sk" type="button" data-skill="${s.id}">${esc(s.name)}<span>→</span></button>`).join('');
+const QUICK={jarvis:['update','inbox','scout','plan'],astra:['ideas','autolab','research','cascade']};
+function allSkills(){return [...BUILTIN,...S.skills.map(s=>({...s,custom:true,p:s.p||'jarvis'}))]}
+function renderSkills(){const q=QUICK[S.persona]||QUICK.jarvis;
+  $('#skills').innerHTML=q.map(id=>BUILTIN.find(s=>s.id===id)).map(s=>{const busy=s.agent&&S.running[s.agent];return `<button class="sk${busy?' run':''}" type="button" data-skill="${s.id}">${esc(s.name)}<span>→</span></button>`}).join('');
   $('#reps').innerHTML=S.reports.slice(0,4).map(r=>`<button type="button" data-rep="${esc(r.id)}"><span>${esc(r.title)}</span><span>${esc(ago(r.at))}</span></button>`).join('')}
 function renderSched(){const n=new Date();const groups=[[today(),'Today'],[ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)),'Tomorrow']];
   $('#schedN').textContent=S.calLoaded?`${S.events.filter(e=>ymd(e.start)===today()).length} today`:'';
@@ -515,37 +654,80 @@ function renderWire(){const w=S.wire;const el=$('#wire');
   el.innerHTML=w.items.slice(0,6).map(i=>`<li>${/^https:\/\//.test(i.url||'')?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>`:esc(i.title)}${i.why?`<div>${esc(i.why)}</div>`:''}</li>`).join('')+`<li style="padding-left:0;color:var(--mute);font-size:10.5px">Updated ${esc(ago(w.at))}</li>`}
 function showResp(q,a,meta,sources){$('#resp').hidden=false;$('#rq').textContent=q||'';$('#ra').textContent=a||'';$('#rmeta').innerHTML=meta||'';
   $('#rsrc').innerHTML=(sources||[]).filter(s=>/^https?:\/\//.test(s.url||'')).slice(0,8).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join('')}
-function renderAll(){renderVitals();renderUsage();renderDirs();renderToday();renderBrainCount();renderSkills();renderSched();renderWire()}
+function renderOvernight(){const r=S.runs[0];const b=$('#ov');
+  if(!r){$('#ovWhen').textContent='';b.textContent='No shift has reported yet. Astra\'s night lab runs at 1:37 AM, Jarvis\'s morning ops at 5:41 AM.';return}
+  $('#ovWhen').textContent=`${r.persona==='astra'?'Astra':'Jarvis'} · ${hm(new Date(r.at))}`;b.textContent=String(r.summary||'').split('\n').filter(Boolean).slice(0,5).join('\n')}
+function buildAstraItems(){const L=[];for(const i of S.ideas)L.push({id:i.id,k:i.kind==='automation'?'Automation design':i.kind==='content'?'Content idea':'Idea',t:i.title+(i.pitch?' — '+i.pitch:'')});
+  for(const r of S.reports)L.push({id:r.id,k:'Report',t:r.title});if(S.wire&&S.wire.items)for(const w of S.wire.items)L.push({id:w.title,k:'AI wire',t:w.title+(w.why?' — '+w.why:'')});S.astraItems=L.slice(0,600);FX.redraw()}
+function buildMemOrder(){S.memOrder=live().slice().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||String(b.updated||'').localeCompare(String(a.updated||''))).map(m=>({id:m.id,k:m.kind+(m.pinned?' · pinned':''),t:m.text}))}
+function renderAll(){renderVitals();renderUsage();renderDirs();renderToday();renderBrainCount();renderSkills();renderSched();renderWire();renderOvernight()}
 
-/* =============== Claude: tools, routing, ask =============== */
+/* =============== skill runner =============== */
+async function runSkill(id){
+  const sk=allSkills().find(s=>s.id===id);if(!sk)return;
+  if(sk.p&&sk.p!==S.persona)setPersona(sk.p);
+  if(sk.agent){runAgent(sk.agent);renderSkills();return}
+  if(sk.run){sk.run();return}
+  let prompt=sk.prompt,label=sk.name;
+  if(sk.ask){const v=$('#q').value.trim();if(!v){$('#q').placeholder=sk.ask;$('#q').focus();S.pendingSkill=sk.id;toast(sk.ask);return}prompt=sk.prompt+v;label=`${sk.name}: ${v}`;$('#q').value=''}
+  const b=$(`.sk[data-skill="${sk.id}"]`);if(b)b.classList.add('run');
+  closeDrawer();
+  await ask(prompt,{persona:sk.p||S.persona,tier:sk.tier||'default',label,report:label.slice(0,80),web:!!sk.web&&!!(S.limits&&S.limits.webSearch),noLearn:!!sk.web,via:sk.id==='update'&&S.lastVia==='voice'?'voice':'text'});
+  if(b)b.classList.remove('run');
+}
+/* =============== Claude: personas, tools, routing, ask =============== */
 const TIERN={quick:'Haiku',default:'Sonnet',complex:'Opus'};
-function route(q){const s=q.toLowerCase();if(S.mode==='astra')return 'complex';
-  if(q.length>260||/\b(plan|strateg\w*|why|should i|review|prioriti\w*|pricing|analy[sz]e|decide|decision|compare|pros and cons|think through|feedback|business model)\b/.test(s))return 'complex';
-  if(q.length<110&&/^(what|when|who|where|how many|which|list|show|remind|remember|note|add|log|is|did|do i|am i|hey|hi|yo|thanks|ok)\b/.test(s))return 'quick';
-  return 'default'}
+function route(q,p){const s=q.toLowerCase();
+  const big=q.length>260||/\b(plan|strateg\w*|why|should i|review|prioriti\w*|pricing|analy[sz]e|decide|decision|compare|pros and cons|think through|feedback|business model|idea|ideas|brainstorm)\b/.test(s);
+  const small=q.length<110&&/^(what|when|who|where|how many|which|list|show|remind|remember|note|add|log|is|did|do i|am i|hey|hi|yo|thanks|ok|play|put on|track|mark)\b/.test(s.replace(/^(hey |ok |yo )?(jarvis|astra)[,!.:]?\s*/,''));
+  if(p==='astra')return small?'default':'complex';
+  return big?'complex':small?'quick':'default'}
 async function calTool(){if(!S.calLoaded&&mcp)await startCal();return S.events.map(e=>({title:e.summary,start:e.allDay?ymd(e.start):e.start.toLocaleString(),end:e.allDay?'':hm(e.end),notes:e.desc.slice(0,240)}))}
+function payloadOf(r){let p=r&&r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}return p}
+function findSpotify(o,d=0){if(!o||d>7)return null;if(typeof o==='string')return /^https:\/\/open\.spotify\.com\/(track|album|playlist|artist|episode|show)\//.test(o)?{url:o}:null;
+  if(Array.isArray(o)){for(const x of o){const r=findSpotify(x,d+1);if(r)return r}return null}
+  if(typeof o==='object'){for(const k of Object.keys(o)){const r=findSpotify(o[k],d+1);if(r){if(!r.title&&(o.name||o.title))r.title=String(o.name||o.title)+(o.artists&&o.artists[0]&&o.artists[0].name?' · '+o.artists[0].name:'');return r}}}return null}
+async function playMusic(q){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
+  let url='https://open.spotify.com/search/'+encodeURIComponent(q),title=q,found=false;
+  if(mcp){try{const d=await mcp.describeTool('Spotify','search').catch(()=>null);const props=(d&&d.inputSchema&&d.inputSchema.properties)||{};
+      const key=['query','q','search','term','keywords'].find(k=>k in props)||Object.keys(props).find(k=>props[k]&&props[k].type==='string')||'query';const input={[key]:q};
+      if(props.type){const en=props.type.enum||(props.type.items&&props.type.items.enum);input.type=en&&!en.includes('track')?en[0]:(props.type.type==='array'?['track']:'track')}
+      const r=await mcp.callTool('Spotify','search',input);const hit=findSpotify(r);if(hit){url=hit.url;title=hit.title||q;found=true}}catch(e){}}
+  S.music={url,title,found};renderMusic();return {ready:true,title,how:'A Play on Spotify button is on screen; tapping it opens Spotify and plays.',exactMatch:found}}
+function renderMusic(){const a=$('#play');if(!S.music){a.hidden=true;return}a.hidden=false;a.href=S.music.url;$('#playT').textContent=S.music.title}
 const TOOLS=[
  {name:'search_memory',description:'Search your long-term memory (second brain) about the user. Returns matching memories with ids.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},execute:i=>recall(String(i.query||''),15).map(m=>({id:m.id,kind:m.kind,text:m.text,saved:(m.at||'').slice(0,10)}))},
- {name:'remember',description:'Save something important to long-term memory right now (it is also saved automatically after each reply, so use this only when the user explicitly asks you to remember something).',inputSchema:{type:'object',properties:{text:{type:'string',description:'One standalone sentence'},kind:{type:'string',enum:KINDS}},required:['text']},execute:async i=>{if(!db)throw new Error('Memory is not available here');const ok=await addMem(i.text,i.kind,'jarvis');if(ok)FX.burst();return {saved:ok,note:ok?'saved':'already known'}}},
+ {name:'remember',description:'Save something to long-term memory right now. Memories are also saved automatically after each reply, so use this only when the user explicitly asks you to remember something.',inputSchema:{type:'object',properties:{text:{type:'string',description:'One standalone sentence'},kind:{type:'string',enum:KINDS}},required:['text']},execute:async i=>{if(!db)throw new Error('Memory is not available here');const ok=await addMem(i.text,i.kind,'jarvis');if(ok)FX.burst();return {saved:ok,note:ok?'saved':'already known'}}},
  {name:'forget',description:'Archive a memory by id when the user says it is wrong or asks you to forget it. It can be restored from the Brain panel.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},execute:async i=>{const m=S.mem.find(x=>x.id===String(i.id));if(!m)throw new Error('No memory with that id');await write(()=>memRef(m.id).update({archived:true,why:'forgotten on request',updated:nowIso()}));return {archived:true}}},
  {name:'add_directive',description:'Add a task to the user\'s directives (to-do list).',inputSchema:{type:'object',properties:{text:{type:'string'},due:{type:'string',description:'YYYY-MM-DD or empty'}},required:['text']},execute:async i=>({added:await addTask(i.text,i.due,'jarvis')})},
  {name:'complete_directive',description:'Mark a directive done. Pass words from its text.',inputSchema:{type:'object',properties:{text:{type:'string'}},required:['text']},execute:async i=>{const q=String(i.text||'').toLowerCase();const t=openTasks().find(x=>x.text.toLowerCase().includes(q))||openTasks().find(x=>toks(q).some(w=>x.text.toLowerCase().includes(w)));if(!t)throw new Error('No matching open directive');await write(()=>db.doc('tasks/'+t.id).update({done:true,doneAt:nowIso()}));return {done:t.text}}},
  {name:'list_directives',description:'The user\'s open directives (tasks).',inputSchema:{type:'object',properties:{}},execute:()=>openTasks().slice(0,25).map(t=>({text:t.text,due:t.due}))},
- {name:'update_vital',description:'Track a number on the dashboard (followers, revenue, weight, anything). Creates it if new and keeps its history for the sparkline.',inputSchema:{type:'object',properties:{label:{type:'string'},value:{type:'number'},unit:{type:'string'}},required:['label','value']},execute:async i=>{await setVital(i.label,Number(i.value),i.unit);return {tracked:i.label}}},
+ {name:'update_vital',description:'Track a number on the dashboard (followers, revenue, anything). Creates it if new and keeps its history for the sparkline.',inputSchema:{type:'object',properties:{label:{type:'string'},value:{type:'number'},unit:{type:'string'}},required:['label','value']},execute:async i=>{await setVital(i.label,Number(i.value),i.unit);return {tracked:i.label}}},
  {name:'set_weekly_usage',description:'Set the Claude weekly usage percent shown on the dashboard.',inputSchema:{type:'object',properties:{percent:{type:'number'}},required:['percent']},execute:async i=>{const p=Math.max(0,Math.min(100,Number(i.percent)||0));await write(()=>db.doc('usage/main').set({pct:p,at:nowIso()}));return {set:p}}},
  {name:'get_schedule',description:'Calendar events for today and tomorrow.',inputSchema:{type:'object',properties:{}},execute:()=>calTool()},
- {name:'search_inbox',description:'Search the user\'s Gmail. Use Gmail search syntax. Returns sender, subject, snippet and date for up to 15 threads.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},execute:async i=>{if(!mcp)throw new Error('Gmail is not connected here');const r=await mcp.callTool('Gmail','search_threads',{query:String(i.query||''),pageSize:15,view:'THREAD_VIEW_SUMMARY'});let p=r.payload;if(typeof p==='string')try{p=JSON.parse(p)}catch(e){p={}}
-   return ((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};return {from:n.displayName||m.sender,subject:m.subject,snippet:textOf(m.snippet).slice(0,200),date:m.date,unread:(m.labelIds||[]).includes('UNREAD')}})}},
- {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}},required:[]},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
+ {name:'search_inbox',description:'Search the user\'s Gmail with Gmail search syntax. Returns thread id, sender, subject, snippet and date for up to 15 threads.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},execute:async i=>{if(!mcp)throw new Error('Gmail is not connected here');const p=payloadOf(await mcp.callTool('Gmail','search_threads',{query:String(i.query||''),pageSize:15,view:'THREAD_VIEW_SUMMARY'}));
+   return ((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};return {threadId:t.id,from:n.displayName||m.sender,subject:m.subject,snippet:textOf(m.snippet).slice(0,200),date:m.date,unread:(m.labelIds||[]).includes('UNREAD')}})}},
+ {name:'get_overnight_report',description:'What the overnight and daytime shifts (Jarvis and Astra\'s agents) did recently.',inputSchema:{type:'object',properties:{}},execute:()=>S.runs.slice(0,4).map(r=>({shift:r.shift,persona:r.persona,at:r.at,summary:String(r.summary||'').slice(0,1200)}))},
+ {name:'get_queues',description:'What is waiting on the user: emails needing a reply (with drafts), new leads to approve, approved leads waiting for the next send, and new ideas.',inputSchema:{type:'object',properties:{}},execute:()=>({emails:S.mail.filter(m=>m.status==='open').slice(0,10).map(m=>({from:m.from,subject:m.subject,why:m.why,draft:String(m.draft||'').slice(0,300)})),newLeads:S.leads.filter(l=>l.status==='new').slice(0,10).map(l=>({firm:l.firm,city:l.city,score:l.score,gap:l.gap})),approvedLeads:S.leads.filter(l=>l.status==='approved').length,ideas:S.ideas.filter(i=>i.status==='new').slice(0,8).map(i=>({title:i.title,kind:i.kind,pitch:String(i.pitch||'').slice(0,200)})),outreach:(S.agents.outreach&&S.agents.outreach.note)||''})},
+ {name:'run_agent',description:'Start one of the HQ agents now: inbox (triage email and draft replies), scout (find new leads), ideas (brainstorm offers), autolab (design automations), content (content ideas), radar (AI news), memory (clean up the brain).',inputSchema:{type:'object',properties:{agent:{type:'string',enum:['inbox','scout','ideas','autolab','content','radar','memory']}},required:['agent']},execute:i=>{const id=String(i.agent);if(!AG[id])throw new Error('Unknown agent');setTimeout(()=>runAgent(id),50);return {started:AG[id].name,note:'Running in the background; results appear in its panel.'}}},
+ {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
+ {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-function sysPrompt(q){
+function personaIntro(p){return p==='astra'
+  ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
+  :`You are JARVIS (he/him), ${NAME()}'s AI chief of operations. Voice: crisp, composed and dryly witty, a British butler-engineer in the spirit of Tony Stark's JARVIS: loyal, direct, never fawning. You run the Inbox, Outreach, Scout, Follow-ups, Agenda and Memory agents. ASTRA (she/her) handles strategy, ideas, automation designs, research and content.`}
+function overnightBlock(){const rs=S.runs.filter(r=>Date.now()-new Date(r.at)<36*36e5).slice(0,3);return rs.map(r=>`- ${r.persona||'jarvis'} · ${r.shift||'shift'} · ${new Date(r.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})}: ${String(r.summary||'').slice(0,700)}`).join('\n')||'- No shift has reported yet. Shifts run at 1:37 AM (Astra night lab), 5:41 AM (Jarvis morning ops) and 12:47 PM (inbox sweep).'}
+function queuesBlock(){const m=S.mail.filter(x=>x.status==='open'),l=S.leads.filter(x=>x.status==='new'),ap=S.leads.filter(x=>x.status==='approved'),id=S.ideas.filter(x=>x.status==='new');
+  return `Emails waiting: ${m.length}${m.length?' ('+m.slice(0,4).map(x=>`${x.from}: ${x.subject}`).join('; ')+')':''}\nNew leads to approve: ${l.length}; approved and waiting for the next send: ${ap.length}\nNew ideas in the lab: ${id.length}${id.length?' ('+id.slice(0,3).map(x=>x.title).join('; ')+')':''}\nOutreach: ${(S.agents.outreach&&S.agents.outreach.note)||'no report yet'}`}
+function sysPrompt(q,p){
   const n=new Date();const prof=S.profile&&S.profile.text?S.profile.text:'(No profile yet. It builds as you learn about them.)';
   const dirs=openTasks().slice(0,8).map(t=>`- ${t.text}${t.due?` (due ${t.due})`:''}`).join('\n')||'- none';
   const ev=S.events.filter(e=>ymd(e.start)===today()).map(e=>`- ${e.allDay?'all day':hm(e.start)} ${e.summary}`).join('\n')||'- nothing (or calendar not loaded)';
-  return `You are JARVIS, ${NAME()}'s personal AI and second brain, running inside their Jarvis command center on Claude. Talk like a sharp, loyal chief of staff: direct, casual, confident, brief. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji.
-You remember. Use the memory below naturally ("you told me…" is fine); never claim to remember something that is not there. If you are unsure, say so and ask. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
+  return `${personaIntro(p)}
+You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
+You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You cannot send email or messages; you can read their calendar and inbox with tools, manage their directives, and track numbers.
+You can read the calendar and inbox, run the HQ agents, manage directives, track numbers and queue music. Emails only go out when they tap Send on a drafted reply or approve leads for the morning send; never say you sent something yourself.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
 
 WHO THEY ARE (brain profile):
@@ -553,6 +735,12 @@ ${prof}
 
 RELEVANT MEMORIES:
 ${memBlock(q)||'- (brain is empty so far)'}
+
+WHAT THE SHIFTS DID (overnight and today):
+${overnightBlock()}
+
+WAITING ON THEM:
+${queuesBlock()}
 
 OPEN DIRECTIVES:
 ${dirs}
@@ -562,39 +750,111 @@ ${ev}`;
 }
 function history(){const items=S.turnDocs.slice(0,2).flatMap(d=>(d.items||[]).map(t=>({...t,day:d.day}))).sort((a,b)=>String(a.at).localeCompare(String(b.at))).slice(-6);
   const out=[];for(const t of items){out.push({role:'user',content:String(t.q).slice(0,1500)},{role:'assistant',content:String(t.a).slice(0,1500)})}return out}
-function errText(e){const c=e&&e.code;if(c==='not_granted')return 'Claude access is off for this page. Allow it when the page asks, or reload.';if(c==='rate_limited')return e.reason==='usage_limit'?'You\'ve hit your Claude usage limit. It resets on your plan\'s schedule.':'Too many requests at once. Give it a minute.';if(c==='sampling_disabled')return 'Claude isn\'t available on this account here.';if(c==='refused')return 'Claude declined that one. Try rephrasing.';if(c==='tools_unavailable')return 'This view can\'t run Jarvis\'s tools.';return 'Something went wrong reaching Claude. Try again.'}
-async function speak(text){if(!tts||!text)return;try{await tts.speak(plain(text).slice(0,1900),{voice:$('#voiceSel').value})}catch(e){}}
+function errText(e){const c=e&&e.code;if(c==='not_granted')return 'Claude access is off for this page. Allow it when the page asks, or reload.';if(c==='rate_limited')return e.reason==='usage_limit'?'You\'ve hit your Claude usage limit. It resets on your plan\'s schedule.':'Too many requests at once. Give it a minute.';if(c==='sampling_disabled')return 'Claude isn\'t available on this account here.';if(c==='refused')return 'Claude declined that one. Try rephrasing.';if(c==='tools_unavailable')return 'This view can\'t run Jarvis\'s tools.';if(c==='no_mcp')return 'Connectors aren\'t available in this view.';if(c==='no_web')return 'Web search isn\'t available in this view.';if(c==='needs_reauth')return 'Reconnect that connector in claude.ai Settings → Connectors.';if(c==='server_not_connected')return 'That connector isn\'t connected (claude.ai Settings → Connectors).';if(c==='approval_required'||c==='not_in_manifest')return 'That connector isn\'t allowed for this page yet. Try again and allow it.';return 'Something went wrong reaching Claude. Try again.'}
 async function ask(q,opts={}){
   q=String(q||'').trim();if(!q)return;
+  const call=q.match(/^\s*(?:hey\s+|ok\s+|yo\s+)?(jarvis|astra)\b[\s,!.:]*/i);if(call&&!opts.persona)setPersona(call[1].toLowerCase());
+  const p=opts.persona||S.persona;if(p!==S.persona)setPersona(p);
   if(!sample){showResp(q,'Jarvis needs Claude, which isn\'t available in this view. Open this page on claude.ai.','');return}
   if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;
-  const tier=opts.tier||route(q);const via=opts.via||'text';
+  const tier=opts.tier||route(q,p);const via=opts.via||'text';stopSpeak();
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
-  showResp(opts.label||q,'Thinking…',`Routed → <b>${TIERN[tier]}</b>`);
-  const msgs=[{role:'user',content:sysPrompt(q)},...history(),{role:'user',content:q}];
-  let text='';
+  showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
+  const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:q}];
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
-    const o={modelTier:tier,signal:sig,cache:false,onText:({text:t})=>{text=t;$('#ra').textContent=plain(t);caption(plain(t).slice(-180),true)}};
+    const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true)}};
     if(useTools&&db)o.tools=TOOLS;
     if(opts.web)o.webSearch=true;
     const r=await sample(opts.web?`${q}\n\nWrite for a solo founder running an AI automation agency for small businesses. Plain text, short sections, end with "What to do".`:msgs,o);
-    text=plain(r.text||'');$('#ra').textContent=text+(r.truncated?'\n…(cut short)':'');
-    showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`Routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
+    const text=plain(r.text||'');
+    showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
     if(!S.meta.granted)saveMeta({granted:true});
     setState('idle');caption(text.slice(0,180));
-    if(via==='voice'||$('#speakAll').checked)speak(text);
+    if(via==='voice'||$('#speakAll').checked)speak(text,p);
     const at=nowIso();
-    saveTurn({q:String(opts.label||q).slice(0,2000),a:text.slice(0,4000),at,tier:r.modelTierApplied||tier,via});
+    saveTurn({q:String(opts.label||q).slice(0,2000),a:text.slice(0,4000),at,tier:r.modelTierApplied||tier,via,persona:p});
     saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
-    if(opts.report)write(()=>db.collection('reports').add({title:opts.report,text:text.slice(0,20000),at,sources:(r.sources||[]).slice(0,12)}));
+    if(opts.report)write(()=>db.collection('reports').add({title:opts.report,text:text.slice(0,20000),at,persona:p,sources:(r.sources||[]).slice(0,12)}));
     if(!opts.noLearn)learn(`${opts.label||q}`,text);
   }catch(e){
-    if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent=(e.text?plain(e.text)+'\n':'')+'(stopped)';}
+    if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent=(e.text?plain(e.text)+'\n':'')+'(stopped)'}
     else{setState('error');$('#ra').textContent=(e&&e.text?plain(e.text)+'\n\n':'')+errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}
   }finally{$('#rstop').hidden=true;$('#sendb').disabled=false}
 }
 
+/* =============== agent runs (in the page; the shifts run them on a schedule too) =============== */
+async function setAgent(id,patch){S.agents[id]={...(S.agents[id]||{}),...patch};if(S.drawer==='agent'&&S.agentId===id)renderDrawer();if(db)await write(()=>db.doc('agents/'+id).set({...S.agents[id]}))}
+const slug=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||('x'+Date.now());
+async function runInbox(){
+  if(!mcp)throw {code:'no_mcp'};
+  const queued=S.mail.filter(m=>m.status!=='dismissed').map(m=>m.threadId).slice(0,60);
+  const tools=[TOOLS.find(t=>t.name==='search_inbox'),
+   {name:'read_thread',description:'Read one Gmail thread: subject, the last messages with sender, date, messageId and body.',inputSchema:{type:'object',properties:{threadId:{type:'string'}},required:['threadId']},execute:async i=>{const p=payloadOf(await mcp.callTool('Gmail','get_thread',{threadId:String(i.threadId),messageFormat:'PLAIN_TEXT'}));const ms=(p&&p.messages)||[];
+     return {subject:(ms[0]||{}).subject,messages:ms.slice(-4).map(m=>({messageId:m.id,fromName:((m.addressDisplayNames||[])[0]||{}).displayName,fromEmail:m.sender,date:m.date,body:String(m.plaintextBody||m.snippet||'').slice(0,1800)}))}}},
+   {name:'queue_reply',description:'Queue an email that needs the user, with your drafted reply. Use the messageId and fromEmail of the latest message from the other person, as read_thread gave them.',inputSchema:{type:'object',properties:{threadId:{type:'string'},messageId:{type:'string'},fromName:{type:'string'},fromEmail:{type:'string'},subject:{type:'string'},why:{type:'string',description:'One line: why it needs them'},draft:{type:'string',description:'The reply, plain text, signed with their first name'},priority:{type:'string',enum:['reply','fyi']}},required:['threadId','messageId','subject','draft']},
+     execute:async i=>{const id=String(i.threadId||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80);if(!id)throw new Error('threadId required');
+       await write(()=>db.doc('mail/'+id).set({threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:i.priority==='fyi'?'fyi':'reply',status:'open',at:nowIso(),by:'inbox'}));return {queued:true}}}];
+  const r=await sample(`${personaIntro('jarvis')}
+Run the Inbox agent for ${NAME()}. Profile: ${(S.profile&&S.profile.text||'').slice(0,1200)}
+1. Call search_inbox with "newer_than:2d in:inbox -category:promotions -category:social -category:forums".
+2. Pick the threads that need a personal reply from them: clients, prospects answering outreach, people asking them something, money, deadlines. Skip newsletters, receipts, notifications, automated mail and cold pitches aimed at them. Skip these thread ids, they are already handled: ${queued.join(', ')||'none'}.
+3. For each, call read_thread, then queue_reply with a reply drafted in their voice: casual, direct, short, signed with their first name. If it only needs reading, use priority "fyi" and a one-line draft.
+4. Finish with 2-5 short lines: what you queued and anything urgent. Never claim anything was sent.`,{modelTier:'default',tools,cache:false});
+  return plain(r.text)}
+async function runScout(){
+  if(!(S.limits&&S.limits.webSearch))throw {code:'no_web'};
+  const have=[...new Set(S.leads.map(l=>l.firm))];
+  const list=await sample.json(`Find 8 small firms that would buy done-for-you AI automation (inbox triage, instant lead response, client intake, document chasing) before tax season: CPA, bookkeeping, tax prep and marketing firms with 2-30 people in Tacoma, Olympia, Lacey, Puyallup, Gig Harbor or Seattle, Washington. Prefer firms whose website shows a gap: contact form only, no online booking, a generic info@ inbox, no client portal.
+Skip these firms: ${have.slice(0,150).join('; ')||'none'}.
+Only use a business email that is published on their own website; never guess one (leave it empty).
+Reply with only a JSON array: [{"firm":"","city":"","type":"","website":"https://…","email":"","phone":"","contact":"owner or partner if public","gap":"the specific gap you saw","score":1-10,"why":"why they fit"}]`,{modelTier:'default',webSearch:true,cache:false});
+  let n=0;const known=new Set(have.map(x=>x.toLowerCase()));
+  for(const l of (Array.isArray(list)?list:[]).slice(0,10)){const firm=String(l&&l.firm||'').trim();if(!firm||known.has(firm.toLowerCase()))continue;known.add(firm.toLowerCase());
+    await write(()=>db.doc('leads/'+slug(firm)).set({firm:firm.slice(0,120),city:String(l.city||'').slice(0,60),type:String(l.type||'').slice(0,60),website:/^https:\/\//.test(l.website||'')?String(l.website).slice(0,200):'',email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.email||'')?String(l.email):'',phone:String(l.phone||'').slice(0,30),contact:String(l.contact||'').slice(0,80),gap:String(l.gap||'').slice(0,300),score:Math.max(1,Math.min(10,Number(l.score)||5)),why:String(l.why||'').slice(0,300),status:'new',at:nowIso(),by:'scout'}));n++}
+  return `Scout found ${n} new firm${n===1?'':'s'}. Approve the good ones and the morning shift writes their emails and queues them for the 7 AM send.`}
+async function runIdeas(kind){
+  const prof=S.profile&&S.profile.text||'';const recent=live().slice(0,40).map(m=>`- ${m.text}`).join('\n');const old=S.ideas.slice(0,40).map(i=>`- ${i.title}`).join('\n')||'- none';
+  const want={offer:'5 new business ideas: offers, products or plays that could grow the business fast, including at least one bold "next big thing" bet. For each: who buys it, what to charge, and the first step.',
+    automation:'5 automations to design: ones they can sell to small businesses (especially CPA, bookkeeping and marketing firms) or run in their own business. For each: the trigger, the steps, the tools (Make, Gmail, Google Sheets, an AI step), time to build, who to sell it to and the price.',
+    content:'5 short-form content ideas (TikTok, Reels, LinkedIn) from their current work: the hook, the point and the call to action.'}[kind];
+  const out=await sample.json(`${personaIntro('astra')}
+What you know about ${NAME()}:
+${prof}
+
+Recent memory:
+${recent}
+
+Already proposed (do not repeat):
+${old}
+
+Come up with ${want}
+Reply with only a JSON array: [{"title":"","pitch":"2-3 sentences","how":"steps or build outline","who":"","price":"","effort":1-5,"value":1-5}]`,{modelTier:'complex',cache:false});
+  let n=0;for(const i of (Array.isArray(out)?out:[]).slice(0,6)){const title=String(i&&i.title||'').trim();if(!title)continue;
+    await write(()=>db.collection('ideas').add({title:title.slice(0,140),pitch:String(i.pitch||'').slice(0,800),how:String(i.how||'').slice(0,2000),who:String(i.who||'').slice(0,200),price:String(i.price||'').slice(0,100),effort:Number(i.effort)||3,value:Number(i.value)||3,kind,status:'new',at:nowIso(),by:'astra'}));n++}
+  return `${n} new ${kind==='automation'?'automation designs':kind==='content'?'content ideas':'ideas'} in the lab.`}
+async function specIdea(id){const it=S.ideas.find(x=>x.id===id);if(!it||!sample)return;S.running['spec'+id]=true;renderDrawer();
+  try{const r=await sample(`${personaIntro('astra')}\nWrite a build spec for this ${it.kind==='automation'?'automation':'idea'} so it can be built in Make (or the right tool) this week: trigger, each module/step in order, data it needs, the AI prompt if any, how to test it, and how to sell it in one paragraph. Plain text, numbered steps.\n\nTitle: ${it.title}\nPitch: ${it.pitch}\nOutline: ${it.how}`,{modelTier:'default',cache:false});
+    await write(()=>db.doc('ideas/'+id).update({spec:plain(r.text).slice(0,12000),status:it.status==='new'?'liked':it.status,specAt:nowIso()}))}catch(e){toast(errText(e))}
+  S.running['spec'+id]=false;renderDrawer()}
+async function runAgent(id){
+  const a=AG[id];if(!a||S.running[id])return;
+  if(a.persona!==S.persona)setPersona(a.persona);
+  if(id==='outreach'){openAgent(id);toast('Outreach sends through Make in the 5:41 AM shift. Approve leads here.');return}
+  if(id==='memory'){consolidate(true);return}
+  if(id==='radar'){refreshWire(true);openAgent(id);return}
+  if(id==='agenda'){runSkill('update');return}
+  if(id==='strategy'){runSkill('review');return}
+  if(id==='followup'){ask('Who do I need to follow up with today, and what do I say to each? Use the overnight report, my email queue, leads and directives. Add a directive for each follow-up that is due.',{persona:'jarvis',tier:'default',label:'Follow-ups'});return}
+  if(!sample){toast('Needs Claude in this view');return}if(!db){toast('Needs the brain store');return}
+  S.running[id]=true;setAgent(id,{status:'working',last:nowIso()});setState('working');caption(`${a.name} is working…`,true);
+  try{let note='';
+    if(id==='inbox')note=await runInbox();else if(id==='scout')note=await runScout();else if(id==='ideas')note=await runIdeas('offer');else if(id==='autolab')note=await runIdeas('automation');else if(id==='content')note=await runIdeas('content');
+    S.running[id]=false;await setAgent(id,{status:'idle',last:nowIso(),note:String(note).slice(0,400)});
+    caption(note.slice(0,180));toast(`${a.name} finished`);if(!S.meta.granted)saveMeta({granted:true});FX.burst();
+  }catch(e){S.running[id]=false;await setAgent(id,{status:'idle',note:'Last run failed: '+errText(e)});toast(errText(e))}
+  setState('idle');
+}
 /* =============== learning =============== */
 function learnPrompt(kind,text,max){
   const near=recall(text.slice(0,6000),40).map(m=>`[${m.id}] (${m.kind}) ${m.text}`).join('\n')||'(none yet)';
@@ -626,18 +886,6 @@ async function applyLearn(out,source){
 let learnQ=Promise.resolve();
 function learn(q,a){if(!sample||!db)return;learnQ=learnQ.then(async()=>{try{const out=await sample.json(learnPrompt('conversation',`${NAME()}: ${q}\nJarvis: ${String(a).slice(0,3000)}`,6),{modelTier:'quick',cache:false});await applyLearn(out,'jarvis')}catch(e){}})}
 async function learnChunk(text,kind,source){const out=await sample.json(learnPrompt(kind,text,12),{modelTier:'default',cache:false});return applyLearn(out,source)}
-
-/* =============== skills =============== */
-async function runSkill(id){
-  const sk=allSkills().find(s=>s.id===id);if(!sk)return;
-  if(sk.run){sk.run();return}
-  let prompt=sk.prompt,label=sk.name;
-  if(sk.ask){const v=$('#q').value.trim();if(!v){$('#q').placeholder=sk.ask;$('#q').focus();S.pendingSkill=sk.id;toast(sk.ask);return}prompt=sk.prompt+v;label=`${sk.name}: ${v}`;$('#q').value=''}
-  const b=$(`.sk[data-skill="${sk.id}"]`);if(b)b.classList.add('run');
-  closeDrawer();
-  await ask(prompt,{tier:S.mode==='astra'?'complex':(sk.tier||'default'),label,report:label.slice(0,80),web:!!sk.web&&!!(S.limits&&S.limits.webSearch),noLearn:!!sk.web});
-  if(b)b.classList.remove('run');
-}
 
 /* =============== AI wire =============== */
 async function refreshWire(force){
@@ -740,13 +988,15 @@ async function exportBrain(){
 
 /* =============== drawers =============== */
 function openDrawer(k){S.drawer=k;$('#drB').innerHTML='';$('#dr').hidden=false;renderDrawer();setTimeout(()=>$('#drX').focus(),30)}
+function openAgent(id){if(!AG[id])return;S.agentId=id;openDrawer('agent')}
 function closeDrawer(){S.drawer=null;$('#dr').hidden=true;S.editing=null}
+function typingInDrawer(){const a=document.activeElement;return a&&$('#drB').contains(a)&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='bq'}
 function renderBrainParts(){
   if(S.drawer!=='brain'||!$('#mlist'))return;const L=live();
   $('#drS').textContent=`v${S.meta.version||1} · ${L.length} memories${S.meta.consolidatedAt?` · improved ${ago(S.meta.consolidatedAt)}`:''}`;
   $('#bprof').textContent=S.profile&&S.profile.text||'Jarvis writes your profile here after its first daily consolidation. Talk to it, or feed it below.';
   $('#bdig').innerHTML=S.digest&&S.digest.text?`<h3>What I learned · ${esc(S.digest.day||'')}</h3><div class="prof" style="background:none">${esc(S.digest.text)}</div>`:'';
-  const db_=$('#bdream');db_.disabled=!!S.dreaming;db_.textContent=S.dreaming?'Consolidating…':'Consolidate now';
+  const bd=$('#bdream');bd.disabled=!!S.dreaming;bd.textContent=S.dreaming?'Consolidating…':'Consolidate now';
   const counts={};for(const m of L)counts[m.kind]=(counts[m.kind]||0)+1;const arch=S.mem.filter(m=>m.archived);
   $('#kinds').innerHTML=['all',...KINDS,'archived'].filter(x=>x==='all'||(x==='archived'?arch.length:counts[x])).map(x=>`<button type="button" data-kind="${x}" class="${S.brainKind===x?'on':''}">${x} ${x==='all'?L.length:x==='archived'?arch.length:counts[x]}</button>`).join('');
   let list=S.brainKind==='all'?L:S.brainKind==='archived'?arch:L.filter(m=>m.kind===S.brainKind);
@@ -754,10 +1004,40 @@ function renderBrainParts(){
   if(S.editing&&document.activeElement&&document.activeElement.id==='medit')return;
   $('#mlist').innerHTML=list.slice(0,300).map(m=>S.editing===m.id?`<div class="mem"><div class="t"><textarea class="inp" id="medit">${esc(m.text)}</textarea><div class="brow"><button class="btn p" type="button" data-act="msave" data-id="${esc(m.id)}">Save</button><button class="btn" type="button" data-act="mcancel">Cancel</button></div></div></div>`:
     `<div class="mem"><div class="t"><div class="k">${esc(m.kind)}${m.pinned?' · pinned':''}</div>${esc(m.text)}<div class="w">${esc((m.at||'').slice(0,10))} · ${esc(m.source||'')}${m.archived&&m.why?` · ${esc(m.why)}`:''}</div></div><div class="b">${m.archived?`<button type="button" data-act="restore" data-id="${esc(m.id)}" aria-label="Restore">↺</button>`:`<button type="button" class="${m.pinned?'on':''}" data-act="pin" data-id="${esc(m.id)}" aria-label="Pin">★</button><button type="button" data-act="edit" data-id="${esc(m.id)}" aria-label="Edit">✎</button><button type="button" data-act="arch" data-id="${esc(m.id)}" aria-label="Forget">×</button>`}</div></div>`).join('')||'<p class="note">Nothing here yet. Talk to Jarvis or feed it above.</p>';
-  $('#binbox').innerHTML=`Add the <b>jarvis-brain</b> skill to claude.ai. Every chat then drops what it learned into this brain's inbox, and Jarvis files it the next time you open this page.${S.inbox.length?` ${S.inbox.length} note${S.inbox.length>1?'s':''} waiting.`:''}`;
+  $('#binbox').innerHTML=`Add the <b>jarvis-brain</b> skill to claude.ai. Every chat then drops what it learned into this brain's inbox, and the next shift (or your next visit) files it.${S.inbox.length?` ${S.inbox.length} note${S.inbox.length>1?'s':''} waiting.`:''}`;
+}
+function itemsList(items){return (items||[]).slice(0,30).map(i=>`<div class="card"><div class="h"><span>${esc(i.title||'')}</span>${i.when?`<span class="s">${esc(i.when)}</span>`:''}</div>${i.detail?`<p>${esc(i.detail)}</p>`:''}${/^https:\/\//.test(i.url||'')?`<a href="${esc(i.url)}" target="_blank" rel="noopener" style="font:12px var(--sans)">Open</a>`:''}</div>`).join('')}
+function mailCard(m){return `<div class="card"><div class="h"><span>${esc(m.from||'Unknown sender')}</span><span class="s">${m.priority==='fyi'?'FYI':'Needs a reply'}</span></div><div class="s">${esc(m.subject||'')}${m.at?` · ${esc(ago(m.at))}`:''}</div>${m.why?`<p>${esc(m.why)}</p>`:''}
+  <textarea class="inp" rows="5" data-draft="${esc(m.id)}" aria-label="Reply to ${esc(m.from||'')}">${esc(m.draft||'')}</textarea>
+  <div class="brow"><button class="btn p" type="button" data-act="send" data-id="${esc(m.id)}">Send reply</button><button class="btn" type="button" data-act="gdraft" data-id="${esc(m.id)}">Save to Gmail drafts</button><button class="btn" type="button" data-act="dismiss" data-id="${esc(m.id)}">Done</button></div></div>`}
+function leadCard(l){return `<div class="card"><div class="h"><span>${esc(l.firm)}</span><span class="s">${esc(String(l.score||''))}/10</span></div><div class="s">${esc([l.city,l.type,l.contact].filter(Boolean).join(' · '))}</div>${l.gap?`<p>${esc(l.gap)}</p>`:''}${l.why?`<p class="s">${esc(l.why)}</p>`:''}
+  <div class="s">${esc([l.email||'no public email',l.phone].filter(Boolean).join(' · '))}${/^https:\/\//.test(l.website||'')?` · <a href="${esc(l.website)}" target="_blank" rel="noopener">site</a>`:''}</div>
+  <div class="brow">${l.status==='new'?`<button class="btn p" type="button" data-act="lapprove" data-id="${esc(l.id)}">Approve for outreach</button><button class="btn" type="button" data-act="lskip" data-id="${esc(l.id)}">Skip</button>`:`<span class="tagx">${esc(l.status)}</span>`}</div></div>`}
+function ideaCard(i){const busy=S.running['spec'+i.id];return `<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="s">${esc(i.status)}</span></div>${i.pitch?`<p>${esc(i.pitch)}</p>`:''}${i.who||i.price?`<div class="s">${esc([i.who,i.price].filter(Boolean).join(' · '))}</div>`:''}
+  ${i.how?`<details><summary class="s" style="cursor:pointer">How it works</summary><p style="white-space:pre-wrap">${esc(i.how)}</p></details>`:''}${i.spec?`<details><summary class="s" style="cursor:pointer">Build spec</summary><p style="white-space:pre-wrap">${esc(i.spec)}</p></details>`:''}
+  <div class="brow"><button class="btn" type="button" data-act="ilike" data-id="${esc(i.id)}">${i.status==='liked'?'Liked':'Like'}</button><button class="btn" type="button" data-act="ispec" data-id="${esc(i.id)}"${busy?' disabled':''}>${busy?'Writing spec…':i.spec?'Rewrite spec':'Spec it'}</button><button class="btn" type="button" data-act="ipark" data-id="${esc(i.id)}">Park</button></div></div>`}
+function agentBody(id){
+  const s=S.agents[id]||{};
+  if(id==='inbox'){const open=S.mail.filter(m=>m.status==='open');const done=S.mail.filter(m=>m.status!=='open').length;
+    return `<h3>Waiting on you · ${open.length}</h3>${open.map(mailCard).join('')||'<p class="note">Nothing waiting. Run it to check the last two days.</p>'}<p class="note">${done} handled. This reads the Gmail connected to Claude. Replies to your outreach inbox only show up if that inbox forwards here.</p>`}
+  if(id==='scout'){const nw=S.leads.filter(l=>l.status==='new'),ap=S.leads.filter(l=>l.status==='approved');
+    return `<h3>New leads · ${nw.length}</h3>${nw.map(leadCard).join('')||'<p class="note">No new leads. Run Scout to find firms.</p>'}${ap.length?`<h3>Approved · waiting for the next send · ${ap.length}</h3>${ap.map(leadCard).join('')}`:''}`}
+  if(id==='outreach'){const b=s.batch;const ap=S.leads.filter(l=>l.status==='approved');
+    return `<h3>Autopilot</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-act="auto" data-id="outreach"${s.auto?' checked':''}> Queue approved leads for the 7 AM send without asking me</label>
+     <p class="note">How sending works: your Make scenarios send at 7:00 AM from the outreach inbox. The old HQ's checks run them through Dec 23, then pause for the holidays until Jan 3. From Jan 4 the 5:41 AM shift writes emails for approved leads and builds the next batch in Make. With autopilot off it waits for you to approve the batch below.</p>
+     ${b&&b.items&&b.items.length?`<h3>Next batch · ${esc(b.for||'')} · ${b.items.length} emails</h3>${b.items.slice(0,20).map(x=>`<div class="card"><div class="h"><span>${esc(x.firm||'')}</span><span class="s">${esc(x.email||'')}</span></div><div class="s">${esc(x.subject||'')}</div><p style="white-space:pre-wrap">${esc(x.body||'')}</p></div>`).join('')}<div class="brow">${b.approved?'<span class="tagx">Approved</span>':'<button class="btn p" type="button" data-act="bapprove">Approve this batch</button>'}</div>`:'<p class="note">No batch waiting.</p>'}
+     <h3>Approved leads · ${ap.length}</h3>${ap.map(leadCard).join('')||'<p class="note">Approve leads in Scout to feed the next batch.</p>'}`}
+  if(id==='ideas'||id==='autolab'||id==='content'){const k=id==='ideas'?'offer':id==='autolab'?'automation':'content';const L=S.ideas.filter(i=>(i.kind||'offer')===k&&i.status!=='parked');
+    return `<h3>${id==='autolab'?'Automation designs':id==='content'?'Content ideas':'Ideas'} · ${L.length}</h3>${L.map(ideaCard).join('')||'<p class="note">Nothing yet. Run it.</p>'}`}
+  if(id==='radar'){return `<h3>AI wire</h3>${(S.wire&&S.wire.items||[]).map(w=>`<div class="card"><div class="h"><span>${esc(w.title)}</span></div>${w.why?`<p>${esc(w.why)}</p>`:''}${/^https:\/\//.test(w.url||'')?`<a href="${esc(w.url)}" target="_blank" rel="noopener" style="font:12px var(--sans)">Source</a>`:''}</div>`).join('')||'<p class="note">Run it to scan the news.</p>'}`}
+  if(id==='memory'){return `<h3>Brain</h3><p class="note">${live().length} memories · v${S.meta.version||1}${S.meta.consolidatedAt?` · cleaned ${ago(S.meta.consolidatedAt)}`:''}${S.inbox.length?` · ${S.inbox.length} notes waiting to be filed`:''}</p><div class="brow"><button class="btn" type="button" data-act="openbrain">Open the brain</button></div>`}
+  if(id==='strategy'){const r=S.reports.find(x=>/weekly review/i.test(x.title||''));return r?`<h3>${esc(r.title)} · ${esc(ago(r.at))}</h3><div class="prof" style="background:none">${esc(r.text)}</div>`:'<p class="note">No review yet. Run it on Sundays.</p>'}
+  if(id==='agenda'){const r=S.runs.find(x=>x.shift==='morning');return r?`<h3>This morning's report · ${esc(hm(new Date(r.at)))}</h3><div class="prof" style="background:none">${esc(r.summary||'')}</div>`:'<p class="note">The 5:41 AM shift writes this every morning. Tap Run now for a live update.</p>'}
+  return '';
 }
 function renderDrawer(){
-  const k=S.drawer;if(!k)return;const B=$('#drB');if(k!=='brain'&&$('#mlist'))B.innerHTML='';
+  const k=S.drawer;if(!k)return;const B=$('#drB');if(typingInDrawer()){S.pendingRender=true;return}
+  if(k!=='brain'&&$('#mlist'))B.innerHTML='';
   if(k==='brain'){
     $('#drT').textContent='BRAIN';
     if(!$('#mlist')){B.innerHTML=`<h3>Who you are</h3><div class="prof" id="bprof"></div><div id="bdig"></div>
@@ -773,15 +1053,32 @@ function renderDrawer(){
       <h3>Connect your other Claude chats</h3>
       <div class="note" id="binbox"></div>`;$('#bq').value=S.brainQ}
     renderBrainParts();renderImp();
+  }else if(k==='agent'){
+    const id=S.agentId,a=AG[id],s=S.agents[id]||{},busy=agentBusy(id);
+    $('#drT').textContent=a.name.toUpperCase();$('#drS').textContent=`${a.persona==='astra'?'Astra':'Jarvis'}'s agent · ${busy?'working':'idle'}${s.last?` · last run ${ago(s.last)}`:''}`;
+    B.innerHTML=`<p class="job">${esc(a.job)}</p>${s.note?`<div class="prof">${esc(s.note)}</div>`:''}${s.items&&s.items.length?`<h3>From the last shift</h3>${itemsList(s.items)}`:''}
+      <div class="brow">${id==='outreach'?'':`<button class="btn p" type="button" data-act="run" data-id="${id}"${busy?' disabled':''}>${busy?'Working…':'Run now'}</button>`}<button class="btn" type="button" data-act="hq">All agents</button></div>${agentBody(id)}`;
+  }else if(k==='hq'){
+    $('#drT').textContent='HQ';$('#drS').textContent='Jarvis runs operations · Astra runs strategy';
+    const tile=a=>{const s=S.agents[a.id]||{},c=agentCount(a.id),busy=agentBusy(a.id);return `<button class="agt" type="button" data-agent="${a.id}"><b>${esc(a.name)}${c?` <i>${c}</i>`:''}</b><span>${busy?'working…':s.last?'ran '+esc(ago(s.last)):'not run yet'}</span><span class="j">${esc(a.job)}</span></button>`};
+    B.innerHTML=`<h3>Jarvis · operations</h3><div class="agl">${AGENTS.jarvis.map(tile).join('')}</div><h3>Astra · strategy</h3><div class="agl">${AGENTS.astra.map(tile).join('')}</div>
+      <h3>Shifts</h3><div class="note">The agents also run on their own, every day:<br>1:37 AM · Astra's night lab: ideas, automation designs, market radar, filing new notes into the brain.<br>5:41 AM · Jarvis's morning ops: inbox triage and drafts, outreach status and the next batch, new leads, follow-ups, your agenda, the overnight report.<br>12:47 PM · Inbox sweep: new mail that needs you.<br>Say "Jarvis, give me an update" any time.</div>
+      <h3>Runs</h3>${S.runs.slice(0,8).map(r=>`<div class="card"><div class="h"><span>${esc(r.persona==='astra'?'Astra':'Jarvis')} · ${esc(r.shift||'shift')}</span><span class="s">${esc(new Date(r.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span></div><p style="white-space:pre-wrap">${esc(r.summary||'')}</p></div>`).join('')||'<p class="note">No runs yet.</p>'}`;
+  }else if(k==='voices'){
+    $('#drT').textContent='VOICES';$('#drS').textContent='Jarvis is a he, Astra is a she';
+    const opts=p=>{const cur=S.meta['voice_'+p]||'';const auto=pickVoice(p);const autoName=auto?(auto.engine==='web'?auto.v.name:'Claude '+auto.voice):'none';
+      return `<option value="">Automatic (${esc(autoName)})</option>`+webVoices.map(v=>`<option value="${esc(v.name)}"${cur===v.name?' selected':''}>${esc(v.name)} · ${esc(v.lang)}</option>`).join('')+(tts?['glassy','rounded','buttery','airy'].map(v=>`<option value="claude:${v}"${cur==='claude:'+v?' selected':''}>Claude voice · ${v}</option>`).join(''):'')};
+    B.innerHTML=['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3><select class="inp" data-voice="${p}" aria-label="${p} voice">${opts(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')+
+      `<p class="note">Browser voices come from your device. For the classic Jarvis sound pick a British male voice such as Daniel (Mac and iPhone) or Google UK English Male (Chrome). If a voice sounds wrong on your phone, pick another here; each device remembers nothing, the choice is saved in Jarvis.</p>`;
   }else if(k==='transcript'){
     $('#drT').textContent='TRANSCRIPT';$('#drS').textContent='Last 14 days';
     const items=S.turnDocs.flatMap(d=>(d.items||[]).map(t=>({...t,day:d.day}))).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-    B.innerHTML=items.length?items.slice(0,200).map(t=>`<div class="tr"><div class="q">${esc(t.q)}</div><div class="a">${esc(t.a)}</div><div class="w">${esc(new Date(t.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(TIERN[t.tier]||'')} · ${esc(t.via||'text')}</div></div>`).join(''):'<p class="note">No conversations yet. Say something to Jarvis.</p>';
+    B.innerHTML=items.length?items.slice(0,200).map(t=>`<div class="tr"><div class="q">${esc(t.q)}</div><div class="a">${esc(t.a)}</div><div class="w">${esc(new Date(t.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(t.persona==='astra'?'Astra':'Jarvis')} · ${esc(TIERN[t.tier]||'')} · ${esc(t.via||'text')}</div></div>`).join(''):'<p class="note">No conversations yet. Say something to Jarvis.</p>';
   }else if(k==='skills'){
     $('#drT').textContent='SKILLS';$('#drS').textContent='Tap to run';
     const keep=$('#skn')?{n:$('#skn').value,p:$('#skp').value,w:$('#skw').checked}:null;
-    B.innerHTML=`<div class="skills" style="grid-template-columns:1fr">${allSkills().map(s=>`<div style="display:flex;gap:6px"><button class="sk" style="flex:1" type="button" data-skill="${esc(s.id)}">${esc(s.name)}<span>→</span></button>${s.custom?`<button class="btn" type="button" data-act="delskill" data-id="${esc(s.id)}" aria-label="Delete skill">×</button>`:''}</div>`).join('')}</div>
-      <h3>Make a skill</h3><input class="inp" id="skn" placeholder="Name, e.g. Client Follow-ups"><textarea class="inp" id="skp" rows="4" style="margin-top:8px" placeholder="What Jarvis should do when you tap it. It can use your calendar, inbox, directives and memory."></textarea>
+    B.innerHTML=`<div class="skills" style="grid-template-columns:1fr">${allSkills().map(s=>`<div style="display:flex;gap:6px"><button class="sk" style="flex:1" type="button" data-skill="${esc(s.id)}">${esc(s.name)} <span style="color:var(--mute);margin-left:auto;margin-right:8px">${s.p==='astra'?'Astra':'Jarvis'}</span><span>→</span></button>${s.custom?`<button class="btn" type="button" data-act="delskill" data-id="${esc(s.id)}" aria-label="Delete skill">×</button>`:''}</div>`).join('')}</div>
+      <h3>Make a skill</h3><input class="inp" id="skn" placeholder="Name, e.g. Client Follow-ups"><textarea class="inp" id="skp" rows="4" style="margin-top:8px" placeholder="What it should do when you tap it. It can use your calendar, inbox, directives, agents and memory."></textarea>
       <div class="brow"><label class="tog"><input type="checkbox" id="skw"> Use web search (no personal tools)</label><button class="btn p" type="button" data-act="addskill">Save skill</button></div>`;
     if(keep){$('#skn').value=keep.n;$('#skp').value=keep.p;$('#skw').checked=keep.w}
   }else if(k==='report'){
@@ -791,13 +1088,41 @@ function renderDrawer(){
 }
 $('#drX').addEventListener('click',closeDrawer);
 $('#dr').addEventListener('click',e=>{if(e.target.id==='dr')closeDrawer()});
+$('#drB').addEventListener('focusout',()=>setTimeout(()=>{if(S.pendingRender&&!typingInDrawer()){S.pendingRender=false;renderDrawer()}},60));
 $('#drB').addEventListener('input',e=>{if(e.target.id==='bq'){S.brainQ=e.target.value;renderBrainParts()}});
-$('#drB').addEventListener('change',e=>{if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0])});
+$('#drB').addEventListener('change',e=>{
+  if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
+  const v=e.target.closest('[data-voice]');if(v){saveMeta({['voice_'+v.dataset.voice]:v.value});return}
+  const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
+});
+async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)return;const ta=document.querySelector(`[data-draft="${CSS.escape(id)}"]`);const body=(ta?ta.value:m.draft||'').trim();
+  if(a==='dismiss'){await write(()=>db.doc('mail/'+id).update({status:'dismissed',doneAt:nowIso(),draft:body}));return}
+  if(!mcp){toast('Gmail isn\'t available in this view');return}if(!body){toast('The reply is empty');return}
+  btn.disabled=true;const old=btn.textContent;btn.textContent=a==='send'?'Sending…':'Saving…';
+  try{let mid=m.messageId;if(!mid){const p=payloadOf(await mcp.callTool('Gmail','get_thread',{threadId:m.threadId||id,messageFormat:'METADATA_ONLY'}));const ms=(p&&p.messages)||[];mid=(ms[ms.length-1]||{}).id}
+    if(!mid)throw {code:'no_mid'};
+    if(a==='send'){await mcp.callTool('Gmail','reply',{messageId:mid,body});await write(()=>db.doc('mail/'+id).update({status:'sent',sentAt:nowIso(),draft:body}));toast('Sent')}
+    else{const input={replyToMessageId:mid,body};if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.fromEmail||''))input.to=[m.fromEmail];if(m.subject)input.subject=/^re:/i.test(m.subject)?m.subject:'Re: '+m.subject;
+      await mcp.callTool('Gmail','create_draft',input);await write(()=>db.doc('mail/'+id).update({status:'drafted',doneAt:nowIso(),draft:body}));toast('Saved to Gmail drafts')}
+  }catch(e){btn.disabled=false;btn.textContent=old;const c=e&&e.code;
+    toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
+  const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
-  const b=e.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,a=b.dataset.act;
-  if(a==='dream')consolidate(true);
+  const b=e.target.closest('button[data-act]');if(!b)return;const id=b.dataset.id,a=b.dataset.act;
+  if(a==='run')runAgent(id);
+  else if(a==='hq')openDrawer('hq');
+  else if(a==='openbrain')openDrawer('brain');
+  else if(a==='send'||a==='gdraft'||a==='dismiss')mailAction(a,id,b);
+  else if(a==='lapprove')write(()=>db.doc('leads/'+id).update({status:'approved',approvedAt:nowIso()}));
+  else if(a==='lskip')write(()=>db.doc('leads/'+id).update({status:'skipped'}));
+  else if(a==='bapprove'){setAgent('outreach',{batch:{...(S.agents.outreach.batch||{}),approved:true,approvedAt:nowIso()}});toast('Batch approved. The next shift queues it in Make.')}
+  else if(a==='ilike')write(()=>db.doc('ideas/'+id).update({status:'liked'}));
+  else if(a==='ipark')write(()=>db.doc('ideas/'+id).update({status:'parked'}));
+  else if(a==='ispec')specIdea(id);
+  else if(a==='vtest'){const p=id;speak(p==='astra'?'Hi, I\'m Astra. Ideas, automations and the big picture are mine.':'Good evening. Jarvis here. Your inbox, outreach and schedule are handled.',p)}
+  else if(a==='dream')consolidate(true);
   else if(a==='export')exportBrain();
   else if(a==='feed'){const v=$('#feed').value;$('#feed').value='';importText(v,'Pasted notes')}
   else if(a==='impstop')S.impStop=true;
@@ -807,16 +1132,19 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='msave'){const t=$('#medit').value.trim();S.editing=null;if(t)write(()=>memRef(id).update({text:t.slice(0,420),updated:nowIso(),source:'edited'}));renderBrainParts()}
   else if(a==='arch')write(()=>memRef(id).update({archived:true,why:'removed by you',updated:nowIso()}));
   else if(a==='restore')write(()=>memRef(id).update({archived:false,updated:nowIso()}));
-  else if(a==='addskill'){const n=$('#skn').value.trim(),p=$('#skp').value.trim();if(!n||!p){toast('Give the skill a name and instructions');return}write(()=>db.collection('skills').add({name:n.slice(0,40),prompt:p.slice(0,3000),tier:'default',web:$('#skw').checked,at:nowIso()}));toast('Skill saved')}
+  else if(a==='addskill'){const n=$('#skn').value.trim(),p=$('#skp').value.trim();if(!n||!p){toast('Give the skill a name and instructions');return}write(()=>db.collection('skills').add({name:n.slice(0,40),prompt:p.slice(0,3000),tier:'default',web:$('#skw').checked,p:S.persona,at:nowIso()}));$('#skn').value='';$('#skp').value='';toast('Skill saved')}
   else if(a==='delskill')write(()=>db.doc('skills/'+id).delete());
-  else if(a==='speakrep'){const r=S.reports.find(x=>x.id===S.repId);if(r&&tts)speak(r.text)}
+  else if(a==='speakrep'){const r=S.reports.find(x=>x.id===S.repId);if(r)speak(r.text,r.persona)}
   else if(a==='copyrep'){const r=S.reports.find(x=>x.id===S.repId);if(r)copy(r.text,b)}
 });
 
 /* =============== events =============== */
 $('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v)return;$('#q').value='';autoGrow();
-  if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder='Ask or continue…';$('#q').value=v;runSkill(id);return}
-  ask(v,{via:S.viaVoice?'voice':'text'});S.viaVoice=false});
+  if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder=S.persona==='astra'?'Ask Astra…':'Ask Jarvis…';$('#q').value=v;runSkill(id);return}
+  const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;
+  if(/^\s*(?:hey\s+|ok\s+)?(jarvis|astra)?[\s,]*(give me (an |my )?update|what'?s on (the |my )?agenda|brief me|what did (you|y'all) do)/i.test(v)){runSkillVia('update',v,via);return}
+  ask(v,{via})});
+function runSkillVia(id,label,via){const sk=BUILTIN.find(s=>s.id===id);ask(sk.prompt,{persona:sk.p,tier:sk.tier,label,via,report:'Update '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})})}
 function autoGrow(){const t=$('#q');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'}
 $('#q').addEventListener('input',autoGrow);
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#askf').requestSubmit()}});
@@ -828,6 +1156,8 @@ $('#reps').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');i
 $('#allSkills').addEventListener('click',()=>openDrawer('skills'));
 $('#openT').addEventListener('click',()=>openDrawer('transcript'));$('#openT2').addEventListener('click',()=>openDrawer('transcript'));
 $('#openB').addEventListener('click',()=>openDrawer('brain'));$('#stBrain').addEventListener('click',()=>openDrawer('brain'));
+$('#openHQ').addEventListener('click',()=>openDrawer('hq'));$('#openV').addEventListener('click',()=>openDrawer('voices'));$('#openV2').addEventListener('click',()=>openDrawer('voices'));
+$('#ov').addEventListener('click',()=>openDrawer('hq'));
 $('#wireR').addEventListener('click',()=>refreshWire(true));
 $('#dirs').addEventListener('change',e=>{const c=e.target.closest('[data-task]');if(c&&db)write(()=>db.doc('tasks/'+c.dataset.task).update({done:true,doneAt:nowIso()}))});
 $('#usage').addEventListener('click',()=>{if(!db){toast('Needs the brain store');return}$('#uedit').hidden=false;$('#uin').value=S.usage?Math.round(S.usage.pct):'';$('#uin').focus()});
@@ -835,20 +1165,20 @@ $('#ucancel').addEventListener('click',()=>$('#uedit').hidden=true);
 $('#usave').addEventListener('click',()=>{const p=Math.max(0,Math.min(100,Number($('#uin').value)));if(isNaN(p))return;$('#uedit').hidden=true;S.usage={pct:p,at:nowIso()};renderUsage();write(()=>db.doc('usage/main').set(S.usage))});
 $('#addVital').addEventListener('click',()=>{$('#q').value='Track ';$('#q').focus();toast('Tell Jarvis the number, e.g. "Track TikTok followers: 12,400"')});
 $('#vitals').addEventListener('click',e=>{const v=e.target.closest('[data-vital]');if(v){$('#q').value=`Update ${(S.vitals.find(x=>x.id===v.dataset.vital)||{}).label||''}: `;$('#q').focus()}});
-$('#voiceSel').addEventListener('change',()=>saveMeta({voice:$('#voiceSel').value}));
 $('#speakAll').addEventListener('change',()=>saveMeta({speakAll:$('#speakAll').checked}));
+$('#play').addEventListener('click',()=>{stopSpeak()});
 
-/* voice */
+/* voice input */
 function talk(){
   if(!dict){toast('Voice input works in the Claude desktop app or Chrome. On your phone, use the keyboard mic.');return}
   if(S.listening){dict.stop().catch(()=>{});return}
-  if(tts){try{tts.stop()}catch(e){}}
+  stopSpeak();
   dictBase=$('#q').value.trim();S.cancelVoice=false;
-  dict.start().catch(e=>{if(e&&e.code==='not_granted'){toast('Microphone access was declined.');}else toast('Couldn\'t start listening.')});
+  dict.start().catch(e=>{if(e&&e.code==='not_granted'){toast('Microphone access was declined.')}else toast('Couldn\'t start listening.')});
 }
 $('#talk').addEventListener('click',talk);
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('#dr').hidden){closeDrawer();return}if(S.listening&&dict){S.cancelVoice=true;dict.stop().catch(()=>{});$('#q').value=dictBase}else if(askAC&&S.state==='working')askAC.abort();else if(tts)try{tts.stop()}catch(x){}return}
+  if(e.key==='Escape'){if(!$('#dr').hidden){closeDrawer();return}if(S.listening&&dict){S.cancelVoice=true;dict.stop().catch(()=>{});$('#q').value=dictBase}else if(askAC&&S.state==='working')askAC.abort();else stopSpeak();return}
   if(e.code==='Space'&&!e.repeat&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement&&document.activeElement.tagName)&&$('#dr').hidden){e.preventDefault();talk()}
 });
 
@@ -856,16 +1186,19 @@ document.addEventListener('keydown',e=>{
 const AUTHZ=/^(needs_reauth|server_not_connected|blocked_by_policy|approval_required|not_in_manifest|selection_required|server_not_found)$/;
 function mErr(server,e){const c=e&&e.code;if(c==='needs_reauth')return `Reconnect ${server} in claude.ai Settings → Connectors.`;if(c==='server_not_connected'||c==='selection_required')return `${server} isn't connected (claude.ai Settings → Connectors).`;if(c==='approval_required'||c==='not_in_manifest')return `${server} isn't allowed for this page yet.`;return `Couldn't reach ${server} just now.`}
 let unCal=null;
-function onCal(res){let p=res&&res.payload;if(typeof p==='string')try{p=JSON.parse(p)}catch(e){p={}}
+function onCal(res){const p=payloadOf(res);
   S.events=((p&&p.events)||[]).filter(e=>e&&e.status!=='cancelled'&&e.start).map(e=>({summary:String(e.summary||'Busy').replace(/^[^\p{L}\p{N}]+/u,'').trim()||'Busy',desc:textOf(e.description).replace(/\s+/g,' ').trim(),allDay:!e.start.dateTime,start:new Date(e.start.dateTime||(e.start.date+'T00:00:00')),end:new Date((e.end&&(e.end.dateTime||(e.end.date+'T00:00:00')))||e.start.dateTime)})).sort((a,b)=>a.start-b.start);
   S.calLoaded=true;S.calErr='';renderToday();renderSched()}
 async function startCal(){if(!mcp)return;if(unCal){unCal();unCal=null}
   const d0=new Date(),d1=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+1);const input={startTime:ymd(d0)+'T00:00:00',endTime:ymd(d1)+'T23:59:59',orderBy:'startTime',pageSize:30},cache={staleTime:120000,gcTime:36e5};
   try{onCal(await mcp.callTool('Google Calendar','list_events',input,{cache}))}catch(e){S.calErr=mErr('Google Calendar',e);renderToday();renderSched();if(AUTHZ.test(e&&e.code||''))return}
   unCal=mcp.watchTool('Google Calendar','list_events',input,ev=>{if(ev.type==='data')onCal(ev.result)},{cache,refetchInterval:300000})}
-async function loadUnread(){if(!mcp)return;try{const r=await mcp.callTool('Gmail','search_threads',{query:'is:unread in:inbox category:primary newer_than:7d',pageSize:1,view:'THREAD_VIEW_IDS_ONLY'},{cache:{staleTime:300000,gcTime:36e5}});let p=r.payload;if(typeof p==='string')try{p=JSON.parse(p)}catch(e){p={}}
+async function loadUnread(){if(!mcp)return;try{const p=payloadOf(await mcp.callTool('Gmail','search_threads',{query:'is:unread in:inbox category:primary newer_than:7d',pageSize:1,view:'THREAD_VIEW_IDS_ONLY'},{cache:{staleTime:300000,gcTime:36e5}}));
   const n=Number(p&&p.resultCountEstimate);S.unread=isNaN(n)?((p&&p.threads)||[]).length:n;renderVitals();
   const v=S.vitals.find(x=>x.id==='inbox');if(db&&S.metaReady&&(!v||!(v.hist||[]).some(x=>x[0]===today())))setVital('inbox',S.unread)}catch(e){}}
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle='#0b080e';g.beginPath();g.roundRect?g.roundRect(0,0,256,256,56):g.rect(0,0,256,256);g.fill();
+  const gr=g.createRadialGradient(128,128,0,128,128,110);gr.addColorStop(0,'rgba(255,190,235,.9)');gr.addColorStop(.35,'rgba(230,80,170,.35)');gr.addColorStop(1,'rgba(230,80,170,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);
+  g.fillStyle='#fff';for(let i=0;i<140;i++){const a=Math.random()*6.283,r=Math.pow(Math.random(),.7)*92;g.globalAlpha=.4+Math.random()*.6;g.beginPath();g.arc(128+Math.cos(a)*r,128+Math.sin(a)*r,Math.random()*2.2+.6,0,6.283);g.fill()}return c.toDataURL('image/png')}
 
 /* =============== boot =============== */
 const C=window.claude;
@@ -874,32 +1207,43 @@ if(!(C&&C.use)){const b=$('#boot');b.hidden=false;b.textContent='Open this page 
 else{
   C.use('db').then(d=>{db=d;if(!d){toast('The brain store isn\'t available in this view.');return}
     const on=(q,f)=>q.onSnapshot(f,()=>{});
-    on(d.collection('mem').orderBy('updated','desc').limit(3000),s=>{S.mem=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)S.memReady=true;renderVitals();renderBrainCount();renderToday();renderBrainParts();maybeAuto()});
+    on(d.collection('mem').orderBy('updated','desc').limit(3000),s=>{S.mem=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)S.memReady=true;buildMemOrder();renderVitals();renderBrainCount();renderToday();renderBrainParts();FX.redraw();maybeAuto()});
     on(d.collection('tasks').orderBy('at','desc').limit(300),s=>{S.tasks=s.docs.map(x=>({id:x.id,...x.data()}));renderDirs()});
     on(d.collection('vitals').limit(60),s=>{S.vitals=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals()});
     on(d.doc('usage/main'),s=>{if(s.exists){S.usage=s.data();renderUsage()}});
-    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;if(S.meta.voice)$('#voiceSel').value=S.meta.voice;$('#speakAll').checked=!!S.meta.speakAll;renderVitals();maybeAuto()});
+    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
-    on(d.collection('reports').orderBy('at','desc').limit(20),s=>{S.reports=s.docs.map(x=>({id:x.id,...x.data()}));renderSkills()});
+    on(d.collection('reports').orderBy('at','desc').limit(20),s=>{S.reports=s.docs.map(x=>({id:x.id,...x.data()}));renderSkills();buildAstraItems()});
     on(d.collection('skills').limit(60),s=>{S.skills=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='skills')renderDrawer()});
-    on(d.doc('wire/latest'),s=>{if(!s.exists&&s.metadata.fromCache)return;if(s.exists)S.wire=s.data();S.wireLoaded=true;renderWire();maybeAuto()});
+    on(d.doc('wire/latest'),s=>{if(!s.exists&&s.metadata.fromCache)return;if(s.exists)S.wire=s.data();S.wireLoaded=true;renderWire();buildAstraItems();maybeAuto()});
     on(d.collection('inbox').limit(50),s=>{S.inbox=s.docs.map(x=>({id:x.id,...x.data()}));renderBrainParts();maybeAuto()});
+    on(d.collection('agents').limit(40),s=>{S.agents={};for(const x of s.docs)S.agents[x.id]={...x.data()};renderSkills();if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
+    on(d.collection('runs').orderBy('at','desc').limit(20),s=>{S.runs=s.docs.map(x=>({id:x.id,...x.data()}));renderOvernight();if(S.drawer==='hq'||S.drawer==='agent')renderDrawer()});
+    on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('ideas').orderBy('at','desc').limit(300),s=>{S.ideas=s.docs.map(x=>({id:x.id,...x.data()}));buildAstraItems();if(S.drawer==='agent')renderDrawer()});
   }).catch(()=>{});
   C.use('mcp').then(m=>{mcp=m;if(!m){S.calErr='Calendar isn\'t available in this view.';renderToday();renderSched();return}startCal();loadUnread()}).catch(()=>{});
   C.use('sample').then(async s=>{sample=s;if(!s){$('#vhint').textContent='Claude isn\'t available in this view, so Jarvis can\'t answer here.';return}try{S.limits=await s.limits()}catch(e){}maybeAuto()}).catch(()=>{});
-  C.use('tts').then(t=>{tts=t;if(!t){$('#rspeak').hidden=true;return}t.onState(({state})=>{if(state==='speaking')setState('speaking');else if(S.state==='speaking')setState('idle')})}).catch(()=>{});
+  C.use('tts').then(t=>{tts=t;if(!t)return;t.onState(({state})=>{if(state==='speaking')setState('speaking');else if(S.state==='speaking')setState('idle')})}).catch(()=>{});
   C.use('dictation').then(d=>{dict=d;
-    if(!d){$('#stVoice').textContent='Voice · output only';$('#vhint').textContent='Type below. Voice input works in the Claude desktop app or Chrome; on your phone, use the keyboard mic. Jarvis still talks back.';return}
+    if(!d){$('#stVoice').textContent='Voice · output only';$('#vhint').textContent='Type below, or use your keyboard\'s mic on your phone. Jarvis and Astra still talk back. Tap-to-talk works in the Claude desktop app and Chrome.';return}
     d.onPartial(({text})=>{$('#q').value=(dictBase+' '+text).trim();autoGrow();caption(text,true)});
     d.onFinal(({text})=>{dictBase=(dictBase+' '+text).trim();$('#q').value=dictBase;autoGrow()});
     d.onState(({state})=>{const on=state==='listening';const was=S.listening;S.listening=on;$('#talk').classList.toggle('on',on);$('#talk').textContent=on?'Tap to send':'Tap to talk';
       if(on){setState('listening');return}
       if(was){if(S.state==='listening')setState('idle');if(!S.cancelVoice&&$('#q').value.trim()){S.viaVoice=true;$('#askf').requestSubmit()}S.cancelVoice=false}});
   }).catch(()=>{});
+  C.use('desktop').then(async d=>{if(!d)return;
+    if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}return}
+    try{const st=await d.install.state();const b=$('#install');
+      if(st==='available'){b.hidden=false;b.textContent='Install app';b.onclick=()=>d.install.request().then(r=>{if(r==='installed')b.textContent='Installed · open it from your apps'}).catch(()=>{})}
+      else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Open app';b.onclick=()=>d.install.open().catch(()=>{})}}catch(e){}
+  }).catch(()=>{});
 }
-setInterval(()=>{renderToday();if(S.calLoaded&&S.calDay&&S.calDay!==today())startCal();S.calDay=today()},60000);
+setInterval(()=>{renderToday();renderOvernight();if(S.calLoaded&&S.calDay&&S.calDay!==today())startCal();S.calDay=today()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)FX.redraw()});
 }
 </script>
