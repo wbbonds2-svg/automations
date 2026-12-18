@@ -595,6 +595,9 @@ const VFILES=[['ort/ort-wasm-simd-threaded.jsep.wasm','https://cdn.jsdelivr.net/
   ...[['config.json',44],['tokenizer.json',3497],['tokenizer_config.json',113],['onnx/model_quantized.onnx',92361116],['voices/bm_george.bin',522240],['voices/bm_fable.bin',522240],['voices/bm_lewis.bin',522240],['voices/bf_emma.bin',522240],['voices/af_heart.bin',522240]].map(([f,n])=>['models/onnx-community/Kokoro-82M-v1.0-ONNX/'+f,HFR+'onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/'+f,n])];
 // fp32 Kokoro for the GPU path (downloaded only when the PC has WebGPU)
 const VGPU=[['models/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model.onnx',HFR+'onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx',325532232]];
+// Whisper small.en for the graphics card: sharper ears, downloaded only when the PC has a GPU that proved fast
+const WSP=HFR+'onnx-community/whisper-small.en/resolve/main/';
+const VWHISPER=[['config.json',2203],['generation_config.json',1956],['preprocessor_config.json',339],['tokenizer.json',2405679],['tokenizer_config.json',282662],['onnx/encoder_model.onnx',352825870],['onnx/decoder_model_merged_q4.onnx',233146255]].map(([f,n])=>['models/onnx-community/whisper-small.en/'+f,WSP+f,n]);
 const vparts=([rel,url,size])=>Array.from({length:Math.max(1,Math.ceil(size/VPART))},(_,i)=>({rel,url,path:size>VPART?rel+'.part'+i:rel,from:i*VPART,to:Math.min(size,(i+1)*VPART)-1}));
 async function voicePath(p){if(!S.vhome){const h=await desk.os.homedir();S.vsep=(await desk.os.platform())==='win32'?'\\':'/';S.vhome=h.replace(/[\\/]+$/,'')+S.vsep+'.jarvis-voice'}return S.vhome+S.vsep+p.split('/').join(S.vsep)}
 async function voiceMissing(list){const out=[];for(const f of (list||VFILES))for(const p of vparts(f)){const abs=await voicePath(p.path);let ok=false;try{ok=(await desk.fs.stat(abs)).size===p.to-p.from+1}catch(e){}if(!ok)out.push({...p,abs})}return out}
@@ -605,7 +608,7 @@ async function downloadVoice(onProg,list){const miss=await voiceMissing(list);co
     const st=await desk.fs.stat(p.abs);if(st.size!==p.to-p.from+1)throw new Error('Download came up short: '+p.path);
     onProg(++done,miss.length)}
   return miss.length}
-async function readVoiceFile(rel){const f=VFILES.find(x=>x[0]===rel)||VGPU.find(x=>x[0]===rel);if(!f)throw new Error('not a voice file: '+rel);
+async function readVoiceFile(rel){const f=VFILES.find(x=>x[0]===rel)||VGPU.find(x=>x[0]===rel)||VWHISPER.find(x=>x[0]===rel);if(!f)throw new Error('not a voice file: '+rel);
   const bufs=[];for(const p of vparts(f))bufs.push(await desk.fs.readFile(await voicePath(p.path)));
   const n=bufs.reduce((a,b)=>a+b.byteLength,0),o=new Uint8Array(n);let k=0;for(const b of bufs){o.set(b,k);k+=b.byteLength}return o.buffer}
 let webVoices=[],desk=null;
@@ -790,14 +793,19 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   prog(kind,m){this.prog_[kind]={file:m.file,loaded:m.loaded,total:m.total};const n=Date.now();if(n-(this.lastR||0)<400)return;this.lastR=n;renderVoiceUI()},
   load(){if(this.w||this.ready)return;try{this.w=new Worker(new URL('voice/stt-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the listening engine.';renderVoiceUI();return}
     this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();this.inPage()};
-    this.w.postMessage({type:'init',remote:S.meta.earsMode==='remote'});renderVoiceUI()},
+    this.tryAsr=S.meta.earsGpu===true&&!!navigator.gpu&&S.meta.earsMode!=='remote'?'whisper':'moonshine';
+    this.w.postMessage({type:'init',remote:S.meta.earsMode==='remote',asr:this.tryAsr});renderVoiceUI()},
+  // hot swap to a worker that's already loaded and tested (the Whisper upgrade)
+  swap(w){const old=this.w;this.w=w;this.main=false;w.onmessage=e=>this.msg(e.data||{});w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();saveMeta({earsGpu:false});this.w=null;this.ready=false;this.loading=false;this.load()};
+    this.asr='whisper';this.ready=true;if(this.mode!=='off')w.postMessage({type:'mode',mode:this.mode});try{old&&old.terminate&&old.terminate()}catch(e){}renderVoiceUI()},
   async inPage(){if(this.main)return;this.main=true;try{this.w&&this.w.terminate&&this.w.terminate()}catch(e){}
     try{const {createSTT}=await import(new URL('voice/stt-core.js',location.href).href);const core=createSTT({getFile:S.meta.earsMode==='remote'?null:readVoiceFile,emit:m=>this.msg(m)});this.w={postMessage:m=>core.handle(m)};this.w.postMessage({type:'init'})}
     catch(e){this.loading=false;this.err='Couldn\'t start the listening engine: '+(e&&e.message||e);renderVoiceUI()}},
   msg(m){if(m.type==='need'){const w=this.w;readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
     if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
     if(m.type==='ready'){this.ready=true;this.loading=false;this.asr=m.asr;renderVoiceUI();if(this.mode!=='off')this.w.postMessage({type:'mode',mode:this.mode});return}
-    if(m.type==='error'){if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.w=null;this.err=S.meta.earsMode==='remote'?'Jarvis couldn\'t load his ears: the Claude app reports Full access as "'+((S.perm||{})['full-access']||'unknown')+'". Update the Claude desktop app, quit it fully and reopen Jarvis, then tap Turn on Hey Jarvis.':'Listening engine: '+m.message;saveMeta({voiceSetup:false})}else console.warn('ears',m);renderVoiceUI();return}
+    if(m.type==='error'){if(m.where==='init'&&this.tryAsr==='whisper'){this.tryAsr='moonshine';saveMeta({earsGpu:false,earsGpuWhy:String(m.message||'').slice(0,160)});try{this.w.terminate()}catch(e){}this.w=null;this.loading=false;this.load();return}
+      if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.w=null;this.err=S.meta.earsMode==='remote'?'Jarvis couldn\'t load his ears: the Claude app reports Full access as "'+((S.perm||{})['full-access']||'unknown')+'". Update the Claude desktop app, quit it fully and reopen Jarvis, then tap Turn on Hey Jarvis.':'Listening engine: '+m.message;saveMeta({voiceSetup:false})}else console.warn('ears',m);renderVoiceUI();return}
     if(m.type==='vad'){this.busy=m.speaking;if(!m.speaking)LAT.lastEnd=performance.now();if(m.speaking&&this.mode==='ptt')caption('…',true);return}
     if(m.type==='text'){if(m.text)LAT.lastHeard=performance.now();this.heard(m)}},
   async mic(){if(this.stream)return true;
@@ -1182,6 +1190,28 @@ const TRAY={last:'',busy:false,
         menu:[{label:paused?'Start listening':'Pause listening',click:()=>this.toggle()},{label:'Stop talking',enabled:st==='speaking',click:()=>stopSpeak()},{type:'separator'},{label:'Show '+who,click:()=>desk.window.show().catch(()=>{})}]})}
     catch(e){}finally{this.busy=false;if((S.state+'|'+(VX.mode!=='wake')+'|'+S.persona)!==this.last&&this.last)setTimeout(()=>this.set(),50)}},
   async toggle(){const on=VX.mode!=='wake';saveMeta({handsFree:on});const ok=await VX.handsFree(on);const h=$('#hands');if(h)h.checked=on&&!!ok;this.last='';this.set()}};
+/* sharper ears: once the GPU voice has proved the graphics card is fast, download Whisper small.en (590 MB, once),
+   test it on a sentence spoken by Jarvis's own voice, and switch only if it heard it right in under 1.5 s */
+async function benchClip(){const key='__bench';if(!NV.acks[key]&&NV.w){await new Promise(res=>{NV.ackWait[key]=res;NV.w.postMessage({type:'render',key,text:'Jarvis, play Daft Punk on the basement TV.',voice:'bm_george',speed:1});setTimeout(res,90000)})}
+  const b=NV.acks[key];if(!b)return null;const oc=new OfflineAudioContext(1,Math.ceil(b.duration*16000)+3200,16000);const src=oc.createBufferSource();src.buffer=b;src.connect(oc.destination);src.start(0.1);
+  const out=await oc.startRendering();return {audio:out.getChannelData(0).slice(),sec:+out.duration.toFixed(2)}}
+const EARGPU={note:'',busy:false,lastTry:0,result:null,maxMs:1500,
+  async maybe(){if(this.busy||VX.asr==='whisper'||S.meta.earsGpu===false||!EARS()||!S.meta.voiceSetup||S.meta.earsMode==='remote'||!navigator.gpu||!VX.ready||!NV.ready||S.meta.nvGpu!==true)return;
+    if(Date.now()-this.lastTry<30*6e4)return;this.lastTry=Date.now();this.busy=true;let w=null;
+    try{const ad=await navigator.gpu.requestAdapter();if(!ad){saveMeta({earsGpu:false,earsGpuWhy:'no graphics card adapter'});return}
+      if((await voiceMissing(VWHISPER)).length){this.note='Downloading sharper ears (590 MB, once)…';renderVoiceUI();await downloadVoice((d,t)=>{this.note=`Downloading sharper ears · ${d}/${t}`;renderVoiceUI()},VWHISPER)}
+      this.note='Testing the sharper ears…';renderVoiceUI();w=new Worker(new URL('voice/stt-worker.js',location.href),{type:'module'});const ww=w;
+      const res=await new Promise(done=>{const to=setTimeout(()=>done({error:'timed out loading'}),300000);let phase='init';
+        ww.onmessage=async e=>{const m=e.data||{};if(m.type==='need'){readVoiceFile(m.rel).then(b=>ww.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(er=>ww.postMessage({type:'file',id:m.id,error:String(er&&er.message||er)}));return}
+          if(m.type==='error'){clearTimeout(to);done({error:m.message});return}
+          if(m.type==='ready'&&phase==='init'){phase='bench';const clip=await benchClip();if(!clip){clearTimeout(to);done({error:'no test sentence'});return}ww.postMessage({type:'transcribe',audio:clip.audio,raw:true});return}
+          if(m.type==='text'&&phase==='bench'){clearTimeout(to);done({ms:m.ms,text:m.text})}};
+        ww.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();clearTimeout(to);done({error:(e&&e.message)||'the worker stopped'})};ww.postMessage({type:'init',asr:'whisper'})});
+      this.result=res;const good=!res.error&&res.ms<this.maxMs&&/jarvis/i.test(res.text||'')&&/daft|punk|basement/i.test(res.text||'');
+      if(!good){try{w.terminate()}catch(e){}this.note='';saveMeta({earsGpu:false,earsGpuWhy:res.error||`heard "${String(res.text||'').slice(0,60)}" in ${res.ms} ms`});renderVoiceUI();return}
+      VX.swap(w);w=null;saveMeta({earsGpu:true,earsGpuMs:res.ms});this.note='';toast('Sharper ears on: Jarvis now hears with Whisper on your graphics card.');renderVoiceUI()}
+    catch(e){if(w)try{w.terminate()}catch(er){}this.note='';console.warn('sharper ears',e)}finally{this.busy=false}}};
+setInterval(()=>{try{EARGPU.maybe()}catch(e){}},60000);
 /* LG TV (voice/lgtv.ps1): turns the TV on over the network and opens apps on it. Pairs once: the TV shows a prompt.
    The TV's address, network ID and pairing key stay on this PC in ~/.jarvis-voice/lgtv.json. */
 const LGTV={cfg:null,busy:false,err:'',note:'',
@@ -1309,8 +1339,10 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
     const pick=await this.find(q);if(pick.error)return pick;const {body,label}=pick;
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
-    if(r.code===404){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,800));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
-    if(r.code===403)return {error:'Spotify only lets apps control playback on Premium accounts.'};
+    // 404 (device asleep) or 403 (device not the active one, e.g. an Echo Show): make it the active device, then play again
+    if(r.code===404||r.code===403){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,1200));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
+    if(r.code===403){const why=String((r.body&&r.body.error&&(r.body.error.reason||r.body.error.message))||'');
+      return {error:/PREMIUM/i.test(why)?'Spotify says this account needs Premium to be controlled by an app. If you do have Premium, reconnect Spotify in Voices with that account.':`Spotify wouldn't start ${dev.name}${why?' ('+why.toLowerCase().replace(/_/g,' ')+')':''}. Open Spotify on it once, then ask again.`}}
     if(r.code>=300)return {error:'Spotify said '+r.code+(r.body&&r.body.error?': '+r.body.error.message:'')};
     S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(label.split(' · ')[0]||q),title:label+' · '+dev.name,found:true};renderMusic();return {playing:label,device:dev.name}}};
 /* Windows mic: the Claude app won't give its installed apps the microphone, so the app records it with a small
@@ -2364,7 +2396,7 @@ function renderDrawer(){
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vclap"${S.meta.clap?' checked':''}> Double clap wakes him too (best in a quiet room)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vacks"${S.meta.acks===false?'':' checked'}> Instant replies: "Yes, boss?" when you say his name, "On it." for things to do, "One moment." if an answer is slow</label>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice · '+(NV.device==='webgpu'?'graphics card':'processor')+(NV.gpuNote?' · '+esc(NV.gpuNote):''):NV.gpuNote?esc(NV.gpuNote):NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
+      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr==='whisper'?' · Whisper on the graphics card':VX.asr?' · '+esc(VX.asr):'')+(EARGPU.note?' · '+esc(EARGPU.note):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice · '+(NV.device==='webgpu'?'graphics card':'processor')+(NV.gpuNote?' · '+esc(NV.gpuNote):''):NV.gpuNote?esc(NV.gpuNote):NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
       <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&S.meta.voiceSetup&&!VX.stream&&!S.winEars&&!S.winMic?'<button class="btn p" type="button" data-act="micagain">Try the mic again</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
       ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL()?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
       <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;

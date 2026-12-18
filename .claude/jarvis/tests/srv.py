@@ -15,7 +15,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not os.path.isfile(f):
             self.send_response(404);self.end_headers();return
         b=open(f,'rb').read()
-        if f.endswith('index.html'):b=b.replace(b'const inApp=()=>!!(desk&&desk.window);',b'const inApp=()=>!!(desk&&desk.window);window.__dbg=()=>({eng:engineOrder(),nv:[NV.ready,NV.device,NV.warmMs,NV.err,NV.started,NV.playing],st:S.state,sid:S.speakId,le:S.lastEngine,ls:S.lastSpoken,ac:actx&&actx.state});window.__g=()=>({NV,VX,S,XI,actx,PCCTL,LGTV,TIMERS,LAT});',1)
+        if f.endswith('index.html'):b=b.replace(b'const inApp=()=>!!(desk&&desk.window);',b'const inApp=()=>!!(desk&&desk.window);window.__dbg=()=>({eng:engineOrder(),nv:[NV.ready,NV.device,NV.warmMs,NV.err,NV.started,NV.playing],st:S.state,sid:S.speakId,le:S.lastEngine,ls:S.lastSpoken,ac:actx&&actx.state});window.__g=()=>({NV,VX,S,XI,actx,PCCTL,LGTV,TIMERS,LAT,EARGPU});',1)
         if f.endswith('.js') and not f.endswith('transformers.min.js'):b=b.replace(b'https://cdn.jsdelivr.net/npm/',b'http://localhost:8766/npm/')
         if f.endswith('transformers.min.js'):b=b.replace(b'https://cdn.jsdelivr.net/npm/@huggingface/transformers@',b'http://localhost:8766/npm/@huggingface/transformers@')
         self.send_response(200);self.send_header('content-type',T.get(os.path.splitext(f)[1],'application/octet-stream'))

@@ -5,9 +5,11 @@
 export const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
 const SR = 16000, FRAME = 512;
 const VAD_ID = 'onnx-community/silero-vad', ASR_ID = 'onnx-community/moonshine-base-ONNX';
+// sharper ears: Whisper small.en on the graphics card (the page switches to it only after it proves fast enough)
+const WHISPER_ID = 'onnx-community/whisper-small.en';
 
 export function createSTT({ getFile, emit }) {
-  let T = null, vad = null, asr = null, ready = false, srT = null, state = null, mode = 'off';
+  let T = null, vad = null, asr = null, ready = false, srT = null, state = null, mode = 'off', engine = 'moonshine';
   let chain = Promise.resolve(), prev = [], seg = [], inSpeech = false, silent = 0, voiced = 0, spec = null, asrQ = Promise.resolve();
   const PAD = 10, MIN_VOICED = 8, MAX = Math.round(18 * SR / FRAME);
   const ms = n => Math.round(n / (FRAME / SR * 1000));
@@ -24,8 +26,9 @@ export function createSTT({ getFile, emit }) {
   const resetVad = () => { if (T) state = new T.Tensor('float32', new Float32Array(256), [2, 1, 128]); };
   const err = (where, e) => emit({ type: 'error', where, message: String((e && e.message) || e) });
 
-  async function init() {
-    if (ready) { emit({ type: 'ready', asr: 'moonshine' }); return; }
+  async function init(opts) {
+    if (ready) { emit({ type: 'ready', asr: engine }); return; }
+    if (opts && opts.asr === 'whisper') engine = 'whisper';
     T = await import(TJS);
     const env = T.env;
     env.backends.onnx.wasm.numThreads = 1;
@@ -50,12 +53,15 @@ export function createSTT({ getFile, emit }) {
     vad = await T.AutoModel.from_pretrained(VAD_ID, { config: { model_type: 'custom' }, dtype: 'fp32', device: 'wasm' });
     srT = new T.Tensor('int64', [SR], []);
     resetVad();
-    asr = await T.pipeline('automatic-speech-recognition', ASR_ID, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm' });
-    await asr(new Float32Array(SR / 2));
+    asr = engine === 'whisper'
+      ? await T.pipeline('automatic-speech-recognition', WHISPER_ID, { dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, device: 'webgpu' })
+      : await T.pipeline('automatic-speech-recognition', ASR_ID, { dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' }, device: 'wasm' });
+    await asr(new Float32Array(SR / 2));   // first run compiles the GPU shaders
     ready = true;
-    emit({ type: 'ready', asr: 'moonshine' });
+    emit({ type: 'ready', asr: engine });
   }
-  const clean = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return /^(\[.*\]|\(.*\)|thank you\.?|thanks for watching!?|you|\.+)$/i.test(t) ? '' : t; };
+  // what models "hear" in silence or noise: drop it
+  const clean = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return /^(\[.*\]|\(.*\)|\*.*\*|thank you\.?|thanks for watching!?|thank you for watching\.?|you\.?|bye\.?|\.+|♪+)$/i.test(t) ? '' : t; };
   async function transcribe(audio, tag) {
     const t0 = performance.now(), r = await runAsr(audio);
     emit({ type: 'text', text: clean(r && r.text), ms: Math.round(performance.now() - t0), sec: +(audio.length / SR).toFixed(2), mode: tag });
@@ -88,7 +94,7 @@ export function createSTT({ getFile, emit }) {
   }
   return {
     handle(m) {
-      if (m.type === 'init') init().catch(e => err('init', e));
+      if (m.type === 'init') init(m).catch(e => err('init', e));
       else if (m.type === 'mode') chain = chain.then(() => { mode = m.mode; reset(); resetVad(); });
       else if (m.type === 'audio') { const f = m.data; chain = chain.then(() => frame(f)).catch(e => err('frame', e)); }
       else if (m.type === 'flush') chain = chain.then(() => endSeg(true)).catch(e => err('flush', e));
