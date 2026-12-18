@@ -195,6 +195,7 @@ details[open].sched summary>span:first-child::before{content:"▾ "}
 .tr .a{font:400 13.5px/1.6 var(--sans);white-space:pre-wrap;margin-top:4px}
 .tr .w{font-size:10px;color:var(--mute);margin-top:4px;letter-spacing:.08em}
 pre.code{white-space:pre-wrap;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+.timers{position:fixed;right:18px;bottom:24px;z-index:39;background:rgba(20,14,24,.82);border:1px solid hsla(var(--h),70%,60%,.45);color:#ece7ef;padding:7px 14px;border-radius:999px;font:500 13px var(--mono,monospace);letter-spacing:.02em;backdrop-filter:blur(6px)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:#ece7ef;color:#0b080d;padding:9px 16px;border-radius:999px;font:500 13px var(--sans);max-width:calc(100% - 32px)}
 #boot{position:fixed;inset:auto 0 30px;z-index:30;text-align:center;font-size:12px;color:var(--mute)}
 
@@ -466,8 +467,10 @@ const FX=(()=>{
     const cx=r.left+r.width/2,cy=r.top+r.height*.52;
     let R=Math.min(sr.width*.42,r.height*.62,380);if(innerWidth<=960)R=Math.min(innerWidth*.42,r.height*.58,300);
     if(ast)R*=1.12;R*=zoom;
-    let tg=0;if(st==='speaking')tg=.55+.45*Math.abs(Math.sin(t*7.1)*Math.sin(t*2.3+1));else if(st==='listening')tg=.25+.2*Math.sin(t*3);else if(st==='working')tg=.2;
-    amp+=(tg-amp)*Math.min(1,dt*6);burst*=Math.pow(.25,dt);
+    // the orb moves with the real sound: Jarvis's voice while he talks, your voice while he listens
+    let tg=0,ease=6;if(st==='speaking'){const ol=outLevel();if(ol>.003||NV.playing>0){tg=.28+Math.min(.72,ol*5);ease=14}else tg=.55+.45*Math.abs(Math.sin(t*7.1)*Math.sin(t*2.3+1))}
+    else if(st==='listening'){const ml=VX.mode!=='off'?VX.lvl||0:0;tg=ml>.004?.22+Math.min(.6,ml*6):.25+.2*Math.sin(t*3);ease=ml>.004?12:6}else if(st==='working')tg=.2+.06*Math.sin(t*5);
+    amp+=(tg-amp)*Math.min(1,dt*ease);burst*=Math.pow(.25,dt);
     const spin=(st==='working'?.55:st==='speaking'?.22:.12)*(ast?.9:1);
     if(!S.paused&&!drag)ry+=dt*spin;
     if(!drag){yaw+=vyaw;vyaw*=Math.pow(.05,dt);if(Math.abs(vyaw)<1e-4)vyaw=0;if(!ptr.on)pitch*=Math.pow(.6,dt)}
@@ -590,17 +593,19 @@ const VFILES=[['ort/ort-wasm-simd-threaded.jsep.wasm','https://cdn.jsdelivr.net/
   ['models/onnx-community/silero-vad/onnx/model.onnx',HFR+'onnx-community/silero-vad/resolve/main/onnx/model.onnx',2243022],
   ...[['config.json',922],['generation_config.json',147],['preprocessor_config.json',128],['tokenizer.json',3761754],['tokenizer_config.json',135735],['onnx/encoder_model_quantized.onnx',20513063],['onnx/decoder_model_merged_quantized.onnx',42498870]].map(([f,n])=>['models/onnx-community/moonshine-base-ONNX/'+f,MSH+f,n]),
   ...[['config.json',44],['tokenizer.json',3497],['tokenizer_config.json',113],['onnx/model_quantized.onnx',92361116],['voices/bm_george.bin',522240],['voices/bm_fable.bin',522240],['voices/bm_lewis.bin',522240],['voices/bf_emma.bin',522240],['voices/af_heart.bin',522240]].map(([f,n])=>['models/onnx-community/Kokoro-82M-v1.0-ONNX/'+f,HFR+'onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/'+f,n])];
+// fp32 Kokoro for the GPU path (downloaded only when the PC has WebGPU)
+const VGPU=[['models/onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model.onnx',HFR+'onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx',325532232]];
 const vparts=([rel,url,size])=>Array.from({length:Math.max(1,Math.ceil(size/VPART))},(_,i)=>({rel,url,path:size>VPART?rel+'.part'+i:rel,from:i*VPART,to:Math.min(size,(i+1)*VPART)-1}));
 async function voicePath(p){if(!S.vhome){const h=await desk.os.homedir();S.vsep=(await desk.os.platform())==='win32'?'\\':'/';S.vhome=h.replace(/[\\/]+$/,'')+S.vsep+'.jarvis-voice'}return S.vhome+S.vsep+p.split('/').join(S.vsep)}
-async function voiceMissing(){const out=[];for(const f of VFILES)for(const p of vparts(f)){const abs=await voicePath(p.path);let ok=false;try{ok=(await desk.fs.stat(abs)).size===p.to-p.from+1}catch(e){}if(!ok)out.push({...p,abs})}return out}
-async function downloadVoice(onProg){const miss=await voiceMissing();const win=S.vsep==='\\';let done=0;onProg(0,miss.length);
+async function voiceMissing(list){const out=[];for(const f of (list||VFILES))for(const p of vparts(f)){const abs=await voicePath(p.path);let ok=false;try{ok=(await desk.fs.stat(abs)).size===p.to-p.from+1}catch(e){}if(!ok)out.push({...p,abs})}return out}
+async function downloadVoice(onProg,list){const miss=await voiceMissing(list);const win=S.vsep==='\\';let done=0;onProg(0,miss.length);
   for(const p of miss){await desk.fs.mkdir(p.abs.slice(0,p.abs.lastIndexOf(S.vsep)),{recursive:true}).catch(()=>{});
     const r=await desk.childProcess.exec(`${win?'curl.exe':'curl'} -L --fail --retry 3 --silent --show-error -r ${p.from}-${p.to} -o "${p.abs}" "${p.url}"`,{timeout:900000});
     if(r.code!==0)throw new Error('Download failed: '+String(r.stderr||r.code).trim().slice(0,160));
     const st=await desk.fs.stat(p.abs);if(st.size!==p.to-p.from+1)throw new Error('Download came up short: '+p.path);
     onProg(++done,miss.length)}
   return miss.length}
-async function readVoiceFile(rel){const f=VFILES.find(x=>x[0]===rel);if(!f)throw new Error('not a voice file: '+rel);
+async function readVoiceFile(rel){const f=VFILES.find(x=>x[0]===rel)||VGPU.find(x=>x[0]===rel);if(!f)throw new Error('not a voice file: '+rel);
   const bufs=[];for(const p of vparts(f))bufs.push(await desk.fs.readFile(await voicePath(p.path)));
   const n=bufs.reduce((a,b)=>a+b.byteLength,0),o=new Uint8Array(n);let k=0;for(const b of bufs){o.set(b,k);k+=b.byteLength}return o.buffer}
 let webVoices=[],desk=null;
@@ -612,30 +617,86 @@ document.addEventListener('pointerdown',unlockVoice,{capture:true});document.add
 
 /* audio out: chimes, the speaker test and the neural voice share one Web Audio context */
 let actx=null;
-function audioCtx(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){actx=null}}if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function audioCtx(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.bus=actx.createGain();actx.an=actx.createAnalyser();actx.an.fftSize=512;actx.bus.connect(actx.an);actx.an.connect(actx.destination)}catch(e){actx=null}}if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+// cut the silence an engine leaves around a clip (used for the ElevenLabs instant replies)
+function trimBuf(b,lead,tail){const c=audioCtx();if(!c||!b)return b;const d=b.getChannelData(0);let pk=0;for(let k=0;k<d.length;k+=4)pk=Math.max(pk,Math.abs(d[k]));const thr=Math.max(.006,pk*.025);let i=0,j=d.length-1;while(i<d.length&&Math.abs(d[i])<thr)i++;while(j>i&&Math.abs(d[j])<thr)j--;if(i>=j)return b;
+  const a=Math.max(0,i-Math.round(lead*b.sampleRate)),z=Math.min(d.length,j+1+Math.round(tail*b.sampleRate)),o=c.createBuffer(b.numberOfChannels,z-a,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++)o.copyToChannel(b.getChannelData(ch).subarray(a,z),ch);return o}
+function outLevel(){if(!actx||!actx.an)return 0;const a=new Uint8Array(actx.an.fftSize);actx.an.getByteTimeDomainData(a);let s=0;for(let i=0;i<a.length;i+=4){const v=(a[i]-128)/128;s+=v*v}return Math.sqrt(s/(a.length/4))}
 function tone(fs,dur,vol){const c=audioCtx();if(!c||c.state!=='running')return false;const t0=c.currentTime+.02;fs.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;const a=t0+i*dur;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(vol||.16,a+.015);g.gain.exponentialRampToValueAtTime(.0008,a+dur);o.connect(g).connect(c.destination);o.start(a);o.stop(a+dur+.03)});return true}
 const chime=()=>tone([660,990],.11,.12),chimeOff=()=>tone([620,420],.1,.1);
 
-/* neural voice (Kokoro, voice/tts-worker.js) */
-const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,endAt:0,gen:false,res:null,
-  start(){if(this.w||this.ready)return;if(!window.Worker){this.err='This view can\'t run the voice engine.';return}
-    try{this.w=new Worker(new URL('voice/tts-worker.js',location.href),{type:'module'})}catch(e){this.err='This view blocks the voice engine.';renderVoiceUI();return}
-    this.loading=true;this.err='';this.w.onmessage=e=>this.msg(e.data||{});this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The voice engine stopped.';this.w=null;renderVoiceUI()};this.w.postMessage({type:'init'});renderVoiceUI()},
-  msg(m){if(m.type==='need'){const w=this.w;readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
+/* neural voice (Kokoro, voice/tts-worker.js): streams sentence by sentence; on the GPU when the PC has WebGPU */
+const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,endAt:0,gen:false,res:null,device:'wasm',warmMs:0,
+  mk(device){const w=new Worker(new URL('voice/tts-worker.js',location.href),{type:'module'});w.onmessage=e=>this.msg(e.data||{},w);w.postMessage({type:'init',device});return w},
+  start(){if(this.w||this.ready||this.loading)return;if(!window.Worker){this.err='This view can\'t run the voice engine.';return}
+    const dev=S.meta.nvGpu===true?'webgpu':'wasm';
+    try{this.w=this.mk(dev)}catch(e){this.err='This view blocks the voice engine.';renderVoiceUI();return}
+    this.loading=true;this.err='';this.w.onerror=e=>{this.loading=false;this.ready=false;this.err=(e&&e.message)||'The voice engine stopped.';this.w=null;renderVoiceUI()};renderVoiceUI()},
+  msg(m,w){if(m.type==='need'){readVoiceFile(m.rel).then(b=>w.postMessage({type:'file',id:m.id,bytes:b},[b])).catch(e=>w.postMessage({type:'file',id:m.id,error:String(e&&e.message||e)}));return}
+    if(w===this.gpuW){this.gpuMsg(m);return}
     if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;VX.prog('voice',m);return}
-    if(m.type==='ready'){this.ready=true;this.loading=false;this.pct=100;renderVoiceUI();return}
-    if(m.type==='error'){if(m.where==='init'){this.loading=false;this.err=m.message;this.w=null;renderVoiceUI()}else if(m.id===this.id&&this.res){const r=this.res;this.res=null;r(false)}return}
+    if(m.type==='ready'){this.ready=true;this.loading=false;this.pct=100;this.device=m.device;this.warmMs=m.warmMs;renderVoiceUI();setTimeout(()=>this.renderAcks(),300);if(m.device==='wasm')setTimeout(()=>this.tryGpu(),4000);return}
+    if(m.type==='error'){if(m.where==='init'){if(m.device==='webgpu'){saveMeta({nvGpu:false});this.loading=false;this.w=null;this.start();return}this.loading=false;this.err=m.message;this.w=null;renderVoiceUI()}else if(m.id===this.id&&this.res){const r=this.res;this.res=null;r(false)}return}
+    if(m.type==='rendered'){const w=this.ackWait&&this.ackWait[m.key];if(!m.error){const c=audioCtx();if(c){const b=c.createBuffer(1,m.pcm.length,m.sr);b.copyToChannel(m.pcm,0);this.acks[m.key]=b}}if(w){delete this.ackWait[m.key];w()}return}
     if(m.type==='audio'&&m.id===this.id){this.play(m);return}
     if(m.type==='done'&&m.id===this.id){this.gen=true;this.check()}},
-  play(m){const c=audioCtx();if(!c)return;const b=c.createBuffer(1,m.pcm.length,m.sr);b.copyToChannel(m.pcm,0);const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);
-    const at=Math.max(c.currentTime+.04,this.endAt);s.start(at);this.endAt=at+b.duration;this.srcs.push(s);this.playing++;const id=this.id;this.started=true;
+  // upgrade to the GPU in the background: download the fp32 model once, time it, keep whichever is faster
+  async tryGpu(){if(this.gpuW||S.meta.nvGpu===false||this.device==='webgpu'||!navigator.gpu||!EARS())return;
+    try{const ad=await navigator.gpu.requestAdapter();if(!ad)return saveMeta({nvGpu:false});
+      if((await voiceMissing(VGPU)).length){this.gpuNote='Downloading the GPU voice (330 MB, once)…';renderVoiceUI();await downloadVoice((d,t)=>{this.gpuNote=`Downloading the GPU voice · ${d}/${t}`;renderVoiceUI()},VGPU)}
+      this.gpuNote='Testing the GPU voice…';renderVoiceUI();this.gpuW=this.mk('webgpu')}catch(e){this.gpuNote='';console.warn('gpu voice',e)}},
+  gpuMsg(m){if(m.type==='ready'){const faster=m.warmMs<this.warmMs*.6;this.gpuNote='';
+      if(faster&&!this.res){try{this.w.terminate()}catch(e){}this.w=this.gpuW;this.gpuW=null;this.device='webgpu';this.warmMs=m.warmMs;saveMeta({nvGpu:true});toast('Jarvis\'s voice now runs on your graphics card.')}
+      else{try{this.gpuW.terminate()}catch(e){}this.gpuW=null;if(!faster)saveMeta({nvGpu:false})}renderVoiceUI()}
+    else if(m.type==='error'){try{this.gpuW.terminate()}catch(e){}this.gpuW=null;this.gpuNote='';saveMeta({nvGpu:false});renderVoiceUI()}},
+  play(m){const c=audioCtx();if(!c)return;const b=c.createBuffer(1,m.pcm.length,m.sr);b.copyToChannel(m.pcm,0);const s=c.createBufferSource();s.buffer=b;s.connect(c.bus||c.destination);
+    const at=Math.max(c.currentTime+.03,this.endAt,this.ackUntil||0);s.start(at);this.endAt=at+b.duration;this.srcs.push(s);this.playing++;const id=this.id;
+    if(!this.started){this.started=true;if(this.onStart)this.onStart()}
     s.onended=()=>{if(id!==this.id)return;this.playing--;this.check()}},
   check(){if(this.gen&&this.playing<=0&&this.res){const r=this.res;this.res=null;r(true)}},
-  speak(text,voice,speed){return new Promise(res=>{this.halt();this.id++;this.gen=false;this.started=false;this.res=res;this.endAt=0;this.srcs=[];this.playing=0;
-    const c=audioCtx();if(!c||c.state!=='running'){this.res=null;res(false);return}
-    this.w.postMessage({type:'speak',id:this.id,text,voice,speed})})},
-  halt(){if(this.w)this.w.postMessage({type:'cancel'});this.srcs.forEach(s=>{try{s.stop()}catch(e){}});this.srcs=[];this.playing=0;if(this.res){const r=this.res;this.res=null;r(true)}},
+  // instant replies: short phrases rendered once in each persona's voice, played the moment they're needed
+  acks:{},ackWait:{},ackLast:{},
+  nvKey(p,t){return neuralVoice(p)+'|'+t},
+  ackKey(p,t){return XI.primary()?'xi:'+XI.pick(p)+'|'+t:this.nvKey(p,t)},
+  hasAcks(p,kind){return ACKS[p][kind].some(t=>this.acks[this.ackKey(p,t)])},
+  async renderAcks(){if(this.ackBusy)return;this.ackBusy=true;try{for(const p of ['jarvis','astra'])for(const k in ACKS[p])for(const t of ACKS[p][k]){const key=this.nvKey(p,t);if(this.acks[key]||!this.w)continue;
+      await new Promise(res=>{this.ackWait[key]=res;this.w.postMessage({type:'render',key,text:t,voice:neuralVoice(p),speed:VO[p].speed});setTimeout(res,30000)})}}finally{this.ackBusy=false}},
+  playAck(p,kind){if(S.meta.acks===false)return false;const c=audioCtx();if(!c||c.state!=='running')return false;
+    const opts=ACKS[p][kind].map(t=>this.acks[this.ackKey(p,t)]).filter(Boolean);if(!opts.length)return false;
+    let i=Math.floor(Math.random()*opts.length);if(opts.length>1&&i===this.ackLast[p+kind])i=(i+1)%opts.length;this.ackLast[p+kind]=i;
+    const s=c.createBufferSource();s.buffer=opts[i];s.connect(c.bus||c.destination);const at=c.currentTime+.02;s.start(at);this.ackUntil=at+opts[i].duration+.08;VX.muteUntil=Date.now()+Math.round(opts[i].duration*1000)+200;return opts[i].duration},
+  // a reading that grows while Claude is still writing: add() sentences as they arrive, end() when the answer is done
+  open(voice,speed,onStart){this.halt();this.id++;const id=this.id;this.gen=false;this.started=false;this.endAt=0;this.srcs=[];this.playing=0;this.onStart=onStart||null;
+    let first=true,res;const done=new Promise(r=>res=r);this.res=res;
+    const c=audioCtx();if(!c||c.state!=='running'){this.res=null;res(false);return null}
+    return {id,done,add:t=>{if(id!==this.id||!t)return;this.w.postMessage(first?{type:'speak',id,text:t,voice,speed,open:true}:{type:'more',id,text:t});first=false},
+      end:()=>{if(id!==this.id)return;if(first){this.gen=true;this.check();return}this.w.postMessage({type:'end',id})}}},
+  speak(text,voice,speed){const h=this.open(voice,speed);if(!h)return Promise.resolve(false);h.add(text);h.end();return h.done},
+  halt(){if(this.w)this.w.postMessage({type:'cancel'});this.srcs.forEach(s=>{try{s.stop()}catch(e){}});this.srcs=[];this.playing=0;this.onStart=null;if(this.res){const r=this.res;this.res=null;r(true)}},
   stop(){this.id++;this.halt()}};
+const ACKS={jarvis:{wake:['Yes, boss?','Sir?','Yes, sir?'],go:['On it.','Right away.','Certainly.','Right away, sir.'],wait:['One moment.','Let me check.','Just a second.']},
+  astra:{wake:['Yes?','I\'m here.','Go ahead.'],go:['On it.','Sure thing.','You got it.'],wait:['One sec.','Let me look.','Hang on.']}};
+// requests that are things to do get "On it." right away; questions get a filler only if the answer is slow
+const ACTRX=/^(?:please\s+|can you\s+|could you\s+)?(?:play|put on|queue|pause|stop|skip|next|resume|turn|send|email|text|reply|call|book|schedule|set|remind|open|launch|start|run|make|build|create|draft|write|add|save|remember|note|research|look up|find|check|update|fix|cancel|move|show|archive|mark)\b/i;
+const hsh=t=>([...String(t)].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7)>>>0).toString(36);
+/* speak while Claude is still writing: whole sentences go to the voice as soon as they are complete */
+function voiceStream(p){const ord=engineOrder(),eng=ord[0];
+  const nvOk=()=>ord.includes('neural')&&NV.ready&&NV.w;if(!(eng==='eleven'&&XI.ok())&&!(eng==='neural'&&nvOk()))return null;
+  stopSpeak();const id=S.speakId=(S.speakId||0)+1;let sent=0,all='',used='neural',h=null;
+  const onStart=()=>{if(id===S.speakId){setState('speaking');VX.speaking(true)}};
+  if(eng==='eleven'){h=XI.open(p,onStart);used='eleven'}
+  if(!h&&nvOk()){h=NV.open(neuralVoice(p),VO[p].speed,onStart);used='neural'}
+  if(!h)return null;
+  const push=t=>{const x=speechText(t);if(x){all+=(all?' ':'')+x;S.lastSpoken=all;h.add(x)}};
+  return {feed(full){if(id!==S.speakId)return;const t=plain(full);let cut=-1;const rx=/[.!?…]["')\]]?\s+(?=[A-Z0-9"'(])/g;let m;rx.lastIndex=sent;while((m=rx.exec(t)))cut=m.index+m[0].length;
+      // the first words go out at the first comma, so the voice starts before the whole sentence is written
+      if(cut<0&&sent===0){const cl=/[,;:—–]\s+/g;cl.lastIndex=24;const c=cl.exec(t);if(c)cut=c.index+c[0].length}
+      if(cut>sent&&cut-sent>=12){push(t.slice(sent,cut));sent=cut}},
+    async finish(full){if(id!==S.speakId)return;const t=plain(full);if(t.length>sent)push(t.slice(sent));h.end();const r=await h.done;
+      if(id!==S.speakId)return;
+      if(r&&r.rest){await speak(r.rest,p);return}
+      S.lastEngine=used;VX.speaking(false);if(S.state==='speaking')setState('idle');if(/\?\s*$/.test(all))VX.follow(p)},
+    cancel(){if(id===S.speakId)stopSpeak()}}}
 
 function pickWeb(p){const want=S.meta['voice_'+p];if(want&&!want.startsWith('claude:')){const v=webVoices.find(v=>v.name===want);if(v)return v}
   for(const n of VO[p].pref){const v=webVoices.find(v=>v.name.includes(n));if(v)return v}return webVoices[0]||null}
@@ -721,8 +782,8 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(!this.ready||this.mode==='off'||!this.w)return;if(this.ctx&&this.ctx.state!=='running')return;
     if(Date.now()<this.muteUntil&&!this.talking)return;this.w.postMessage({type:'audio',data:f},[f.buffer])},
   setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI()},
-  speaking(on){this.talking=on;if(!on)this.muteUntil=Date.now()+450},
-  follow(p){if(this.mode==='wake'&&S.lastVia==='voice')this.follow_={p,until:Date.now()+8000}},
+  speaking(on){this.talking=on;if(!on)this.muteUntil=Math.max(this.muteUntil,Date.now()+450)},
+  follow(p){if(this.mode==="wake"&&S.lastVia==="voice")this.follow_={p,until:Date.now()+10000}},
   ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
     if(m.mode==='ptt'){this.endPTT();if(!text){caption('Didn\'t catch that. Tap to talk and try again.');return}send(text);return}
@@ -730,10 +791,12 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     const w=wakeParse(text);
     if(this.talking){// while speaking only "Jarvis, stop" gets through, so it never hears itself
       if(w&&STOPW.test(w.rest)&&text.length<40){stopSpeak();chimeOff();return}
-      if(w&&w.rest&&w.rest.split(/\s+/).length>=2&&!this.ownSpeech(text)){stopSpeak();setPersona(w.who);chime();send(w.rest)}return}
-    if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}chime();send(w.rest);return}
-      chime();setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
+      if(w&&w.rest&&w.rest.split(/\s+/).length>=2&&!this.ownSpeech(text)){stopSpeak();setPersona(w.who);send(w.rest)}return}
+    if(w){setPersona(w.who);if(w.rest&&!/^(\W*|you|hey)$/i.test(w.rest)){if(STOPW.test(w.rest)&&w.rest.split(/\s+/).length<4){stopSpeak();chimeOff();return}send(w.rest);return}
+      if(!NV.playAck(w.who,'wake')){chime();this.muteUntil=Date.now()+300}setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
+    // you paused mid-request and kept going while Jarvis was still thinking: it's one request, so send it again whole
+    const ls=S.lastVoiceSend;if(ls&&Date.now()-ls.at<3500&&S.state==='working'&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){S.lastVoiceSend=null;send(ls.text.replace(/[.!?]+\s*$/,'')+', '+text.replace(/^\W+/,''),true);return}
     if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=1&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
   async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
     if(!WINEARS.p&&!WINMIC.p&&!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
@@ -741,13 +804,16 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   stopPTT(){if(this.mode==='ptt'&&this.w)this.w.postMessage({type:'flush'})},
   endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree&&!WINEARS.p&&!WINMIC.p)this.close();if(S.state==='listening')setState('idle');renderTalk()},
   async handsFree(on){if(on){await ensureFA();if(!this.ready)this.load();if(!(await this.mic())){if(WINMIC.can()&&await WINMIC.start()){this.err='';this.setMode('wake');renderVoiceUI();toast('Listening. Say "Jarvis".');return true}if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();WINMIC.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
-function send(text){$('#q').value=text;autoGrow();S.viaVoice=true;$('#askf').requestSubmit()}
+function send(text,cont){$('#q').value=text;autoGrow();S.viaVoice=true;S.lastVoiceSend={text,at:Date.now()};if(cont){$('#askf').requestSubmit();return}clearTimeout(S.fillT);const p=S.persona;
+  if(ACTRX.test(text.replace(/^[\W_]+/,''))){if(!NV.playAck(p,'go'))chime()}
+  else if(NV.hasAcks(p,'wait'))S.fillT=setTimeout(()=>{if(S.state==='working')NV.playAck(p,'wait')},2200);else chime();
+  $('#askf').requestSubmit()}
 // Turn voice on in the desktop app: one click allows the mic, alerts and the shortcut, then downloads the voice models once.
 async function micDiag(){try{S.micPerm=(await navigator.permissions.query({name:'microphone'})).state}catch(e){S.micPerm='n/a'}try{S.micCount=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput').length}catch(e){S.micCount='?'}renderVoiceUI()}
 /* ElevenLabs voice: the installed app calls the API with curl; the key lives only in ~/.jarvis-voice on this PC */
 const XI={key:null,voices:[],dead:false,src:null,
   ok(){return EARS()&&!!this.key&&!this.dead&&(S.perm||{})['full-access']==='granted'},
-  async load(){if(!EARS())return;try{this.key=(await desk.fs.readFile(await voicePath('elevenlabs.key'),'utf8')).trim()||null}catch(e){this.key=null}if(this.key)this.listVoices().catch(()=>{});renderVoiceUI()},
+  async load(){if(!EARS())return;try{this.key=(await desk.fs.readFile(await voicePath('elevenlabs.key'),'utf8')).trim()||null}catch(e){this.key=null}if(this.key)this.listVoices().then(n=>{if(n)this.renderAcks()}).catch(()=>{});renderVoiceUI()},
   async curl(args,out){const win=S.vsep==='\\';const hdr=await voicePath('xi.hdr');
     const r=await desk.childProcess.exec(`${win?'curl.exe':'curl'} -s -o "${out}" -w "%{http_code}" -H @"${hdr}" ${args}`,{timeout:60000});return Number(String(r.stdout||'').trim().slice(-3))||0},
   async save(k){k=String(k||'').trim();const dir=await voicePath('');await desk.fs.mkdir(dir,{recursive:true}).catch(()=>{});
@@ -757,13 +823,108 @@ const XI={key:null,voices:[],dead:false,src:null,
     const j=JSON.parse(await desk.fs.readFile(out,'utf8'));this.voices=(j.voices||[]).map(v=>({id:v.voice_id,name:v.name,accent:((v.labels||{}).accent||'').toLowerCase(),gender:((v.labels||{}).gender||'').toLowerCase()}));return this.voices.length},
   pick(p){const want=S.meta['xi_'+p];if(want&&this.voices.some(v=>v.id===want))return want;const brit=this.voices.filter(v=>/brit|english/.test(v.accent)),g=p==='astra'?'female':'male';
     const by=rx=>this.voices.find(v=>rx.test(v.name));return (p==='astra'?by(/^(alice|lily|charlotte)/i):by(/^(daniel|george)/i))?.id||(brit.find(v=>v.gender===g)||brit[0]||this.voices[0]||{}).id},
-  async speak(t,p,id){const vid=this.pick(p);if(!vid)return false;const req=await voicePath('xi-req.json'),out=await voicePath('xi-out.mp3');
+  primary(){return this.ok()&&engineOrder()[0]==='eleven'},
+  // one ElevenLabs call: text → mp3 file; returns the HTTP code and marks the key dead when the credits run out
+  async tts(t,vid,out,tag){const req=await voicePath(`xi-req${tag||''}.json`);
     await desk.fs.writeFile(req,JSON.stringify({text:t.slice(0,1200),model_id:'eleven_flash_v2_5',voice_settings:{stability:.45,similarity_boost:.8}}),'utf8');
-    const code=await this.curl(`-X POST -H "Content-Type: application/json" --data-binary @"${req}" "https://api.elevenlabs.io/v1/text-to-speech/${vid}?output_format=mp3_44100_128"`,out);
-    if(code!==200){let why='';try{why=await desk.fs.readFile(out,'utf8')}catch(e){}if(code===401||/quota|credits|limit/i.test(why)){this.dead=true;toast('ElevenLabs credits are used up for now. Back to the British George voice.')}return false}
-    if(id!==S.speakId)return true;const c=audioCtx();if(!c)return false;const b=await desk.fs.readFile(out);const buf=await c.decodeAudioData(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
-    if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start()})},
-  stop(){try{this.src&&this.src.stop()}catch(e){}this.src=null}};
+    const code=await this.curl(`-X POST -H "Content-Type: application/json" --data-binary @"${req}" "https://api.elevenlabs.io/v1/text-to-speech/${vid}?output_format=mp3_44100_128&optimize_streaming_latency=3"`,out);
+    if(code!==200){let why='';try{why=await desk.fs.readFile(out,'utf8')}catch(e){}if(code===401||code===402||/quota|credits|limit/i.test(why)){if(!this.dead)toast('ElevenLabs credits are used up for now. Back to the British George voice.');this.dead=true}}
+    return code},
+  async decode(f){const c=audioCtx();if(!c)return null;const b=await desk.fs.readFile(f);return await c.decodeAudioData(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength))},
+  async speak(t,p,id){const vid=this.pick(p);if(!vid)return false;const out=await voicePath('xi-out.mp3');
+    if(await this.tts(t,vid,out)!==200)return false;
+    if(id!==S.speakId)return true;const c=audioCtx();if(!c)return false;const buf=await this.decode(out);
+    if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.bus||c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start(Math.max(c.currentTime,NV.ackUntil||0))})},
+  // a streamed reading: each sentence goes to ElevenLabs the moment it's written (two calls at a time) and plays back to back
+  open(p,onStart){const vid=this.pick(p),c=audioCtx();if(!vid||!c||c.state!=='running')return null;this.stop();const rid=this.rid;
+    let endAt=0,started=false,chain=Promise.resolve(),failed=null,res;const done=new Promise(r=>res=r);const free=[0,1],wait=[];
+    const gate=f=>new Promise(r=>{const go=()=>{const sl=free.pop();f(sl).then(r,()=>r(null)).finally(()=>{free.push(sl);const nx=wait.shift();if(nx)nx()})};free.length?go():wait.push(go)});
+    const synth=async(t,sl)=>{const out=await voicePath(`xi-s${rid%3}${sl}.mp3`);if(await this.tts(t,vid,out,`-s${rid%3}${sl}`)!==200)return null;return rid===this.rid?await this.decode(out):null};
+    return {done,add:t=>{if(rid!==this.rid||!t)return;const job=failed===null&&!this.dead?gate(sl=>synth(t,sl)):null;
+        chain=chain.then(async()=>{const buf=job?await job:null;if(rid!==this.rid)return;if(!buf&&failed===null)failed='';
+          if(failed!==null){failed+=(failed?' ':'')+t;return}
+          const s=c.createBufferSource();s.buffer=buf;s.connect(c.bus||c.destination);const at=Math.max(c.currentTime+.03,endAt,NV.ackUntil||0);s.start(at);endAt=at+buf.duration;this.srcs.push(s);
+          if(!started){started=true;onStart&&onStart()}})},
+      end:()=>{chain=chain.then(()=>new Promise(r=>{const w=()=>{if(rid!==this.rid)return r();const left=endAt-c.currentTime;left>.02?setTimeout(w,Math.min(400,left*1000+20)):r()};w()}))
+        .then(()=>res(rid===this.rid&&failed?{rest:failed}:true))}}},
+  // the instant replies ("Yes, boss?") in the ElevenLabs voice: made once, kept as files on this PC
+  async renderAcks(){if(this.ackBusy||!this.ok())return;this.ackBusy=true;try{for(const p of ['jarvis','astra']){const vid=this.pick(p);if(!vid)continue;
+      for(const k in ACKS[p])for(const t of ACKS[p][k]){const key='xi:'+vid+'|'+t;if(NV.acks[key]||this.dead)continue;const f=await voicePath(`xi-ack-${vid}-${hsh(t)}.mp3`);
+        let have=false;try{have=(await desk.fs.stat(f)).size>500}catch(e){}
+        if(!have&&await this.tts(t,vid,f,'-ack')!==200)continue;try{NV.acks[key]=trimBuf(await this.decode(f),.01,.06)}catch(e){}}}}finally{this.ackBusy=false}},
+  stop(){try{this.src&&this.src.stop()}catch(e){}(this.srcs||[]).forEach(s=>{try{s.stop()}catch(e){}});this.srcs=[];this.src=null;this.rid=(this.rid||0)+1}};
+/* =============== on this PC: instant commands, timers, open apps and sites, look at the screen =============== */
+// Things that need no thinking are done here at once, without a round trip to Claude.
+const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,'forty-five':45,fifty:50,sixty:60,ninety:90};
+const DUR_RX='(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty-five|forty|fifty|sixty|ninety)[ -](second|sec|minute|min|hour|hr)s?\\b';
+function parseDur(t){t=String(t||'').toLowerCase().replace(/(\d)\s*-\s*(second|minute|hour)/g,'$1 $2');if(/\bhalf an hour\b/.test(t))return 1800;let sec=0,m;const rx=new RegExp(DUR_RX,'g');
+  while((m=rx.exec(t))){const n=isNaN(+m[1])?NUMW[m[1]]:+m[1];sec+=n*(/^h/.test(m[2])?3600:/^m/.test(m[2])?60:1)}if(/\band a half\b/.test(t)&&sec){sec+=/hour/.test(t)?1800:/minute/.test(t)?30:0}return Math.round(sec)}
+function durText(sec){const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h&&`${h} hour${h>1?'s':''}`,m&&`${m} minute${m>1?'s':''}`,s&&`${s} second${s>1?'s':''}`].filter(Boolean).join(' ')||'0 seconds'}
+const TIMERS={t:{},list:[],
+  load(){this.list=(S.meta.timers||[]).filter(x=>x.end>Date.now()-60000);this.list.forEach(x=>this.arm(x))},
+  arm(x){clearTimeout(this.t[x.id]);this.t[x.id]=setTimeout(()=>this.fire(x),Math.max(0,x.end-Date.now()))},
+  save(){saveMeta({timers:this.list.map(({id,end,label,sec})=>({id,end,label,sec}))})},
+  add(sec,label){if(!(sec>0))return {error:'How long should the timer be?'};const x={id:'t'+Date.now().toString(36),end:Date.now()+sec*1000,label:String(label||'').trim().slice(0,60),sec};this.list.push(x);this.arm(x);this.save();renderTimers();return {set:durText(sec),label:x.label||null,ends:new Date(x.end).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}},
+  cancel(label){const l=String(label||'').toLowerCase();const hit=l?this.list.filter(x=>x.label.toLowerCase().includes(l)):this.list.slice(-1);hit.forEach(x=>clearTimeout(this.t[x.id]));this.list=this.list.filter(x=>!hit.includes(x));this.save();renderTimers();return {cancelled:hit.length}},
+  left(){return this.list.map(x=>({label:x.label||'timer',left:durText(Math.max(0,Math.round((x.end-Date.now())/1000)))}))},
+  fire(x){this.list=this.list.filter(y=>y.id!==x.id);this.save();renderTimers();const p=S.persona;
+    const msg=`${p==='astra'?'Hey':'Sir'}, your ${x.label?x.label+' ':''}timer is done.`;let n=0;const ring=()=>{tone([880,660,880],.16,.2);if(++n<3)setTimeout(ring,900)};ring();
+    toast('⏱ '+(x.label||'Timer')+' is done');notify(msg);
+    // say it once the chime is done and Jarvis isn't mid-sentence (waits up to a minute)
+    let k=0;const say=()=>{if(S.state==='speaking'&&++k<60)return setTimeout(say,1000);speak(msg,p)};setTimeout(say,2800)}};
+function renderTimers(){let el=$('#timers');if(!el){el=document.createElement('div');el.id='timers';el.className='timers';document.body.appendChild(el)}
+  clearInterval(S.timerTick);if(!TIMERS.list.length){el.hidden=true;return}el.hidden=false;
+  const draw=()=>{el.textContent=TIMERS.list.map(x=>{const l=Math.max(0,Math.round((x.end-Date.now())/1000));return `⏱ ${x.label?x.label+' ':''}${Math.floor(l/60)}:${String(l%60).padStart(2,'0')}`}).join('   ')};draw();S.timerTick=setInterval(draw,1000)}
+// apps and sites Jarvis may open; apps start through Windows' own "start" with a fixed name from this list
+const PC_APPS={spotify:'spotify:',notepad:'notepad',calculator:'calc',calc:'calc','file explorer':'explorer',explorer:'explorer','my files':'explorer',files:'explorer',chrome:'chrome','google chrome':'chrome',edge:'msedge','microsoft edge':'msedge',settings:'ms-settings:','task manager':'taskmgr',word:'winword','microsoft word':'winword',excel:'excel',outlook:'outlook',powerpoint:'powerpnt','vs code':'code','visual studio code':'code',discord:'discord:',steam:'steam:',zoom:'zoommtg:',teams:'msteams:','snipping tool':'ms-screenclip:',paint:'mspaint',terminal:'wt',photos:'ms-photos:',camera:'microsoft.windows.camera:',clock:'ms-clock:','microsoft store':'ms-windows-store:'};
+const PC_SITES={youtube:'https://www.youtube.com',gmail:'https://mail.google.com',email:'https://mail.google.com',mail:'https://mail.google.com',inbox:'https://mail.google.com',calendar:'https://calendar.google.com','google calendar':'https://calendar.google.com',drive:'https://drive.google.com','google drive':'https://drive.google.com',docs:'https://docs.google.com','google docs':'https://docs.google.com',sheets:'https://sheets.google.com',maps:'https://maps.google.com','google maps':'https://maps.google.com',google:'https://www.google.com',claude:'https://claude.ai',github:'https://github.com',x:'https://x.com',twitter:'https://x.com',linkedin:'https://www.linkedin.com',facebook:'https://www.facebook.com',instagram:'https://www.instagram.com',netflix:'https://www.netflix.com',amazon:'https://www.amazon.com',make:'https://www.make.com',canva:'https://www.canva.com',framer:'https://framer.com','zoho books':'https://books.zoho.com','zoho crm':'https://crm.zoho.com',zoho:'https://www.zoho.com/mail/',apollo:'https://app.apollo.io','chat gpt':'https://chatgpt.com',chatgpt:'https://chatgpt.com'};
+async function pcWin(){if(!EARS())return false;await voicePath('');return S.vsep==='\\'&&((S.perm||{})['full-access']==='granted'||await ensureFA())}
+function pcTarget(t){t=String(t||'').trim();if(/^https:\/\/[^\s"<>]+$/i.test(t))return {url:t,name:t.replace(/^https:\/\/(www\.)?/,'').split('/')[0]};
+  const k=t.toLowerCase().replace(/^(the|my)\s+/,'').replace(/\s+(app|application|website|site|page)$/,'').trim();
+  if(PC_SITES[k])return {url:PC_SITES[k],name:k};if(PC_APPS[k])return {app:PC_APPS[k],name:k};
+  if(/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|io|ai|app|dev|co|us|gov|edu|tv|me)(\/\S*)?$/i.test(k))return {url:'https://'+k,name:k};return null}
+async function openOnPc(target){const t=pcTarget(target);if(!t)return {error:`I don't have "${target}" on my list of apps and sites. Give me its web address and I'll open that.`};
+  if(!(await pcWin()))return {error:'Opening things works in the installed Jarvis app on Windows, with Full access on.'};
+  try{if(t.url){const p=desk.childProcess.spawn('explorer.exe',[t.url]);p.on('error',()=>{})}else await desk.childProcess.exec(`start "" ${t.app}`,{timeout:15000});return {opened:t.name}}
+  catch(e){return {error:'Windows wouldn\'t open '+t.name+': '+String(e&&e.message||e).slice(0,160)}}}
+async function lookAtScreen(question,all){if(!(await pcWin()))return {error:'Looking at the screen works in the installed Jarvis app on Windows, with Full access on.'};
+  if(!sample||!(S.limits&&S.limits.images))return {error:'Claude can\'t take pictures in this view.'};
+  const ps=await voicePath('screenshot.ps1'),out=await voicePath('screen.jpg');
+  await desk.fs.writeFile(ps,await (await fetch(new URL('voice/screenshot.ps1',location.href))).text(),'utf8');
+  const hide=!VX.stream;if(hide){await desk.window.hide().catch(()=>{});await new Promise(r=>setTimeout(r,500))}
+  let r;try{r=await desk.childProcess.exec(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${ps}" "${out}"${all?' -all':''}`,{timeout:20000})}
+  catch(e){r={stdout:'ERR '+(e&&e.message||e)}}finally{if(hide)desk.window.show().catch(()=>{})}
+  if(!/^OK/m.test(r.stdout||''))return {error:'Couldn\'t take the screenshot: '+String(r.stdout||r.stderr||'').replace(/^ERR\s*/,'').slice(0,200)};
+  const b=await desk.fs.readFile(out);const f=new File([b],'screen.jpg',{type:'image/jpeg'});
+  const a=await sample(`This is a screenshot of ${NAME()}'s computer screen right now.${question?` They asked: "${String(question).slice(0,400)}"`:' Say what is on it.'}\nAnswer for someone who will hear it spoken: the direct answer first, then the useful details (which app or page, what it says, any error and how to fix it). Plain sentences, no markdown.`,{images:[f],modelTier:'default'});
+  return {seen:plain(a.text||'')}}
+// say a short result: on screen always, out loud when they spoke or "speak replies" is on
+function sayQuick(q,text,via,tag){showResp(q,text,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>${tag||'instant'}</b>`);caption(text.slice(0,180));
+  if(S.state==='working')setState('idle');if(via==='voice'||$('#speakAll').checked)speak(text,S.persona);
+  saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:'instant',via,persona:S.persona})}
+const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|office|garage|pc|computer|laptop|phone|echo|sonos|chromecast|roku|xbox|playstation|webos|desk)\b/i;
+function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
+  if(/^(what('?s| is) the time( right now| now)?|what time is it( right now| now)?|the time)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}.`,via);return true}
+  if(/^(what('?s| is) (the |today'?s )?date( today)?|what day is (it|today)|what('?s| is) today)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}.`,via);return true}
+  // timers
+  if(/\btimer\b/.test(l)&&/^(cancel|stop|delete|kill|clear)\b/.test(l)){const r=TIMERS.cancel(l.replace(/^(cancel|stop|delete|kill|clear)\s+(the\s+|my\s+|all\s+)?/,'').replace(/\s*timers?$/,''));sayQuick(v,r.cancelled?`Cancelled.`:`There's no timer running.`,via);return true}
+  if(/^(how (much|long)( time)? (is )?left|how('?s| is) (my|the) timer)/.test(l)&&TIMERS.list.length){sayQuick(v,TIMERS.left().map(x=>`${x.left} left on ${x.label==='timer'?'the timer':'the '+x.label+' timer'}`).join('. ')+'.',via);return true}
+  if((m=l.match(/^(?:(?:set|start|make)\s+)?(?:a\s+|an\s+)?(.*?)\s*timer(?:\s+(?:for|of))?\s*(.*)$/))&&/^(set|start|make|timer|\d|a |an )/.test(l)){
+    const sec=parseDur(m[1]+' '+m[2]);if(sec>0){const strip=t=>t.replace(/(\d)\s*-\s*(second|minute|hour)/g,'$1 $2').replace(/\bhalf an hour\b|\band a half\b/g,' ').replace(new RegExp(DUR_RX,'g'),' ').replace(/\s+/g,' ').trim().replace(/^((and|for|of|called|named|to|the|a|an|my)(\s+|$))+/,'').replace(/(\s+(and|for))+$/,'').trim();const lab=strip(m[2])||strip(m[1]);
+      const r=TIMERS.add(sec,lab);sayQuick(v,r.label?`${r.label[0].toUpperCase()+r.label.slice(1)} timer set for ${r.set}.`:`Timer set for ${r.set}.`,via);return true}}
+  // open apps and sites
+  if((m=s.match(/^(?:open|launch|pull up|bring up|go to)\s+(.+?)(?:\s+(?:for me|please|on (?:my|the) (?:pc|computer)))?$/i))&&pcTarget(m[1])&&EARS()){
+    openOnPc(m[1]).then(r=>sayQuick(v,r.opened?`Opening ${r.opened}.`:r.error,via));return true}
+  // Spotify: straight to the player, no thinking needed
+  if(SPOT.ready()){
+    if((m=l.match(/^(pause|stop)( the)?( music| song| it| spotify| playback)?( on (?:the |my )?(.+))?$|^(resume|unpause|keep playing|play)( the)?( music| it| spotify)?( on (?:the |my )?(.+))?$|^(next|skip)( song| track| this| it| this song)?$|^(previous|go back|last song|play the last song)( song| track)?$/))&&!/^play\s+(?!the music|music|it|spotify)/.test(l)){
+      const ctl=m[1]||m[6]||m[11]||m[13],dev=m[5]||m[10]||'';const word=/^(pause|stop)/.test(ctl)?'pause':/^(next|skip)/.test(ctl)?'next':/^(previous|go back|last|play the last)/.test(ctl)?'previous':'resume';
+      setState('working');playOnDevice(word,dev).then(r=>{if(r.done){setState('idle');showResp(v,{pause:'Paused.',resume:'Playing.',next:'Next track.',previous:'Previous track.'}[word]+` · ${r.device}`,`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`)}else sayQuick(v,r.note||r.error||'Spotify didn\'t answer.',via)});return true}
+    if((m=s.match(/^(?:play|put on|throw on|queue up|blast)\s+(.+)$/i))){let q=m[1].replace(/\s+(?:on|in|through|from)\s+spotify$/i,''),dev='';
+      const d=q.match(/^(.+?)\s+(?:on|in)\s+(?:the\s+|my\s+)?(.+)$/i);if(d&&(SP_DEV.test(d[2])||SPOT.devices.some(x=>x.name.toLowerCase()===d[2].toLowerCase())||(S.meta.spAliases||{})[d[2].toLowerCase()])){q=d[1];dev=d[2]}
+      setState('working');showResp(v,'On it…',`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`);
+      playOnDevice(q,dev).then(r=>sayQuick(v,r.playing?`${r.playing.replace(' · ',' by ')}, on ${r.device}.`:r.note||r.error||'Spotify didn\'t answer.',via)).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}}
+  return false}
 /* Spotify on the TV: the app calls Spotify's Web API itself with curl (Full access), so no Make slot is needed.
    Sign-in is PKCE with Lucas's own Spotify developer app (Client ID only); tokens stay in ~/.jarvis-voice/spotify.json.
    Every curl call reads a config file (-K), so nothing passes through cmd.exe quoting. */
@@ -807,20 +968,37 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     const by=f=>L.find(f);const d=by(x=>x.name.toLowerCase()===w)||by(x=>x.name.toLowerCase().includes(w))||by(x=>w.split(' ').filter(t=>!/^(tv|room)$/.test(t)).every(t=>x.name.toLowerCase().includes(t)));
     if(d)return d;const tvs=L.filter(x=>x.type==='TV'||/tv|webos|roku|fire|chromecast|google/i.test(x.name));
     if(/\btv\b|television/.test(w)&&tvs.length===1){saveMeta({spAliases:{...(S.meta.spAliases||{}),[w]:tvs[0].name}});return tvs[0]}return null},
+  // what to play, as exactly as Spotify allows: their own playlists first, "song by artist" as a song by that artist,
+  // a bare artist name as that artist, "liked songs" as their library
+  async find(q){const norm=t=>String(t||'').toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9 ]+/g,'').replace(/\s+/g,' ').trim();
+    let term=q.replace(/^(?:(?:my|some|a little|a bit of|the song|the track|the album|the playlist|song|track)\s+)+/i,'').replace(/\s+(?:please|for me|on repeat)$/i,'').trim();
+    if(/^(?:my\s+)?(?:liked|saved|favou?rite|loved)\s+(?:songs|tracks|music)$/i.test(term)){const me=await this.api('GET','/me');if(me.code===200&&me.body&&me.body.id)return {body:{context_uri:`spotify:user:${me.body.id}:collection`},label:'your Liked Songs'};return {error:'Spotify wouldn\'t open your Liked Songs.'}}
+    const isPl=/\bplaylist\b/i.test(q),isAl=/\balbum\b/i.test(q);term=term.replace(/\b(?:the\s+)?(?:playlist|album)\b/ig,'').replace(/\s+/g,' ').trim()||term;
+    const artistOnly=/\s+(?:songs|music|tracks)$/i.test(term);if(artistOnly)term=term.replace(/\s+(?:songs|music|tracks)$/i,'');
+    const search=async(qq,type,limit)=>{const r=await this.api('GET','/search?'+new URLSearchParams({q:qq,type,limit:String(limit||5)}).toString());if(r.code!==200)throw new Error('Spotify search failed ('+r.code+')');return r.body||{}};
+    try{
+      if(isPl){const mine=await this.api('GET','/me/playlists?limit=50');const L=(mine.code===200&&mine.body&&mine.body.items||[]).filter(Boolean);const n=norm(term);
+        const own=L.find(p=>norm(p.name)===n)||L.find(p=>norm(p.name).includes(n)||n.includes(norm(p.name))&&norm(p.name).length>3);if(own)return {body:{context_uri:own.uri},label:own.name+' (playlist)'};
+        const B=await search(term,'playlist',5);const pl=(B.playlists&&B.playlists.items||[]).filter(Boolean)[0];if(pl)return {body:{context_uri:pl.uri},label:pl.name+' (playlist)'};return {error:`Spotify found no playlist called "${term}".`}}
+      const by=term.match(/^(.+?)\s+by\s+(.+)$/i);
+      if(isAl){const B=await search(by?`album:${by[1]} artist:${by[2]}`:term,'album',5);const L=(B.albums&&B.albums.items||[]).filter(Boolean);const al=(by&&L.find(a=>(a.artists||[]).some(x=>norm(x.name)===norm(by[2]))))||L[0];
+        if(al)return {body:{context_uri:al.uri},label:al.name+' · '+((al.artists||[])[0]||{}).name};return {error:`Spotify found no album "${term}".`}}
+      if(by){const B=await search(`track:${by[1]} artist:${by[2]}`,'track',5);const L=(B.tracks&&B.tracks.items||[]).filter(Boolean);
+        const t=L.find(x=>norm(x.name)===norm(by[1])&&(x.artists||[]).some(a=>norm(a.name)===norm(by[2])))||L.find(x=>(x.artists||[]).some(a=>norm(a.name).includes(norm(by[2]))))||L[0];
+        if(t)return {body:{uris:[t.uri]},label:t.name+' · '+((t.artists||[])[0]||{}).name}}
+      const B=await search(by?by[1]+' '+by[2]:term,'track,artist',5);const arts=(B.artists&&B.artists.items||[]).filter(Boolean),trks=(B.tracks&&B.tracks.items||[]).filter(Boolean);
+      const art=arts.find(a=>norm(a.name)===norm(term));if(art)return {body:{context_uri:art.uri},label:art.name};
+      if(artistOnly&&arts[0])return {body:{context_uri:arts[0].uri},label:arts[0].name};
+      const trk=trks.find(x=>norm(x.name)===norm(term))||trks[0];if(trk)return {body:{uris:[trk.uri]},label:trk.name+' · '+((trk.artists||[])[0]||{}).name};
+      return {error:`Spotify found nothing for "${term}".`}}
+    catch(e){return {error:String(e&&e.message||e)}}},
   async play(query,device){const q=String(query||'').replace(/^\s*play\s+/i,'').replace(/\s+on\s+(the\s+)?(spotify|tv|basement tv|living room tv)\s*$/i,'').trim();
     const ctl=/^(pause|stop)( the)?( music| it)?$/i.test(q)?['PUT','/me/player/pause']:/^(resume|unpause|keep playing)/i.test(q)?['PUT','/me/player/play']:/^(next|skip)/i.test(q)?['POST','/me/player/next']:/^(previous|back|go back)/i.test(q)?['POST','/me/player/previous']:null;
     await this.listDevices();
     if(!this.devices.length)return {error:'Spotify doesn\'t see any devices. Turn the TV on and open the Spotify app on it, then ask again.'};
     const dev=this.pickDevice(device);if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
-    const want=/playlist/i.test(q)?'playlist':/album/i.test(q)?'album':'track,artist';const term=q.replace(/\b(the\s+)?(playlist|album)\b/ig,'').replace(/\s+by\s+/i,' ').trim()||q;
-    const sr=await this.api('GET','/search?'+new URLSearchParams({q:term,type:want==='track,artist'?'track,artist':want,limit:'1'}).toString());
-    if(sr.code!==200)return {error:'Spotify search failed ('+sr.code+')'};const B=sr.body||{};
-    const art=(B.artists&&B.artists.items||[])[0],trk=(B.tracks&&B.tracks.items||[])[0],pl=(B.playlists&&B.playlists.items||[]).filter(Boolean)[0],al=(B.albums&&B.albums.items||[])[0];
-    let body,label;
-    if(want==='playlist'&&pl){body={context_uri:pl.uri};label=pl.name+' (playlist)'}else if(want==='album'&&al){body={context_uri:al.uri};label=al.name+' · '+((al.artists||[])[0]||{}).name}
-    else if(art&&art.name.toLowerCase()===term.toLowerCase()){body={context_uri:art.uri};label=art.name}else if(trk){body={uris:[trk.uri]};label=trk.name+' · '+((trk.artists||[])[0]||{}).name}
-    if(!body)return {error:`Spotify found nothing for "${term}".`};
+    const pick=await this.find(q);if(pick.error)return pick;const {body,label}=pick;
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
     if(r.code===404){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,800));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
     if(r.code===403)return {error:'Spotify only lets apps control playback on Premium accounts.'};
@@ -1048,7 +1226,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1066,7 +1244,7 @@ function sysPrompt(q,p){
 You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
 You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
+You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv), look at their screen when they ask about what they're seeing (look_at_screen), open apps and websites on their PC (open_on_pc), set timers (set_timer), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
 
 HOUSE RULES (always follow these):
@@ -1124,7 +1302,8 @@ async function ask(q,opts={}){
   const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:qx}];
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
-    const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true)}};
+    const vs=(via==='voice'||$('#speakAll').checked)?voiceStream(p):null;
+    const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true);if(vs)vs.feed(text)}};
     if(useTools&&db)o.tools=toolSet();
     if(opts.web)o.webSearch=true;
     if(att.images.length&&!opts.web)o.images=att.images;
@@ -1132,17 +1311,18 @@ async function ask(q,opts={}){
     const text=plain(r.text||'');
     showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
     if(!S.meta.granted)saveMeta({granted:true});countCall();
-    setState('idle');caption(text.slice(0,180));
-    if(via==='voice'||$('#speakAll').checked)speak(text,p);
+    if(!vs)setState('idle');caption(text.slice(0,180));
+    if(vs)vs.finish(text);else if(via==='voice'||$('#speakAll').checked)speak(text,p);
     const at=nowIso();
     saveTurn({q:String(opts.label||q).slice(0,2000),a:text.slice(0,4000),at,tier:r.modelTierApplied||tier,via,persona:p});
     saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
     if(opts.report)write(()=>db.collection('reports').add({title:opts.report,text:text.slice(0,20000),at,persona:p,sources:(r.sources||[]).slice(0,12)}));
     if(!opts.noLearn)learn(`${opts.label||q}`,text);
   }catch(e){
+    if(askAC&&askAC.signal!==sig)return;// a newer request replaced this one
     if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent=(e.text?plain(e.text)+'\n':'')+'(stopped)'}
     else{setState('error');$('#ra').textContent=(e&&e.text?plain(e.text)+'\n\n':'')+errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}
-  }finally{$('#rstop').hidden=true;$('#sendb').disabled=false;S.curAttach=null;clearAttach()}
+  }finally{if(!askAC||askAC.signal===sig){$('#rstop').hidden=true;$('#sendb').disabled=false;S.curAttach=null;clearAttach()}}
 }
 
 /* =============== attachments =============== */
@@ -1315,16 +1495,17 @@ async function quickAnswer(q,kind,via){
   const p=S.persona;if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;stopSpeak();
   setState('working');caption('Looking it up…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(q,'Looking it up…',`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>`);
+  const vs=(via==='voice'||$('#speakAll').checked)&&kind!=='weather'?voiceStream(p):null;
   try{
     let text,sources=[];
     if(kind==='weather'){await refreshWx(true);text=wxSentence(q)||'I couldn\'t get the weather just now.'}
-    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first in one to three short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text)}});
+    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first in one to three short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
       text=plain(r.text||'');sources=r.sources||[]}
     showResp(q,text,`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>${kind==='weather'?' · weather':' · web'}`,sources);countCall();
-    setState('idle');caption(text.slice(0,180));if(via==='voice'||$('#speakAll').checked)speak(text,p);
+    if(!vs)setState('idle');caption(text.slice(0,180));if(vs)vs.finish(text);else if(via==='voice'||$('#speakAll').checked)speak(text,p);
     saveTurn({q:q.slice(0,2000),a:text.slice(0,4000),at:nowIso(),tier:kind==='fact'?'quick':'default',via,persona:p});saveMeta({turnsTotal:(S.meta.turnsTotal||0)+1});
-  }catch(e){if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent='(stopped)'}else{setState('error');$('#ra').textContent=errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}}
-  finally{$('#rstop').hidden=true;$('#sendb').disabled=false}}
+  }catch(e){if(askAC&&askAC.signal!==sig)return;if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent='(stopped)'}else{setState('error');$('#ra').textContent=errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}}
+  finally{if(!askAC||askAC.signal===sig){$('#rstop').hidden=true;$('#sendb').disabled=false}}}
 
 /* weather: shifts write brain/weather from Open-Meteo; the page fills in from a web search when it's stale */
 const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',85:'Snow showers',86:'Snow showers',95:'Thunderstorms',96:'Thunderstorms, hail',99:'Thunderstorms, hail'};
@@ -1428,6 +1609,9 @@ function ideasBody(){const mine=S.ideas.filter(i=>i.by==='lucas'&&i.status!=='ar
   const card=i=>`<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="s">${esc((i.at||'').slice(5,10))}</span></div>${i.pitch?`<p>${esc(i.pitch)}</p>`:''}<div class="s">${esc(i.kind||'')}${i.source&&i.source!=='jarvis'?' · from '+esc(i.source):''}</div><div class="brow"><button class="btn p" type="button" data-act="p_idea" data-id="${esc(i.id)}">Make it a project</button><button class="btn" type="button" data-act="p_iarch" data-id="${esc(i.id)}">Archive</button></div></div>`;
   return `<p class="note">Every idea you mention, here or in your other Claude chats, lands here on its own. Say "Jarvis, idea:" to save one on purpose.</p><h3>Your ideas (${mine.length})</h3>${mine.map(card).join('')||'<p class="note">None yet. Just talk; Jarvis catches them.</p>'}<h3>Astra's lab</h3>${lab.map(card).join('')||'<p class="note">Nothing new from the lab.</p>'}`}
 const TOOLS_V5=[
+ {name:'look_at_screen',description:'Take a screenshot of their computer screen (the monitor their mouse is on) and look at it. Use when they say "look at my screen", "what am I looking at", "what does this error mean", "read this", or ask about something they are seeing.',inputSchema:{type:'object',properties:{question:{type:'string',description:'What they want to know about the screen'},all_screens:{type:'boolean'}}},execute:i=>lookAtScreen(i.question,i.all_screens)},
+ {name:'open_on_pc',description:'Open an app or a website on their PC: an app name (Spotify, Chrome, Excel, Outlook, Notepad, calculator, settings, file explorer, Discord, Zoom, Teams...), a site name (YouTube, Gmail, Google Calendar, Drive, Make, Canva, Zoho Books, LinkedIn...) or any https:// address.',inputSchema:{type:'object',properties:{target:{type:'string'}},required:['target']},execute:i=>openOnPc(i.target)},
+ {name:'set_timer',description:'Set, cancel or check kitchen-style timers that ring and speak on this PC. action "set" needs seconds (convert minutes and hours); "cancel" takes an optional label; "list" says what is left.',inputSchema:{type:'object',properties:{action:{type:'string',enum:['set','cancel','list']},seconds:{type:'number'},label:{type:'string'}},required:['action']},execute:i=>i.action==='cancel'?TIMERS.cancel(i.label):i.action==='list'?{timers:TIMERS.left()}:TIMERS.add(Math.round(i.seconds||0),i.label)},
  {name:'save_idea',description:'Save a business idea, offer, add-on, automation or feature idea the user just had to their Ideas list. Use it whenever they share one, even in passing.',inputSchema:{type:'object',properties:{title:{type:'string'},pitch:{type:'string'},kind:{type:'string',enum:['business','offer','addon','automation','content','feature']}},required:['title']},execute:i=>saveIdea(i,'jarvis')},
  {name:'search_web',description:'Search the web for anything current or factual about the world: news, people (age, birthday, net worth), sports, weather somewhere else, stock and crypto prices, prices and competitors, how-tos, anything after your training. Never guess these; search.',inputSchema:{type:'object',properties:{query:{type:'string'},thorough:{type:'boolean',description:'true for harder questions that need more sources'}},required:['query']},
   execute:async i=>{if(!canWeb())throw new Error('Web search isn\'t available here');const r=await sample(`It is ${nowLine()} Pacific time. Search the web and answer precisely, with numbers, names and dates. Say what is uncertain. Query: ${i.query}`,{webSearch:true,modelTier:i.thorough?'default':'quick',cache:false});countCall();return {answer:plain(r.text||'').slice(0,3500),sources:srcList(r)}}},
@@ -1838,9 +2022,10 @@ function renderDrawer(){
       ${EARS()?`<h3>Spotify on your TV</h3>${SPOT.ready()?`<div class="vchk"><b>Status</b><span>Connected${SPOT.devices.length?' · devices: '+esc(SPOT.devices.map(d=>d.name).join(', ')):''}</span></div><div class="brow"><button class="btn" type="button" data-act="spdev">Refresh devices</button><button class="btn" type="button" data-act="spoff">Disconnect</button></div>`
         :SPOT.authUrl?`<p class="note">Step 2: approve Jarvis in Spotify. A page will say "Jarvis is connected", then come back here.</p><div class="brow"><a class="btn p" href="${esc(SPOT.authUrl)}" target="_blank" rel="noopener">Approve in Spotify</a></div>`
         :`<p class="note">One time, about 3 minutes: go to developer.spotify.com/dashboard → Create app. Name it Jarvis, set Redirect URI to <b>${SP_REDIRECT}</b>, tick Web API, Save. Then copy the app's Client ID here. Needs Spotify Premium.</p><div class="brow"><input class="inp" id="spid" autocomplete="off" placeholder="Spotify Client ID" style="flex:1"><button class="btn p" type="button" data-act="spconn">Connect</button></div>`}${SPOT.err?`<p class="note">${esc(SPOT.err)}</p>`:''}`:''}
-      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device neural voice (British Jarvis, slower to start)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vacks"${S.meta.acks===false?'':' checked'}> Instant replies: "Yes, boss?" when you say his name, "On it." for things to do, "One moment." if an answer is slow</label>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
-      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice (on this PC)':NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
+      ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice · '+(NV.device==='webgpu'?'graphics card':'processor')+(NV.gpuNote?' · '+esc(NV.gpuNote):''):NV.gpuNote?esc(NV.gpuNote):NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
       <div class="brow">${NEURAL()&&!NV.ready&&!NV.loading?'<button class="btn" type="button" data-act="nvload">Download the British neural voice (about 95 MB)</button>':''}${EARS()&&S.meta.voiceSetup&&!VX.stream&&!S.winEars&&!S.winMic?'<button class="btn p" type="button" data-act="micagain">Try the mic again</button>':''}${EARS()&&!VX.ready&&!VX.loading?'<button class="btn" type="button" data-act="vsetup">Turn on hands-free voice</button>':''}${inApp()&&desk.permissions?'<button class="btn" type="button" data-act="vperm">App permissions</button>':''}</div>
       ${['jarvis','astra'].map(p=>`<h3>${p==='astra'?'Astra':'Jarvis'}</h3>${NEURAL()?`<label class="note">Neural voice</label><select class="inp" data-nvoice="${p}" aria-label="${p} neural voice">${neu(p)}</select>`:''}<label class="note" style="display:block;margin-top:8px">Voice</label><select class="inp" data-voice="${p}" aria-label="${p} system voice">${sys(p)}</select><div class="brow"><button class="btn" type="button" data-act="vtest" data-id="${p}">Hear ${p==='astra'?'her':'him'}</button></div>`).join('')}
       <p class="note">${EARS()?'Hands-free listening runs on this PC: audio never leaves it, only the words you say after "Jarvis" or "Astra" go to Claude.':'If the sound check is silent, pick another voice here or check the volume and output device. System voices come from Windows (Settings → Time & language → Speech adds more).'} Shortcut in the app: Ctrl+Shift+J.</p>`;
@@ -1869,8 +2054,9 @@ $('#drB').addEventListener('change',e=>{
   if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
   const st=e.target.closest('[data-set]');if(st){if(st.dataset.set==='autoSend')saveMeta({autoSend:st.checked});else setAgent('outreach',{auto:st.checked});toast(st.checked?'On':'Off');return}
   const v=e.target.closest('[data-voice]');if(v){saveMeta({['voice_'+v.dataset.voice]:v.value});return}
-  const xv=e.target.closest('[data-xivoice]');if(xv){saveMeta({['xi_'+xv.dataset.xivoice]:xv.value});return}
-  const nv=e.target.closest('[data-nvoice]');if(nv){saveMeta({['nvoice_'+nv.dataset.nvoice]:nv.value});return}
+  const xv=e.target.closest('[data-xivoice]');if(xv){saveMeta({['xi_'+xv.dataset.xivoice]:xv.value}).then(()=>XI.renderAcks());return}
+  const nv=e.target.closest('[data-nvoice]');if(nv){saveMeta({['nvoice_'+nv.dataset.nvoice]:nv.value}).then(()=>NV.renderAcks());return}
+  if(e.target.id==='vacks'){saveMeta({acks:e.target.checked});return}
   if(e.target.id==='veng'){saveMeta({voiceEngine:e.target.value});if(e.target.value==='neural')NV.start();return}
   const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
 });
@@ -1938,6 +2124,7 @@ $('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').valu
   const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;
   if(/^\s*(?:hey\s+|ok\s+)?(jarvis|astra)?[\s,]*(give me (an |my )?update|what'?s on (the |my )?agenda|brief me|what did (you|y'all) do)/i.test(v)){runSkillVia('update',v,via);return}
   const call=v.match(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(jarvis|astra)\b/i);if(call)setPersona(call[1].toLowerCase());
+  if(!S.attach.length&&instantIntent(v,via)){clearTimeout(S.fillT);return}
   const lk=sample&&!S.attach.length?liveKind(v):null;if(lk&&(lk==='weather'||canWeb())){quickAnswer(v,lk,via);return}
   ask(v,{via})});
 function runSkillVia(id,label,via){const sk=BUILTIN.find(s=>s.id===id);ask(sk.prompt,{persona:sk.p,tier:sk.tier,label,via,report:'Update '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})})}
@@ -2023,7 +2210,7 @@ else{
     on(d.collection('tasks').orderBy('at','desc').limit(300),s=>{S.tasks=s.docs.map(x=>({id:x.id,...x.data()}));renderDirs()});
     on(d.collection('vitals').limit(60),s=>{S.vitals=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals()});
     on(d.doc('usage/main'),s=>{if(s.exists){S.usage=s.data();renderUsage()}});
-    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
+    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}if(first)TIMERS.load(),renderTimers();renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});

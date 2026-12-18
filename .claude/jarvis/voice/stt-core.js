@@ -8,10 +8,19 @@ const VAD_ID = 'onnx-community/silero-vad', ASR_ID = 'onnx-community/moonshine-b
 
 export function createSTT({ getFile, emit }) {
   let T = null, vad = null, asr = null, ready = false, srT = null, state = null, mode = 'off';
-  let chain = Promise.resolve(), prev = [], seg = [], inSpeech = false, silent = 0, voiced = 0;
+  let chain = Promise.resolve(), prev = [], seg = [], inSpeech = false, silent = 0, voiced = 0, spec = null, asrQ = Promise.resolve();
   const PAD = 10, MIN_VOICED = 8, MAX = Math.round(18 * SR / FRAME);
-  const silence = () => Math.round((mode === 'ptt' ? 1400 : 1100) / (FRAME / SR * 1000));
-  const reset = () => { prev = []; seg = []; inSpeech = false; silent = 0; voiced = 0; };
+  const ms = n => Math.round(n / (FRAME / SR * 1000));
+  const silence = () => ms(mode === 'ptt' ? 1400 : 1100);
+  // early transcript: when the speaker pauses, start transcribing right away; if the pause turns out
+  // to be the end, that text is used and the wait for recognition is already over
+  const SPEC = ms(400), QUICK = ms(800);
+  // a finished sentence ("…on the basement TV.") can end the turn sooner; a trailing "on the" or "and" waits
+  const complete = t => /[.!?]["')]?$/.test(t) && !/(\.\.\.|…)$/.test(t) && t.split(/\s+/).length >= 3 &&
+    !/\b(the|a|an|on|in|to|for|and|or|but|of|with|my|by|at|from|play|is|are|um|uh|like|so|then|jarvis|astra)[.!?]["')]?$/i.test(t);
+  const reset = () => { prev = []; seg = []; inSpeech = false; silent = 0; voiced = 0; spec = null; };
+  const join = fr => { const a = new Float32Array(fr.length * FRAME); fr.forEach((f, i) => a.set(f, i * FRAME)); return a; };
+  const runAsr = a => { const p = asrQ.then(() => asr(a)); asrQ = p.catch(() => {}); return p; };
   const resetVad = () => { if (T) state = new T.Tensor('float32', new Float32Array(256), [2, 1, 128]); };
   const err = (where, e) => emit({ type: 'error', where, message: String((e && e.message) || e) });
 
@@ -48,15 +57,15 @@ export function createSTT({ getFile, emit }) {
   }
   const clean = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return /^(\[.*\]|\(.*\)|thank you\.?|thanks for watching!?|you|\.+)$/i.test(t) ? '' : t; };
   async function transcribe(audio, tag) {
-    const t0 = performance.now(), r = await asr(audio);
+    const t0 = performance.now(), r = await runAsr(audio);
     emit({ type: 'text', text: clean(r && r.text), ms: Math.round(performance.now() - t0), sec: +(audio.length / SR).toFixed(2), mode: tag });
   }
   async function endSeg(force) {
-    const frames = seg, ok = voiced >= MIN_VOICED || (force && voiced > 2), tag = mode;
+    const frames = seg, ok = voiced >= MIN_VOICED || (force && voiced > 2), tag = mode, sp = spec && spec.voiced === voiced ? spec : null;
     reset(); resetVad(); emit({ type: 'vad', speaking: false });
     if (!ok || !frames.length) { if (force) emit({ type: 'text', text: '', ms: 0, sec: 0, mode: tag }); return; }
-    const a = new Float32Array(frames.length * FRAME); frames.forEach((f, i) => a.set(f, i * FRAME));
-    await transcribe(a, tag);
+    if (sp) { const text = await sp.p; if (text !== null) { emit({ type: 'text', text, ms: Math.round(performance.now() - sp.t0), sec: sp.sec, early: true, mode: tag }); return; } }
+    await transcribe(join(frames), tag);
   }
   async function frame(f) {
     if (!ready || mode === 'off' || f.length !== FRAME) return;
@@ -68,8 +77,14 @@ export function createSTT({ getFile, emit }) {
       return;
     }
     seg.push(f);
-    if (p >= 0.3) { voiced++; silent = 0; } else silent++;
-    if (silent >= silence() || seg.length >= MAX) await endSeg(false);
+    if (p >= 0.3) { voiced++; silent = 0; spec = null; } else silent++;
+    if (silent === SPEC && voiced >= MIN_VOICED && !spec && seg.length < MAX) {
+      const a = join(seg);
+      const sp = spec = { voiced, t0: performance.now(), sec: +(a.length / SR).toFixed(2), text: null };
+      sp.p = runAsr(a).then(r => (sp.text = clean(r && r.text)), () => null);
+    }
+    const quick = mode === 'wake' && silent >= QUICK && spec && spec.text && spec.voiced === voiced && complete(spec.text);
+    if (quick || silent >= silence() || seg.length >= MAX) await endSeg(false);
   }
   return {
     handle(m) {
