@@ -1,0 +1,95 @@
+# Jarvis PC control helper. Started once by the Jarvis app and kept running, so commands answer in milliseconds.
+# Reads one command per line on stdin: "<id> <command> [args]" and answers "R:<id>:<json>".
+# Commands (nothing else is accepted):
+#   vol get | vol set <0-100> | vol up <n> | vol down <n> | mute | unmute
+#   media playpause | media next | media prev
+#   lock
+#   status            CPU, memory, battery, disk C:, uptime
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume {
+  int f(); int g(); int h(); int i();
+  int SetMasterVolumeLevelScalar(float fLevel, Guid pguidEventContext);
+  int j();
+  int GetMasterVolumeLevelScalar(out float pfLevel);
+  int k(); int l(); int m(); int n();
+  int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid pguidEventContext);
+  int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid id, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int f(); int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorComObject { }
+
+public static class JarvisPc {
+  static IAudioEndpointVolume Vol() {
+    IMMDeviceEnumerator en = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+    IMMDevice dev;
+    Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 1, out dev));
+    Guid iid = typeof(IAudioEndpointVolume).GUID;
+    object o;
+    Marshal.ThrowExceptionForHR(dev.Activate(ref iid, 23, IntPtr.Zero, out o));
+    return (IAudioEndpointVolume)o;
+  }
+  public static int GetVolume() { float v; Marshal.ThrowExceptionForHR(Vol().GetMasterVolumeLevelScalar(out v)); return (int)Math.Round(v * 100); }
+  public static void SetVolume(int pct) { Marshal.ThrowExceptionForHR(Vol().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, pct)) / 100f, Guid.Empty)); }
+  public static bool GetMute() { bool m; Marshal.ThrowExceptionForHR(Vol().GetMute(out m)); return m; }
+  public static void SetMute(bool m) { Marshal.ThrowExceptionForHR(Vol().SetMute(m, Guid.Empty)); }
+
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  public static void Key(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
+  [DllImport("user32.dll")] public static extern bool LockWorkStation();
+}
+'@
+
+function Answer($id, $obj) { [Console]::Out.WriteLine("R:" + $id + ":" + ($obj | ConvertTo-Json -Compress -Depth 4)); [Console]::Out.Flush() }
+function Clamp([int]$v) { [Math]::Max(0, [Math]::Min(100, $v)) }
+
+[Console]::Out.WriteLine("READY"); [Console]::Out.Flush()
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  $p = $line.Trim() -split '\s+'
+  if ($p.Count -lt 2) { continue }
+  $id = $p[0]; $cmd = $p[1]; $a = if ($p.Count -gt 2) { $p[2] } else { '' }; $b = if ($p.Count -gt 3) { $p[3] } else { '' }
+  try {
+    switch ($cmd) {
+      'vol' {
+        $n = 0; [void][int]::TryParse($b, [ref]$n)
+        switch ($a) {
+          'set'  { [JarvisPc]::SetVolume((Clamp $n)); [JarvisPc]::SetMute($false) }
+          'up'   { [JarvisPc]::SetVolume((Clamp ([JarvisPc]::GetVolume() + [Math]::Max(1, $n)))); [JarvisPc]::SetMute($false) }
+          'down' { [JarvisPc]::SetVolume((Clamp ([JarvisPc]::GetVolume() - [Math]::Max(1, $n)))) }
+        }
+        Answer $id @{ volume = [JarvisPc]::GetVolume(); muted = [JarvisPc]::GetMute() }
+      }
+      'mute'   { [JarvisPc]::SetMute($true);  Answer $id @{ volume = [JarvisPc]::GetVolume(); muted = $true } }
+      'unmute' { [JarvisPc]::SetMute($false); Answer $id @{ volume = [JarvisPc]::GetVolume(); muted = $false } }
+      'media' {
+        $vk = switch ($a) { 'playpause' { 0xB3 } 'next' { 0xB0 } 'prev' { 0xB1 } default { 0 } }
+        if ($vk -eq 0) { Answer $id @{ error = 'unknown media key' } } else { [JarvisPc]::Key([byte]$vk); Answer $id @{ done = $a } }
+      }
+      'lock' { [void][JarvisPc]::LockWorkStation(); Answer $id @{ done = 'lock' } }
+      'status' {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
+        $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+        $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+        Answer $id @{
+          cpu = [int]$cpu
+          memUsedGb = [Math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB, 1)
+          memTotalGb = [Math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+          battery = if ($bat) { [int]$bat.EstimatedChargeRemaining } else { $null }
+          charging = if ($bat) { $bat.BatteryStatus -eq 2 } else { $null }
+          diskFreeGb = [Math]::Round($disk.FreeSpace / 1GB)
+          diskTotalGb = [Math]::Round($disk.Size / 1GB)
+          uptimeHours = [Math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1)
+        }
+      }
+      default { Answer $id @{ error = "unknown command $cmd" } }
+    }
+  } catch { Answer $id @{ error = $_.Exception.Message } }
+}
