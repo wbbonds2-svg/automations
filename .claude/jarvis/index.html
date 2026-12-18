@@ -992,6 +992,15 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
   if((m=l.match(/^(?:(?:set|start|make)\s+)?(?:a\s+|an\s+)?(.*?)\s*timer(?:\s+(?:for|of))?\s*(.*)$/))&&/^(set|start|make|timer|\d|a |an )/.test(l)){
     const sec=parseDur(m[1]+' '+m[2]);if(sec>0){const strip=t=>t.replace(/(\d)\s*-\s*(second|minute|hour)/g,'$1 $2').replace(/\bhalf an hour\b|\band a half\b/g,' ').replace(new RegExp(DUR_RX,'g'),' ').replace(/\s+/g,' ').trim().replace(/^((and|for|of|called|named|to|the|a|an|my)(\s+|$))+/,'').replace(/(\s+(and|for))+$/,'').trim();const lab=strip(m[2])||strip(m[1]);
       const r=TIMERS.add(sec,lab);sayQuick(v,r.label?`${r.label[0].toUpperCase()+r.label.slice(1)} timer set for ${r.set}.`:`Timer set for ${r.set}.`,via);return true}}
+  // the LG TV: on, off, open an app on it
+  if(LGTV.ready()){
+    if((m=l.match(/^(?:turn|switch|power) (?:on )?(?:the |my )?((?:[a-z]+ )?(?:tv|television))(?: on)?$/))&&/\bon\b/.test(l)){setState('working');caption('Turning on the TV…',true);
+      LGTV.up('',m[1]).then(r=>sayQuick(v,r.error||(r.woke?'The TV is on.':'The TV was already on.'),via));return true}
+    if((m=l.match(/^(?:turn|switch|power) (?:off )?(?:the |my )?((?:[a-z]+ )?(?:tv|television))(?: off)?$/))&&/\boff\b/.test(l)){setState('working');
+      LGTV.off(m[1]).then(r=>sayQuick(v,r.error||(r.already?'The TV is already off.':'TV off.'),via));return true}
+    if((m=s.match(/^(?:open|launch|start|pull up|put)\s+(.+?)\s+on\s+(?:the\s+|my\s+)?((?:[a-z]+\s+)?(?:tv|television))$/i))&&!/^(some|music|a song)\b/i.test(m[1])){
+      const app=m[1].replace(/^(the|my)\s+/i,'').replace(/\s+app$/i,'');setState('working');caption(`Opening ${app} on the TV…`,true);
+      LGTV.up(app,m[2]).then(r=>sayQuick(v,r.error||`${r.launched||app} is on the TV.`,via));return true}}
   // open apps and sites
   if((m=s.match(/^(?:open|launch|pull up|bring up|go to)\s+(.+?)(?:\s+(?:for me|please|on (?:my|the) (?:pc|computer)))?$/i))&&pcTarget(m[1])&&EARS()){
     openOnPc(m[1]).then(r=>sayQuick(v,r.opened?`Opening ${r.opened}.`:r.error,via));return true}
@@ -1027,8 +1036,40 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
     if((m=s.match(/^(?:play|put on|throw on|blast)\s+(.+)$/i))){let q=m[1].replace(/\s+(?:on|in|through|from)\s+spotify$/i,''),dev='';
       const d=q.match(/^(.+?)\s+(?:on|in)\s+(?:the\s+|my\s+)?(.+)$/i);if(d&&(SP_DEV.test(d[2])||SPOT.devices.some(x=>x.name.toLowerCase()===d[2].toLowerCase())||(S.meta.spAliases||{})[d[2].toLowerCase()])){q=d[1];dev=d[2]}
       setState('working');showResp(v,'On it…',`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`);
-      playOnDevice(q,dev).then(r=>sayQuick(v,r.playing?`${r.playing.replace(' · ',' by ')}, on ${r.device}.`:r.note||r.error||'Spotify didn\'t answer.',via)).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}}
+      playOnDevice(q,dev).then(r=>{const where=dev?'the '+dev.replace(/^(the|my)\s+/i,''):/\btv\b|webos|television/i.test(r.device||'')?'the TV':r.device;
+        sayQuick(v,r.playing?`${r.playing.replace(' · ',' by ')}, on ${where}.`:r.note||r.error||'Spotify didn\'t answer.',via)}).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}}
   return false}
+/* LG TV (voice/lgtv.ps1): turns the TV on over the network and opens apps on it. Pairs once: the TV shows a prompt.
+   The TV's address, network ID and pairing key stay on this PC in ~/.jarvis-voice/lgtv.json. */
+const LGTV={cfg:null,busy:false,err:'',note:'',
+  async load(){if(!EARS())return;try{this.cfg=JSON.parse(await desk.fs.readFile(await voicePath('lgtv.json'),'utf8'))}catch(e){this.cfg=null}},
+  ready(){return !!(this.cfg&&this.cfg.tvs&&this.cfg.tvs.length)},
+  async save(){await desk.fs.writeFile(await voicePath('lgtv.json'),JSON.stringify(this.cfg||{}),'utf8')},
+  async run(args,onStep,ms){if(!(await pcWin()))return {error:'The TV helper works in the installed Jarvis app on Windows, with Full access on.'};
+    const ps=await voicePath('lgtv.ps1');await desk.fs.writeFile(ps,await (await fetch(new URL('voice/lgtv.ps1',location.href))).text(),'utf8');
+    return await new Promise(res=>{let buf='',done=false;const fin=v=>{if(!done){done=true;res(v)}};
+      const p=desk.childProcess.spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',ps,...args.map(a=>a===''?'none':String(a))]);
+      p.stdout.on('data',c=>{buf+=c;let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(line.startsWith('STEP '))onStep&&onStep(line.slice(5));else if(line.startsWith('OK ')){try{fin(JSON.parse(line.slice(3)))}catch(e){fin({error:'The TV helper gave an answer Jarvis couldn\'t read.'})}}else if(line.startsWith('ERR '))fin({error:line.slice(4)})}});
+      p.on('exit',()=>setTimeout(()=>fin({error:'The TV helper stopped without an answer.'}),300));p.on('error',e=>fin({error:String(e&&e.message||e)}));
+      setTimeout(()=>{fin({error:'The TV took too long to answer.'});p.kill().catch(()=>{})},ms||90000)})},
+  async setup(){if(this.busy)return;this.busy=true;this.err='';this.note='Looking for LG TVs on your network…';renderDrawer();
+    try{const manual=(($('#tvip')||{}).value||'').trim();let ips=[];if(manual)ips=[manual];else{const d=await this.run(['discover'],null,20000);if(d.error)throw new Error(d.error);ips=d.tvs||[]}
+      if(!ips.length)throw new Error('No LG TV answered. Turn the TV on (same network as this PC) and try again, or type its IP address from the TV\'s network settings.');
+      const tvs=[];let last='';for(const ip of ips){this.note=`Found a TV at ${ip}. Watch the TV: press Accept when it asks.`;renderDrawer();
+        const r=await this.run(['pair',ip],st=>{if(st==='prompt'){this.note=`The TV at ${ip} is asking now: press Accept with the remote.`;renderDrawer()}},90000);
+        if(r.error){last=`${ip}: ${r.error}`;continue}tvs.push({ip:r.ip,key:r.key,mac:r.mac||'',model:r.model||''})}
+      if(!tvs.length)throw new Error(last||'No TV paired.');this.cfg={tvs};await this.save();this.note='';
+      toast(`TV connected${tvs.length>1?` (${tvs.length} TVs)`:''}. Say "Jarvis, turn on the TV".`);if(tvs.some(t=>!t.mac))this.err='Paired, but the TV didn\'t share its network ID, so Jarvis can open apps but may not be able to turn it on from off.'}
+    catch(e){this.err=String(e.message||e);this.note=''}finally{this.busy=false;renderDrawer()}},
+  pick(name){const L=(this.cfg&&this.cfg.tvs)||[];if(L.length<2)return L[0]||null;const w=String(name||'').toLowerCase();return L.find(t=>t.name&&w.includes(t.name.toLowerCase()))||L[0]},
+  // on (and open an app): if the TV moved to a new address, find it again and retry once
+  async up(app,name,onStep){const t=this.pick(name);if(!t)return {error:'The TV isn\'t set up yet (Voices → LG TV).'};
+    let r=await this.run(['up',t.ip,t.key,t.mac||'',app||''],onStep,90000);
+    if(r.error&&/couldn't reach|didn't turn on|lost the TV/i.test(r.error)){const d=await this.run(['discover'],null,20000);const nip=(d.tvs||[]).find(ip=>ip!==t.ip);
+      if(nip){t.ip=nip;await this.save();r=await this.run(['up',t.ip,t.key,t.mac||'',app||''],onStep,90000)}}
+    if(r.key&&r.key!==t.key){t.key=r.key;this.save()}return r},
+  async off(name){const t=this.pick(name);if(!t)return {error:'The TV isn\'t set up yet (Voices → LG TV).'};return this.run(['off',t.ip,t.key],null,30000)}};
 /* Spotify on the TV: the app calls Spotify's Web API itself with curl (Full access), so no Make slot is needed.
    Sign-in is PKCE with Lucas's own Spotify developer app (Client ID only); tokens stay in ~/.jarvis-voice/spotify.json.
    Every curl call reads a config file (-K), so nothing passes through cmd.exe quoting. */
@@ -1114,16 +1155,21 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     const r=await this.api('PUT',`/me/player/${kind}?state=${val}&device_id=${encodeURIComponent(st.device.id)}`);return r.code<300?{done:kind,state:String(val)}:{error:'Spotify said '+r.code}},
   async play(query,device){const q=String(query||'').replace(/^\s*play\s+/i,'').replace(/\s+on\s+(the\s+)?(spotify|tv|basement tv|living room tv)\s*$/i,'').trim();
     const ctl=/^(pause|stop)( the)?( music| it)?$/i.test(q)?['PUT','/me/player/pause']:/^(resume|unpause|keep playing)/i.test(q)?['PUT','/me/player/play']:/^(next|skip)/i.test(q)?['POST','/me/player/next']:/^(previous|back|go back)/i.test(q)?['POST','/me/player/previous']:null;
-    await this.listDevices();
-    if(!this.devices.length)return {error:'Spotify doesn\'t see any devices. Turn the TV on and open the Spotify app on it, then ask again.'};
-    const dev=this.pickDevice(device);if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
+    await this.listDevices();let dev=this.devices.length?this.pickDevice(device):null;
+    // the TV is off or Spotify isn't open on it: turn it on, open Spotify, wait for it to show up
+    if(!dev&&LGTV.ready()&&(/\btv\b|television/i.test(device||'')||!this.devices.length)&&!ctl){
+      if(S.lastVia==='voice')speak('Turning on the TV. Give me a few seconds.',S.persona);caption('Turning on the TV…',true);
+      const r=await LGTV.up('spotify',device);if(r.error)return {error:r.error};
+      for(let i=0;i<12&&!dev;i++){await new Promise(x=>setTimeout(x,2000));await this.listDevices().catch(()=>{});dev=this.devices.length?this.pickDevice(device||'tv'):null}
+      if(!dev)return {error:'The TV is on and Spotify is open on it, but Spotify hasn\'t listed it yet. Ask me again in a moment.'}}
+    if(!this.devices.length)return {error:'Spotify doesn\'t see any devices. Turn the TV on and open the Spotify app on it, then ask again.'};if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
     const pick=await this.find(q);if(pick.error)return pick;const {body,label}=pick;
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
     if(r.code===404){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,800));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
     if(r.code===403)return {error:'Spotify only lets apps control playback on Premium accounts.'};
     if(r.code>=300)return {error:'Spotify said '+r.code+(r.body&&r.body.error?': '+r.body.error.message:'')};
-    S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(term),title:label+' · '+dev.name,found:true};renderMusic();return {playing:label,device:dev.name}}};
+    S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(label.split(' · ')[0]||q),title:label+' · '+dev.name,found:true};renderMusic();return {playing:label,device:dev.name}}};
 /* Windows mic: the Claude app won't give its installed apps the microphone, so the app records it with a small
    PowerShell helper (voice/winmic.ps1, Windows' own waveIn API) and feeds 16 kHz audio to the on-device engine. */
 function b64pcm(b){const bin=atob(b),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return f}
@@ -1346,7 +1392,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1364,7 +1410,7 @@ function sysPrompt(q,p){
 You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
 You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv) and change the volume, queue songs or say what's playing (spotify_control), look at their screen when they ask about what they're seeing (look_at_screen), control the PC's volume, media keys and lock, and report on the PC (pc_control), open apps and websites on their PC (open_on_pc), set timers and spoken reminders (set_timer), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
+You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv, which turns the TV on itself), turn the LG TV on or off and open apps on it (tv_control), and change the volume, queue songs or say what's playing (spotify_control), look at their screen when they ask about what they're seeing (look_at_screen), control the PC's volume, media keys and lock, and report on the PC (pc_control), open apps and websites on their PC (open_on_pc), set timers and spoken reminders (set_timer), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
 
 HOUSE RULES (always follow these):
@@ -1736,6 +1782,8 @@ const TOOLS_V5=[
  {name:'pc_control',description:'Control this Windows PC: action "volume" (value: 0-100, or "up"/"down"), "mute", "unmute", "media" (value: "playpause", "next" or "prev": works for YouTube or any player), "lock" (lock the screen), "status" (processor, memory, battery, disk, uptime).',inputSchema:{type:'object',properties:{action:{type:'string',enum:['volume','mute','unmute','media','lock','status']},value:{type:'string'}},required:['action']},
   execute:async i=>{const v=String(i.value||'').toLowerCase();if(i.action==='volume')return PCCTL.run(/^\d+/.test(v)?`vol set ${parseInt(v)}`:`vol ${/down|lower|quiet/.test(v)?'down':'up'} 15`);
     if(i.action==='media')return PCCTL.run('media '+(/next/.test(v)?'next':/prev|back/.test(v)?'prev':'playpause'));if(i.action==='status'){const r=await PCCTL.run('status');return r.error?r:{...r,summary:pcStatusText(r)}}return PCCTL.run(i.action)}},
+ {name:'tv_control',description:'The LG TV: action "on" (turns it on over the network), "off", or "open_app" with app (e.g. Netflix, YouTube, Spotify, Disney). Playing music on the TV is play_on_tv, which turns the TV on by itself.',inputSchema:{type:'object',properties:{action:{type:'string',enum:['on','off','open_app']},app:{type:'string'},tv:{type:'string'}},required:['action']},
+  execute:i=>!LGTV.ready()?{error:'The TV isn\'t set up yet: Voices → LG TV → Set up (one time, accept the prompt on the TV).'}:i.action==='off'?LGTV.off(i.tv):LGTV.up(i.action==='open_app'?String(i.app||''):'',i.tv)},
  {name:'look_at_screen',description:'Take a screenshot of their computer screen (the monitor their mouse is on) and look at it. Use when they say "look at my screen", "what am I looking at", "what does this error mean", "read this", or ask about something they are seeing.',inputSchema:{type:'object',properties:{question:{type:'string',description:'What they want to know about the screen'},all_screens:{type:'boolean'}}},execute:i=>lookAtScreen(i.question,i.all_screens)},
  {name:'open_on_pc',description:'Open an app or a website on their PC: an app name (Spotify, Chrome, Excel, Outlook, Notepad, calculator, settings, file explorer, Discord, Zoom, Teams...), a site name (YouTube, Gmail, Google Calendar, Drive, Make, Canva, Zoho Books, LinkedIn...) or any https:// address.',inputSchema:{type:'object',properties:{target:{type:'string'}},required:['target']},execute:i=>openOnPc(i.target)},
  {name:'set_timer',description:'Timers and spoken reminders on this PC. action "set": a timer, needs seconds. action "remind": a reminder that rings and speaks; give "when" as they said it ("at 3pm", "tomorrow at 9", "in 20 minutes") and "label" = what to remind them about. "cancel" takes an optional label; "list" says what is running and what is scheduled.',inputSchema:{type:'object',properties:{action:{type:'string',enum:['set','remind','cancel','list']},seconds:{type:'number'},when:{type:'string'},label:{type:'string'}},required:['action']},
@@ -2152,6 +2200,10 @@ function renderDrawer(){
       ${EARS()?`<h3>Spotify on your TV</h3>${SPOT.ready()?`<div class="vchk"><b>Status</b><span>Connected${SPOT.devices.length?' · devices: '+esc(SPOT.devices.map(d=>d.name).join(', ')):''}</span></div><div class="brow"><button class="btn" type="button" data-act="spdev">Refresh devices</button><button class="btn" type="button" data-act="spoff">Disconnect</button></div>${SPOT.oldScopes()?`<p class="note">Reconnect once so Jarvis can find your private playlists and Liked Songs by name.</p><div class="brow"><button class="btn p" type="button" data-act="spre">Reconnect Spotify</button></div>`:''}`
         :SPOT.authUrl?`<p class="note">Step 2: approve Jarvis in Spotify. A page will say "Jarvis is connected", then come back here.</p><div class="brow"><a class="btn p" href="${esc(SPOT.authUrl)}" target="_blank" rel="noopener">Approve in Spotify</a></div>`
         :`<p class="note">One time, about 3 minutes: go to developer.spotify.com/dashboard → Create app. Name it Jarvis, set Redirect URI to <b>${SP_REDIRECT}</b>, tick Web API, Save. Then copy the app's Client ID here. Needs Spotify Premium.</p><div class="brow"><input class="inp" id="spid" autocomplete="off" placeholder="Spotify Client ID" style="flex:1"><button class="btn p" type="button" data-act="spconn">Connect</button></div>`}${SPOT.err?`<p class="note">${esc(SPOT.err)}</p>`:''}`:''}
+      ${EARS()?`<h3>LG TV</h3>${LGTV.ready()?`<div class="vchk"><b>Status</b><span>Connected: ${esc(LGTV.cfg.tvs.map(t=>(t.model||'LG TV')+' at '+t.ip+(t.mac?'':' (can\'t wake it from off)')).join(', '))}</span></div><p class="note">Try "Jarvis, turn on the TV", "open Netflix on the TV", or "play Daft Punk on the basement TV" with the TV off.</p>`
+        :`<p class="note">Lets Jarvis turn the TV on and open Spotify on it by himself. One time: turn the TV on. On the TV, turn on Quick Start+ and "Turn on via Wi-Fi" (Settings → General → Devices → TV Management or Mobile TV On; the names vary by year). Then press Set up and accept the prompt on the TV.</p>`}
+        <div class="brow"><input class="inp" id="tvip" autocomplete="off" placeholder="TV IP address (optional)" style="flex:1"><button class="btn${LGTV.ready()?'':' p'}" type="button" data-act="tvsetup"${LGTV.busy?' disabled':''}>${LGTV.busy?'Working…':LGTV.ready()?'Pair again':'Set up'}</button></div>
+        ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vgreet"${S.meta.greet===false?'':' checked'}> Morning greeting: the first time you open Jarvis each morning, he says the weather, your first meeting and what needs you</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vacks"${S.meta.acks===false?'':' checked'}> Instant replies: "Yes, boss?" when you say his name, "On it." for things to do, "One moment." if an answer is slow</label>
@@ -2226,6 +2278,7 @@ $('#drB').addEventListener('click',async e=>{
   else if(a==='vcheck'){soundCheck()}
   else if(a==='nvload'){audioCtx();NV.start();renderDrawer()}
   else if(a==='vsetup'){voiceSetup()}
+  else if(a==='tvsetup'){LGTV.setup()}
   else if(a==='spre'){SPOT.connect(SPOT.cfg.clientId).catch(e=>{SPOT.err=String(e.message||e);renderDrawer()})}
   else if(a==='spconn'){const v=$('#spid').value;SPOT.connect(v).catch(e=>{SPOT.err=String(e.message||e);renderDrawer()})}
   else if(a==='spdev'){SPOT.listDevices().then(renderDrawer).catch(e=>{SPOT.err=String(e.message||e);renderDrawer()})}
@@ -2386,7 +2439,7 @@ else{
     if(d.window){try{await d.app.dock.setIcon(drawIcon())}catch(e){}renderVoiceUI();regShortcut();
       // the app remembers voice: models come from the browser cache, the mic needs no new prompt
       const go=async()=>{await permStates();renderVoiceUI();if(EARS()&&(S.perm||{})['full-access']==='granted')XI.load();if(!EARS()||!S.meta.voiceSetup)return;
-        const fa=await ensureFA();if(fa){XI.load();SPOT.load();regShortcut()}
+        const fa=await ensureFA();if(fa){XI.load();SPOT.load();LGTV.load();regShortcut()}
         if(S.meta.earsMode!=='remote'){if(!fa){VX.err='Jarvis needs Full access to use his ears: click Allow when the Claude app asks, or turn it on under Voices → App permissions.';renderVoiceUI();return}
           const miss=await voiceMissing().catch(()=>[1]);if(miss.length){try{await downloadVoice((d,t)=>{S.vdl={done:d,total:t};renderVoiceUI()})}catch(e){VX.err=String(e&&e.message||e)}S.vdl=null;renderVoiceUI()}NV.start()}
         VX.load();VX.handsFree(true)};if(S.metaReady)go();else S.onMeta=go;return}

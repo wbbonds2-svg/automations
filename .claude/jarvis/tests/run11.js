@@ -35,5 +35,5 @@ const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript
  await pg.evaluate(st=>window.__spawn.emit('LINE:GET /callback?code=CODE1&state='+st+' HTTP/1.1\r\n'),au.searchParams.get('state'));await pg.waitForTimeout(2000);
  o.afterAuth=(await pg.innerText('#drB')).match(/SPOTIFY ON YOUR TV[\s\S]{0,160}/)?.[0];await pg.click('#drX');
  await pg.fill('#q','play Daft Punk on the basement TV');await pg.press('#q','Enter');await pg.waitForTimeout(4000);
- o.play=await pg.evaluate(()=>window.__play);o.body=await pg.evaluate(()=>window.__spBody);o.calls=await pg.evaluate(()=>window.__sp);o.alias=await pg.evaluate(()=>window.__store['brain/meta'].spAliases);
+ o.play=await pg.evaluate(()=>window.__play);o.body=await pg.evaluate(()=>window.__spBody);o.calls=await pg.evaluate(()=>window.__sp);o.alias=await pg.evaluate(()=>window.__store['brain/meta'].spAliases);o.reply=await pg.textContent('#ra');o.replyOk=/Daft Punk/.test(o.reply)&&!/error|not defined|undefined/i.test(o.reply);
  console.log(JSON.stringify(o,null,1));console.log('ERR',errs.slice(0,8));await b.close()})();
