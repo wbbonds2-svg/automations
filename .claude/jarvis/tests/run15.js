@@ -42,7 +42,7 @@ const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript
  o.primary=await pg.evaluate(()=>{const {XI}=__g();return {primary:XI.primary(),pick:[XI.pick('jarvis'),XI.pick('astra')]}});
  await pg.evaluate(()=>{const c=document.querySelector('#speakAll');if(!c.checked)c.click();window.__xi.length=0});
  const run=async()=>{await pg.fill('#q','give me a quick status');const tA=Date.now();await pg.press('#q','Enter');let first=0;
-   for(let i=0;i<300;i++){await pg.waitForTimeout(100);const st=await pg.textContent('#readyTxt');if(!first&&/speaking/i.test(st))first=Date.now()-tA;if(first&&!/speaking|working|thinking/i.test(st))break}
+   for(let i=0;i<900;i++){await pg.waitForTimeout(100);const st=await pg.textContent('#readyTxt');if(!first&&/speaking/i.test(st))first=Date.now()-tA;if(first&&!/speaking|working|thinking/i.test(st))break}
    return {firstAudioMs:first,doneMs:Date.now()-tA,calls:await pg.evaluate(()=>window.__xi.map(x=>x.out+' | '+x.text)),engine:await pg.evaluate(()=>__g().S.lastEngine),dead:await pg.evaluate(()=>__g().XI.dead)}};
  o.stream=await run();
  await pg.evaluate(()=>{window.__xi.length=0;window.__xiFail=2});

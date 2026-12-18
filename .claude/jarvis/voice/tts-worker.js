@@ -83,7 +83,9 @@ self.onmessage = e => {
   } else if (m.type === 'end') {
     if (cur && cur.id === m.id) { cur.closed = true; nudge(cur); }
   } else if (m.type === 'render') { // short phrases rendered ahead of time, so the page can play them instantly
-    load().then(t => gen(t, m.text, { voice: m.voice || 'bm_george', speed: m.speed || 1 }))
+    // speech comes first: a render waits until nothing is being read aloud
+    const idle = async () => { while (cur) await new Promise(r => setTimeout(r, 120)); };
+    idle().then(load).then(t => idle().then(() => gen(t, m.text, { voice: m.voice || 'bm_george', speed: m.speed || 1 })))
       .then(a => { const pcm = trim(a.audio, a.sampling_rate, 0.01, 0.06); post({ type: 'rendered', key: m.key, sr: a.sampling_rate, pcm }, [pcm.buffer]); })
       .catch(() => post({ type: 'rendered', key: m.key, error: true }));
   } else if (m.type === 'cancel') {
