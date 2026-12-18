@@ -8,7 +8,18 @@ import { TJS } from './stt-core.js';
 const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 let n = 0, tts = null, loading = null, device = 'wasm';
 let cur = null, gate = Promise.resolve();
-const gen = (t, text, o) => { const p = gate.then(() => t.generate(text, o)); gate = p.catch(() => {}); return p; };                       // the reading being spoken: {id, list, closed, wake}
+const gen = (t, text, o) => { const p = gate.then(() => t.generate(text, o)); gate = p.catch(() => {}); return p; };
+// low priority (instant-reply clips): waits while anything is being read aloud, and if a reading starts while it
+// waits its turn, it steps aside without generating, so speech never queues behind clips
+const SKIP = {};
+const idle = async () => { while (cur) await new Promise(r => setTimeout(r, 120)); };
+async function genLow(t, text, o) {
+  for (;;) {
+    await idle();
+    const p = gate.then(() => (cur ? SKIP : t.generate(text, o))); gate = p.catch(() => {});
+    const r = await p; if (r !== SKIP) return r;
+  }
+}                       // the reading being spoken: {id, list, closed, wake}
 const waits = new Map();
 const post = (m, t) => self.postMessage(m, t || []);
 const getFile = rel => new Promise((res, rej) => { const id = ++n; waits.set(id, { res, rej }); post({ type: 'need', id, rel }); });
@@ -83,9 +94,7 @@ self.onmessage = e => {
   } else if (m.type === 'end') {
     if (cur && cur.id === m.id) { cur.closed = true; nudge(cur); }
   } else if (m.type === 'render') { // short phrases rendered ahead of time, so the page can play them instantly
-    // speech comes first: a render waits until nothing is being read aloud
-    const idle = async () => { while (cur) await new Promise(r => setTimeout(r, 120)); };
-    idle().then(load).then(t => idle().then(() => gen(t, m.text, { voice: m.voice || 'bm_george', speed: m.speed || 1 })))
+    load().then(t => genLow(t, m.text, { voice: m.voice || 'bm_george', speed: m.speed || 1 }))
       .then(a => { const pcm = trim(a.audio, a.sampling_rate, 0.01, 0.06); post({ type: 'rendered', key: m.key, sr: a.sampling_rate, pcm }, [pcm.buffer]); })
       .catch(() => post({ type: 'rendered', key: m.key, error: true }));
   } else if (m.type === 'cancel') {

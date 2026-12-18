@@ -70,3 +70,9 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] Window control: "close this window", "maximize/minimize it", "snap it left/right", "move this to the other screen" (Jarvis steps aside first so it never closes him)
 - [x] Routines Lucas defines himself: "when I say movie time, turn on the TV, open Netflix, volume 20" (Claude saves them; instant steps run instantly, the rest go to Claude as one request)
 - [x] Morning greeting also when Jarvis stayed open overnight: on the first click, key or focus after 5 AM (never to an empty room), and it waits if he's mid-command
+
+## Round 3
+
+- [x] Speed meter: every spoken reply records turn end → words heard → Claude's first words → first audio; Voices shows the averages and the last 30 are saved to sys/latency. This is what the "leaner prompt" and "sharper ears" decisions wait on: real numbers from Lucas's PC.
+- [x] Instant-reply clips can never delay an answer: a clip that reaches the voice engine while anything needs saying steps aside without generating.
+- Measured here (slow container CPU, no GPU): Kokoro needs ~4 s per second of audio, so a 2 s sentence takes ~9 s. Nothing in the pipeline adds delay on top. A normal PC is several times faster, the GPU path faster still.

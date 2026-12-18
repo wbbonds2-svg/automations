@@ -651,7 +651,7 @@ const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,e
     else if(m.type==='error'){try{this.gpuW.terminate()}catch(e){}this.gpuW=null;this.gpuNote='';saveMeta({nvGpu:false});renderVoiceUI()}},
   play(m){const c=audioCtx();if(!c)return;const b=c.createBuffer(1,m.pcm.length,m.sr);b.copyToChannel(m.pcm,0);const s=c.createBufferSource();s.buffer=b;s.connect(c.bus||c.destination);
     const at=Math.max(c.currentTime+.03,this.endAt,this.ackUntil||0);s.start(at);this.endAt=at+b.duration;this.srcs.push(s);this.playing++;const id=this.id;
-    if(!this.started){this.started=true;if(this.onStart)this.onStart()}
+    if(!this.started){this.started=true;if(this.onStart)this.onStart();LAT.mark('audio')}
     s.onended=()=>{if(id!==this.id)return;this.playing--;this.check()}},
   check(){if(this.gen&&this.playing<=0&&this.res){const r=this.res;this.res=null;r(true)}},
   // instant replies: short phrases rendered once in each persona's voice, played the moment they're needed
@@ -664,7 +664,7 @@ const NV={w:null,ready:false,loading:false,err:'',pct:0,id:0,srcs:[],playing:0,e
   playAck(p,kind){if(S.meta.acks===false)return false;const c=audioCtx();if(!c||c.state!=='running')return false;
     const opts=ACKS[p][kind].map(t=>this.acks[this.ackKey(p,t)]).filter(Boolean);if(!opts.length)return false;
     let i=Math.floor(Math.random()*opts.length);if(opts.length>1&&i===this.ackLast[p+kind])i=(i+1)%opts.length;this.ackLast[p+kind]=i;
-    const s=c.createBufferSource();s.buffer=opts[i];s.connect(c.bus||c.destination);const at=c.currentTime+.02;s.start(at);this.ackUntil=at+opts[i].duration+.08;VX.muteUntil=Date.now()+Math.round(opts[i].duration*1000)+200;return opts[i].duration},
+    const s=c.createBufferSource();s.buffer=opts[i];s.connect(c.bus||c.destination);const at=c.currentTime+.02;s.start(at);this.ackUntil=at+opts[i].duration+.08;LAT.mark('ack');VX.muteUntil=Date.now()+Math.round(opts[i].duration*1000)+200;return opts[i].duration},
   // a reading that grows while Claude is still writing: add() sentences as they arrive, end() when the answer is done
   open(voice,speed,onStart){this.halt();this.id++;const id=this.id;this.gen=false;this.started=false;this.endAt=0;this.srcs=[];this.playing=0;this.onStart=onStart||null;
     let first=true,res;const done=new Promise(r=>res=r);this.res=res;
@@ -769,6 +769,17 @@ function wakeParse(text){let raw=String(text||'').trim().split(/\s+/);let low=ra
 const STOPW=/^(stop|quiet|enough|cancel|pause|shut up|hold on|that'?s enough)\b/i;
 // double clap: a clap is a loud, sudden sound out of quiet that dies away within ~60 ms (speech doesn't);
 // two of them 0.15–0.75 s apart wake him like his name does. Off unless switched on in Voices.
+/* speed meter: where each spoken reply's time goes, measured on this PC. Shown in Voices; the last 30 are saved to
+   sys/latency so the shifts can see real numbers (turn end → words heard → Claude's first words → first audio). */
+const LAT={cur:null,list:[],lastEnd:0,lastHeard:0,
+  start(){const now=performance.now();this.cur={send:now,end:this.lastEnd&&now-this.lastEnd<5000?this.lastEnd:0,heard:this.lastHeard&&now-this.lastHeard<5000?this.lastHeard:0,kind:'claude'}},
+  mark(k){const c=this.cur;if(!c||c[k])return;c[k]=performance.now();if(k==='audio')this.done()},
+  done(){const c=this.cur;this.cur=null;if(!c||!c.audio)return;const t0=c.end||c.heard||c.send,r={at:nowIso(),kind:c.kind,
+      hearMs:c.end&&c.heard?Math.round(c.heard-c.end):null,claudeMs:c.text?Math.round(c.text-c.send):null,voiceMs:Math.round(c.audio-(c.text||c.send)),
+      firstSoundMs:Math.round(Math.min(c.ack||c.audio,c.audio)-t0),totalMs:Math.round(c.audio-t0)};
+    this.list.push(r);if(this.list.length>30)this.list.shift();if(db&&this.list.length%3===0)write(()=>db.doc('sys/latency').set({at:nowIso(),items:this.list}));if(S.drawer==='voices')renderDrawer()},
+  summary(){const L=this.list.slice(-10);if(!L.length)return '';const avg=k=>{const v=L.map(x=>x[k]).filter(x=>x!=null);return v.length?(v.reduce((a,b)=>a+b,0)/v.length/1000).toFixed(1):'–'};
+    const cl=L.filter(x=>x.kind==='claude');return `${L.length} spoken replies: first sound ${avg('firstSoundMs')} s after you stop talking, answer starts at ${avg('totalMs')} s`+(cl.length?` (hearing ${avg('hearMs')} s, Claude ${(()=>{const v=cl.map(x=>x.claudeMs).filter(x=>x!=null);return v.length?(v.reduce((a,b)=>a+b,0)/v.length/1000).toFixed(1):'–'})()} s, voice ${avg('voiceMs')} s)`:'')}};
 const CLAP={prev:0,cc:null,c1:0,
   feed(pk,rms,now){let hit=false;
     if(this.cc){this.cc.n++;if(rms<this.cc.rms*.3){const t=this.cc.t;this.cc=null;if(this.c1&&t-this.c1>150&&t-this.c1<750){this.c1=0;hit=true}else this.c1=t}else if(this.cc.n>=3)this.cc=null}
@@ -787,8 +798,8 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     if(m.type==='progress'){this.pct=m.total?Math.min(99,Math.round(m.loaded/m.total*100)):this.pct;this.prog('ears',m);return}
     if(m.type==='ready'){this.ready=true;this.loading=false;this.asr=m.asr;renderVoiceUI();if(this.mode!=='off')this.w.postMessage({type:'mode',mode:this.mode});return}
     if(m.type==='error'){if(m.where==='init'){if(!this.main&&/import|fetch|module|script/i.test(m.message)){this.inPage();return}this.loading=false;this.w=null;this.err=S.meta.earsMode==='remote'?'Jarvis couldn\'t load his ears: the Claude app reports Full access as "'+((S.perm||{})['full-access']||'unknown')+'". Update the Claude desktop app, quit it fully and reopen Jarvis, then tap Turn on Hey Jarvis.':'Listening engine: '+m.message;saveMeta({voiceSetup:false})}else console.warn('ears',m);renderVoiceUI();return}
-    if(m.type==='vad'){this.busy=m.speaking;if(m.speaking&&this.mode==='ptt')caption('…',true);return}
-    if(m.type==='text')this.heard(m)},
+    if(m.type==='vad'){this.busy=m.speaking;if(!m.speaking)LAT.lastEnd=performance.now();if(m.speaking&&this.mode==='ptt')caption('…',true);return}
+    if(m.type==='text'){if(m.text)LAT.lastHeard=performance.now();this.heard(m)}},
   async mic(){if(this.stream)return true;
     try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})}
     catch(e){S.micDiag=`${(e&&e.name)||'error'}: ${(e&&e.message)||''}`.slice(0,160);micDiag();this.err=e&&e.name==='NotAllowedError'?'The microphone was blocked. Windows: Settings → Privacy & security → Microphone → turn on Microphone access, Let apps access your microphone and Let desktop apps access your microphone. Then tap "Try the mic again" under Voices.':e&&e.name==='NotFoundError'?'No microphone found.':'Couldn\'t open the microphone ('+((e&&e.name)||'error')+').';renderVoiceUI();return false}
@@ -833,7 +844,7 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
   stopPTT(){if(this.mode==='ptt'&&this.w)this.w.postMessage({type:'flush'})},
   endPTT(){clearTimeout(this.pttT);S.listening=false;const back=S.meta.handsFree&&inApp()?'wake':'off';this.setMode(back);if(back==='off'&&!S.meta.handsFree&&!WINEARS.p&&!WINMIC.p)this.close();if(S.state==='listening')setState('idle');renderTalk()},
   async handsFree(on){if(on){await ensureFA();if(!this.ready)this.load();if(!(await this.mic())){if(WINMIC.can()&&await WINMIC.start()){this.err='';this.setMode('wake');renderVoiceUI();toast('Listening. Say "Jarvis".');return true}if(WINEARS.can()&&WINEARS.start()){this.err='';this.setMode('wake');renderVoiceUI();return true}toast(this.err);return false}this.setMode('wake')}else{this.setMode('off');WINEARS.stop();WINMIC.stop();this.follow_=null;if(!S.listening)this.close()}renderVoiceUI();return true}};
-function send(text,cont){$('#q').value=text;autoGrow();S.viaVoice=true;S.lastVoiceSend={text,at:Date.now()};if(cont){$('#askf').requestSubmit();return}clearTimeout(S.fillT);const p=S.persona;
+function send(text,cont){$('#q').value=text;autoGrow();S.viaVoice=true;if(!cont)LAT.start();S.lastVoiceSend={text,at:Date.now()};if(cont){$('#askf').requestSubmit();return}clearTimeout(S.fillT);const p=S.persona;
   const bare=text.replace(/^[\W_]+/,'');
   const fk=fillKind(bare);
   if(NOACK.test(bare)){}// player controls: the music itself is the answer
@@ -866,7 +877,7 @@ const XI={key:null,voices:[],dead:false,src:null,
   async speak(t,p,id){const vid=this.pick(p);if(!vid)return false;const out=await voicePath('xi-out.mp3');
     if(await this.tts(t,vid,out)!==200)return false;
     if(id!==S.speakId)return true;const c=audioCtx();if(!c)return false;const buf=await this.decode(out);
-    if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.bus||c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start(Math.max(c.currentTime,NV.ackUntil||0))})},
+    if(id!==S.speakId)return true;return await new Promise(res=>{const s=c.createBufferSource();s.buffer=buf;s.connect(c.bus||c.destination);this.src=s;s.onended=()=>{this.src=null;res(true)};s.start(Math.max(c.currentTime,NV.ackUntil||0));LAT.mark('audio')})},
   // a streamed reading: each sentence goes to ElevenLabs the moment it's written (two calls at a time) and plays back to back
   open(p,onStart){const vid=this.pick(p),c=audioCtx();if(!vid||!c||c.state!=='running')return null;this.stop();const rid=this.rid;
     let endAt=0,started=false,chain=Promise.resolve(),failed=null,res;const done=new Promise(r=>res=r);const free=[0,1],wait=[];
@@ -876,7 +887,7 @@ const XI={key:null,voices:[],dead:false,src:null,
         chain=chain.then(async()=>{const buf=job?await job:null;if(rid!==this.rid)return;if(!buf&&failed===null)failed='';
           if(failed!==null){failed+=(failed?' ':'')+t;return}
           const s=c.createBufferSource();s.buffer=buf;s.connect(c.bus||c.destination);const at=Math.max(c.currentTime+.03,endAt,NV.ackUntil||0);s.start(at);endAt=at+buf.duration;this.srcs.push(s);
-          if(!started){started=true;onStart&&onStart()}})},
+          if(!started){started=true;onStart&&onStart();LAT.mark('audio')}})},
       end:()=>{chain=chain.then(()=>new Promise(r=>{const w=()=>{if(rid!==this.rid)return r();const left=endAt-c.currentTime;left>.02?setTimeout(w,Math.min(400,left*1000+20)):r()};w()}))
         .then(()=>res(rid===this.rid&&failed?{rest:failed}:true))}}},
   // the instant replies ("Yes, boss?") in the ElevenLabs voice: made once, kept as files on this PC
@@ -1601,7 +1612,7 @@ async function ask(q,opts={}){
   try{
     const lim=S.limits;const useTools=!opts.web&&(!lim||lim.tools);
     const vs=(via==='voice'||$('#speakAll').checked)?voiceStream(p):null;
-    const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true);if(vs)vs.feed(text)}};
+    const o={modelTier:tier,signal:sig,cache:false,onText:({text})=>{LAT.mark('text');$('#ra').textContent=plain(text);caption(plain(text).slice(-180),true);if(vs)vs.feed(text)}};
     if(useTools&&db)o.tools=toolSet();
     if(opts.web)o.webSearch=true;
     if(att.images.length&&!opts.web)o.images=att.images;
@@ -1797,7 +1808,7 @@ async function quickAnswer(q,kind,via){
   try{
     let text,sources=[];
     if(kind==='weather'){await refreshWx(true);text=wxSentence(q)||'I couldn\'t get the weather just now.'}
-    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first, in a short opening sentence of under ten words, then at most two more short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
+    else{const r=await sample(`${personaIntro(p)}\nIt is ${nowLine()} Pacific time; ${NAME()} is in ${HOME.city}. Search the web and answer their question. Give the direct answer first, in a short opening sentence of under ten words, then at most two more short spoken sentences: no lists, no headings, no URLs, no hedging filler. For "what's going on" questions give the three biggest things in plain words. For prices give the number and the 24-hour change. If the facts are uncertain or sources disagree, say so in a few words.${xBlock()?`\nFrom X today (Grok):\n${xBlock()}`:''}\n\nQuestion: ${q}`,{webSearch:true,modelTier:kind==='fact'?'quick':'default',signal:sig,cache:false,onText:({text})=>{LAT.mark('text');$('#ra').textContent=plain(text);if(vs)vs.feed(text)}});
       text=plain(r.text||'');sources=r.sources||[]}
     showResp(q,text,`${p==='astra'?'Astra':'Jarvis'} · <b>live answer</b>${kind==='weather'?' · weather':' · web'}`,sources);countCall();
     if(!vs)setState('idle');caption(text.slice(0,180));if(vs)vs.finish(text);else if(via==='voice'||$('#speakAll').checked)speak(text,p);
@@ -2340,6 +2351,7 @@ function renderDrawer(){
         <div class="brow"><input class="inp" id="tvip" autocomplete="off" placeholder="TV IP address (optional)" style="flex:1"><button class="btn${LGTV.ready()?'':' p'}" type="button" data-act="tvsetup"${LGTV.busy?' disabled':''}>${LGTV.busy?'Working…':LGTV.ready()?'Pair again':'Set up'}</button></div>
         ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
+      ${LAT.list.length?`<div class="vchk"><b>Speed</b><span>${esc(LAT.summary())}</span></div>`:''}
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vgreet"${S.meta.greet===false?'':' checked'}> Morning greeting: the first time you open Jarvis each morning, he says the weather, your first meeting and what needs you</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vheads"${S.meta.announce===false?'':' checked'}> Heads-ups: he tells you when a reply lands or a job finishes (7 AM–10 PM, while the app is open)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vclap"${S.meta.clap?' checked':''}> Double clap wakes him too (best in a quiet room)</label>
@@ -2449,7 +2461,7 @@ $('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').valu
   const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;
   if(/^\s*(?:hey\s+|ok\s+)?(jarvis|astra)?[\s,]*(give me (an |my )?update|what'?s on (the |my )?agenda|brief me|what did (you|y'all) do)/i.test(v)){runSkillVia('update',v,via);return}
   const call=v.match(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(jarvis|astra)\b/i);if(call)setPersona(call[1].toLowerCase());
-  if(!S.attach.length&&instantIntent(v,via)){clearTimeout(S.fillT);return}
+  if(!S.attach.length&&instantIntent(v,via)){clearTimeout(S.fillT);if(LAT.cur)LAT.cur.kind='instant';return}
   const lk=sample&&!S.attach.length?liveKind(v):null;if(lk&&(lk==='weather'||canWeb())){quickAnswer(v,lk,via);return}
   ask(v,{via})});
 function runSkillVia(id,label,via){const sk=BUILTIN.find(s=>s.id===id);ask(sk.prompt,{persona:sk.p,tier:sk.tier,label,via,report:'Update '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})})}
