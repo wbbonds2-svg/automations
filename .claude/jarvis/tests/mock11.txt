@@ -1,0 +1,62 @@
+(()=>{
+const store={};const subs=[];let idn=0;window.__calls=[];
+const daysAgo=n=>new Date(Date.now()-n*864e5).toISOString();const T=new Date().toISOString().slice(0,10);
+const kinds=['goal','project','business','person','preference','decision','idea','fact','routine'];
+for(let i=0;i<40;i++)store['mem/m'+i]={text:'Memory '+i+': Lucas runs Loopright and sells automations to CPA firms.',kind:kinds[i%9],at:daysAgo(i%10),updated:daysAgo(i%10),source:'jarvis',pinned:i<2,archived:false};
+store['brain/meta']={voiceSetup:true,handsFree:true,name:'Lucas',version:2,granted:true,consolidatedDay:T,consolidatedAt:daysAgo(.2)};
+store['runs/r1']={shift:'morning',persona:'jarvis',at:daysAgo(.1),summary:'Inbox: 2 emails need you (Ashlyn re: site edits, Pam replied).\\nOutreach: Fri 7 AM batch sent 10/10.\\nScout: 6 new firms in Olympia.\\nToday: calls block 2:30.'};
+store['runs/r0']={shift:'night',persona:'astra',at:daysAgo(.3),summary:'Idea Lab: 5 new offers.\\nAutomation Lab: 3 designs.'};
+store['agents/outreach']={status:'idle',last:daysAgo(.1),note:'Fri 7 AM batch: 10/10 sent via Make. Holiday pause Dec 24-Jan 3.',auto:false,batch:{for:'2027-01-04',items:[{firm:'Cache & Pearls',email:'hi@example.com',subject:'Quick idea',body:'Hey there...'}],approved:false}};
+store['agents/inbox']={status:'idle',last:daysAgo(.1),note:'2 need replies.'};
+store['mail/t1']={threadId:'t1',messageId:'m1',from:'Ashlyn',fromEmail:'ashlyn@example.com',subject:'Site edits',why:'Wants the hero text changed today',draft:'Hey Ashlyn, on it today. Lucas',priority:'reply',status:'open',at:daysAgo(.05)};
+store['mail/t2']={threadId:'t2',messageId:'m2',from:'Pam',fromEmail:'pam@example.com',subject:'Re: Sound Tax + tax season',why:'Prospect replied, wants a call',draft:'Hey Pam, great to hear back. Does Thursday at 10 work? Lucas',priority:'reply',status:'open',at:daysAgo(.06)};
+store['leads/olympia-books']={firm:'Olympia Books Co',city:'Olympia',type:'Bookkeeping',email:'info@example.com',gap:'Contact form only',score:8,why:'Small team, no booking',status:'new',at:daysAgo(.1)};
+store['ideas/i1']={title:'Tax-season intake bot',kind:'automation',pitch:'Auto-collect docs from clients.',how:'Form -> Make -> Drive',status:'new',at:daysAgo(.2)};
+store['ideas/i2']={title:'Founding client referral loop',kind:'offer',pitch:'Give a month free per referral.',status:'new',at:daysAgo(.2)};
+store['clients/pssc']={name:'PSSC',repo:'wbbonds2-svg/pssc-site',form:'Formspree',siteStatus:'unchecked',requests:[{id:'r1',title:'Finish services page',detail:'From email',status:'proposed'}]};store['invoices/i1']={client:'Senior Tech',amount:1200,balance:1200,due:'2026-12-01',email:'st@example.com',status:'open',at:new Date().toISOString()};store['ledger/l1']={type:'income',amount:750,what:'Match Media retainer',date:new Date().toISOString().slice(0,10),at:new Date().toISOString()};store['sys/health']={at:new Date().toISOString(),status:'warn',checks:[{name:'Make',ok:true,detail:'2 active, 0 errors'},{name:'Zoho Books',ok:false,detail:'no organization'}],alerts:[{id:'a1',title:'Zoho Books not set up',detail:'Create an org'}]};store['rules/r1']={text:'Do not ask Lucas to approve emails',at:new Date().toISOString(),source:'you'};store['wire/latest']={at:new Date().toISOString(),items:[{title:'New agent toolkit',why:'Faster builds',url:'https://example.com/a'}]};
+const snapDoc=p=>({id:p.split('/').pop(),exists:p in store,data:()=>store[p]&&JSON.parse(JSON.stringify(store[p])),metadata:{fromCache:false,hasPendingWrites:false}});
+function notify(){subs.forEach(f=>f())}
+function q(c,ob,lim){const o={orderBy(f,d){return q(c,[f,d||'asc'],lim)},limit(n){return q(c,ob,n)},onSnapshot(n){const f=()=>{let docs=Object.keys(store).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).map(snapDoc);if(ob)docs.sort((a,b)=>{const x=String(a.data()[ob[0]]??''),y=String(b.data()[ob[0]]??'');return ob[1]==='desc'?y.localeCompare(x):x.localeCompare(y)});if(lim)docs=docs.slice(0,lim);n({docs,size:docs.length,empty:!docs.length,docChanges:()=>[],metadata:{fromCache:false}})};subs.push(f);setTimeout(f,20);return()=>{}},add:async d=>{const id='n'+(++idn);store[c+'/'+id]=JSON.parse(JSON.stringify(d));setTimeout(notify,5);return {id}},doc:id=>db.doc(c+'/'+id)};return o}
+const db={doc:p=>({path:p,get:async()=>snapDoc(p),set:async d=>{store[p]=JSON.parse(JSON.stringify(d));setTimeout(notify,5)},update:async d=>{store[p]={...store[p],...d};setTimeout(notify,5)},delete:async()=>{delete store[p];setTimeout(notify,5)},onSnapshot(n){const f=()=>n(snapDoc(p));subs.push(f);setTimeout(f,20);return()=>{}}}),collection:c=>q(c)};
+window.__store=store;
+const at=(h,m)=>{const d=new Date();d.setHours(h,m,0,0);return d.toISOString()};
+const mcp={async callTool(s,t,i){window.__calls.push(s+':'+t+':'+JSON.stringify(i));if(s==='Google Calendar')return {content:[],payload:{events:[{summary:'Sprint calls',start:{dateTime:at(23,58)},end:{dateTime:at(23,59)},status:'confirmed'}]}};if(s==='Gmail'&&t==='reply')return {content:[],payload:{id:'sent1'}};if(s==='Gmail')return {content:[],payload:{resultCountEstimate:3,threads:[]}};if(s==='Spotify')return {content:[],payload:{tracks:[{name:'Back in Black',artists:[{name:'AC/DC'}],url:'https://open.spotify.com/track/08mG3Y1vljYA6bvDt4Wqkj'}]}};throw {code:'tool_error'}},watchTool(){return()=>{}},invalidate:async()=>{},describeTool:async(s,t)=>({inputSchema:{properties:{query:{type:'string'}}}})};
+const sample=async(input,o)=>{window.__asks=(window.__asks||0)+1;window.__lastTier=o&&o.modelTier;const tx='Good evening, Lucas. Overnight I sent ten emails and Astra drafted five offers. Two replies are waiting on you, starting with Pam.';await new Promise(r=>setTimeout(r,120));
+  window.__lastInput=JSON.stringify(input).slice(-1500);window.__imgs=(o&&o.images||[]).length;if(o&&o.tools&&/PSSC/.test(JSON.stringify(input).slice(-2000))){const t=o.tools.find(x=>x.name==='start_job');window.__job=await t.execute({title:'PSSC site: finish services page',instructions:'Add the services section from the attached doc and publish.'})}
+  if(o&&o.tools&&/play/i.test(JSON.stringify(input).slice(-200))){const t=o.tools.find(x=>x.name==='play_music');await t.execute({query:'Back in Black'})}
+  o&&o.onText&&o.onText({text:tx,delta:tx});return {text:tx,truncated:false,modelTierApplied:o&&o.modelTier}};
+sample.json=async(input)=>{if(/BRAIN DUMP/.test(input))return {tasks:[{text:'Call Pam Thursday',due:''}],ideas:[{title:'Referral loop',pitch:'x'}],memories:[{text:'Lucas wants Jarvis to be his new HQ.',kind:'goal'}],jobs:[{title:'PSSC: switch form to Web3Forms',instructions:'Replace Formspree with Web3Forms'}],rules:[{text:'Never read URLs out loud'}],summary:'Filed your dump.'};return {add:[],update:[],tasks:[],rules:[{text:'Always sign emails Lucas'}]}};
+sample.limits=async()=>({maxPromptBytes:262144,tools:{maxCount:20},webSearch:true});
+const assets={upload:async f=>({id:'asset_'+f.name.replace(/\W/g,''),url:'/_blob/asset_x',sizeBytes:f.size,contentType:f.type}),list:async()=>({assets:[]})};
+
+const desktop={window:{show:async()=>{},hide:async()=>{}},app:{dock:{setIcon:async()=>({written:true})}},install:{state:async()=>'installed'},
+  permissions:{state:async n=>n?'granted':{notifications:'granted',shortcuts:'granted'},request:async()=>({notifications:'granted',shortcuts:'granted'}),manage:async()=>{}},
+  globalShortcut:{register:async(a,cb)=>{window.__shortcut=a;return true}},notification:{show:async o=>{(window.__notes=window.__notes||[]).push(o.body)}}};
+const sample0=sample;
+const sample2=async(input,o)=>{const s=typeof input==='string'?input:JSON.stringify(input);(window.__samples=window.__samples||[]).push({web:!!(o&&o.webSearch),tier:o&&o.modelTier,tools:!!(o&&o.tools),head:s.slice(-260)});
+  if(o&&o.tools&&/Daft Punk/i.test(s.slice(-300))){const t=o.tools.find(x=>x.name==='play_on_tv');const r=await t.execute({query:'Daft Punk',device:'basement TV'});window.__play=r;const tx='Playing '+(r.playing||JSON.stringify(r));o.onText&&o.onText({text:tx});return {text:tx}}
+  if(o&&o.webSearch&&/Kodak Black/i.test(s)){const t='Kodak Black is 29 years old; he was born June 11, 1997.';o.onText&&o.onText({text:t});return {text:t,sources:[{url:'https://en.wikipedia.org/wiki/Kodak_Black'}],modelTierApplied:o.modelTier}}
+  if(/planning this project together/.test(s))return {text:'Goal: launch the CPA referral offer\nAstra does: 1. research\nJarvis does: 1. emails',modelTierApplied:'complex'};
+  return sample0(input,o)};
+sample2.json=async(input,o)=>{if(/current weather/i.test(input))return {temp_f:44,desc:'Light rain',hi_f:47,lo_f:38,precip_pct:80,tomorrow:'Showers, high 46.'};return sample.json(input,o)};
+sample2.limits=sample.limits;
+
+const MEM=new Map();window.__sp=[];let spAwake=false;
+const _rf=desktop.fs.readFile;desktop.fs.readFile=async(p,enc)=>{if(MEM.has(p)){const v=MEM.get(p);return enc?v:new TextEncoder().encode(v)}return _rf(p,enc)};
+desktop.fs.writeFile=async(p,d)=>{MEM.set(p,typeof d==='string'?d:new TextDecoder().decode(d))};
+const unq=v=>v.slice(1,-1).replace(/\\"/g,'"').replace(/\\\\/g,'\\');
+function fakeSpotify(o){const u=new URL(o.url);window.__sp.push(o.request+' '+u.pathname+(u.search?u.search.slice(0,60):''));
+  if(u.host==='accounts.spotify.com'){const f=new URLSearchParams(o.data);if(f.get('grant_type')==='authorization_code'&&f.get('code')==='CODE1'&&f.get('code_verifier')&&f.get('client_id'))return [200,{access_token:'AT1',refresh_token:'RT1',expires_in:3600}];if(f.get('grant_type')==='refresh_token')return [200,{access_token:'AT2',expires_in:3600}];return [400,{error:'invalid_grant'}]}
+  if(!(o.headers||[]).some(h=>/^Authorization: Bearer AT/.test(h)))return [401,{error:{message:'no token'}}];
+  const p=u.pathname.replace('/v1','');
+  if(p==='/me/player/devices')return [200,{devices:[{id:'d1',name:'LG webOS TV UP7000',type:'TV',is_active:false},{id:'d2',name:'LUCAS-PC',type:'Computer',is_active:true}]}];
+  if(p==='/search'){const q=u.searchParams.get('q');return [200,{artists:{items:[{name:'Daft Punk',uri:'spotify:artist:dp'}]},tracks:{items:[{name:'One More Time',uri:'spotify:track:omt',artists:[{name:'Daft Punk'}]}]}}]}
+  if(p==='/me/player'&&o.request==='PUT'){spAwake=true;return [204,null]}
+  if(p==='/me/player/play'&&o.request==='PUT'){window.__spBody=o.data;return spAwake?[204,null]:[404,{error:{status:404,message:'Device not found'}}]}
+  return [404,{error:{message:'unknown '+p}}]}
+const _ex=desktop.childProcess.exec;desktop.childProcess.exec=async(cmd,opt)=>{const m=cmd.match(/-K "([^"]+)"/);if(!m)return _ex(cmd,opt);
+  const o={headers:[]};for(const line of MEM.get(m[1]).split('\n')){const mm=line.match(/^([\w-]+)(?: = (.*))?$/);if(!mm)continue;const [,k,v]=mm;if(k==='header')o.headers.push(unq(v));else if(v)o[k]=unq(v)}
+  const [code,body]=fakeSpotify(o);MEM.set(o.output,body?JSON.stringify(body):'');return {code:0,stdout:String(code),stderr:''}};
+desktop.childProcess.spawn=(cmd,args)=>{const h={};window.__spawn={cmd,args,emit:t=>h.data&&h.data(t)};return {stdout:{on:(e,f)=>{h.data=f}},stderr:{on(){}},on(){},kill:async()=>{}}};
+window.claude={use:async n=>({db,mcp,sample:sample2,assets,desktop}[n]||null)};
+})();

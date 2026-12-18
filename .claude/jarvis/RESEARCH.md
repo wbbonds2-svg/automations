@@ -1,0 +1,52 @@
+# Jarvis: research and build backlog
+
+Lucas wants Jarvis to answer by voice within about a second and to feel like a real assistant, not a chatbot.
+This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tick items as they ship.
+
+## What the best Jarvis builds do (sources)
+
+- **A fast "System-1" router.** Simple requests are run directly in milliseconds; only the rest go to the LLM.
+  [Nilanjan112233/jarvis-offline-voice-assistant](https://github.com/Nilanjan112233/jarvis-offline-voice-assistant) (6–55 ms router, 53 tools).
+- **PC control as a tool table**: apps, volume, media, timers, Windows settings; a tray icon whose colour shows
+  the state, with pause listening and start with Windows; routines announced out loud.
+  [Theycallmeinsane/jarvis](https://github.com/Theycallmeinsane/jarvis), [ndunl075/Jarvis](https://github.com/ndunl075/Jarvis),
+  [noahrohlinger40-commits/Jarvis](https://github.com/noahrohlinger40-commits/Jarvis) (reminders, 67 desktop tools).
+- **Screen vision and a "Good morning" briefing** (weather, unread mail, to-dos, news in one short summary).
+  [razwanabdullah/jarvis](https://github.com/razwanabdullah/jarvis), [theadhidevsuneesh-prog/Jarvis](https://github.com/theadhidevsuneesh-prog/Jarvis).
+- **Wake by voice or double clap.** [SACHITH-KAVISHKA/jarvis](https://github.com/SACHITH-KAVISHKA/jarvis).
+- **YouTube builds (2026)** converge on voice in/out, memory, and PC or app control, often with ElevenLabs or Fish Audio:
+  [JARVIS 4.0](https://www.youtube.com/watch?v=SEyqYWQbGxc), [Jarvis with Claude Code](https://www.youtube.com/watch?v=Co3qXUDOylM),
+  [Claude Code + LiveKit](https://www.youtube.com/watch?v=8FEo2RqOSCI), [Claude Code + Fish Audio](https://www.youtube.com/watch?v=kpBMntwPOL8).
+- **Turn-taking matters more than accuracy.** Fixed silence thresholds feel slow or rude; semantic end-of-turn helps;
+  gate the mic while the assistant talks or it hears itself; cancel speech and the LLM at once on an interruption.
+  Hacker News: [sub-500 ms voice agent](https://news.ycombinator.com/item?id=47224295), [voice agent from scratch](https://news.ycombinator.com/item?id=46946705),
+  [ex-Alexa engineer](https://news.ycombinator.com/item?id=47226535), [noise and turn-taking](https://news.ycombinator.com/item?id=43467988).
+  Vendors: [Mistral "eager end"](https://docs.mistral.ai/studio/audio/concepts/turns), [AssemblyAI turn detection](https://assemblyai.com/docs/streaming/turn-detection),
+  [LiveKit](https://docs.livekit.io/agents/build/turn-detection/configuration/), [Hugging Face latency playbook](https://huggingface.co/blog/dvalle08/voice-agent-latency-playbook).
+- **Fillers make waits feel shorter, and contextual ones beat generic ones.** [Study](https://arxiv.org/abs/2507.22352v1),
+  [Agora "talking while waiting"](https://docs.agora.io/en/ai/build/shape-the-conversation/filler-words),
+  [5 tricks to hide latency](https://dev.to/kenimo49/your-voice-agent-is-slow-here-are-5-tricks-to-hide-it-3pcb).
+- **LG webOS TVs** wake over the network (Wake-on-LAN) and launch apps over a local WebSocket after a one-time pairing
+  prompt on the TV. [Home Assistant](https://www.home-assistant.io/integrations/webostv), [openHAB](https://www.openhab.org/addons/bindings/lgwebos/).
+- Reddit could not be searched: it blocks the search tool. Most Reddit Jarvis threads link to the GitHub repos above.
+
+## Shipped (morning, Dec 18)
+
+- [x] Speech streams sentence by sentence (on-device voice and ElevenLabs); first clause goes out early
+- [x] Instant replies: "Yes, boss?", "On it.", a filler only when an answer is slow
+- [x] Early transcription at a 0.4 s pause; turn ends at 0.8 s when the sentence is finished; split requests merged
+- [x] System-1 router: time, date, timers, open apps and sites, Spotify play/pause/skip without Claude
+- [x] Screen vision, open apps and sites, timers as tools; orb follows the real voice
+- [x] GPU voice path tested end to end
+
+## Backlog (in order)
+
+- [ ] Spotify by voice, instantly: volume ("turn it up", "volume 40"), "what's playing", "add X to the queue", shuffle and repeat
+- [ ] Reminders at a time: "remind me at 3 to call Pam", "remind me in 20 minutes to…" (rings and speaks, survives reloads)
+- [ ] Contextual fillers: "Checking your inbox.", "Pulling up your calendar.", "Looking that up." instead of a generic one
+- [ ] PC control: system volume and mute, media keys, lock the PC, "how's my computer doing" (CPU, memory, battery, disk)
+- [ ] "Stop listening" / "start listening" by voice, and the hotkey brings him back
+- [ ] Morning greeting on the first open of the day (weather, first meeting, what needs Lucas), with an on/off switch
+- [ ] LG TV power-on: Wake-on-LAN plus launching Spotify on the TV, with a one-time setup (pairing prompt on the TV)
+- [ ] Tray icon whose colour shows the state, with Pause listening and Show Jarvis
+- [ ] Double-clap to wake (off by default)
