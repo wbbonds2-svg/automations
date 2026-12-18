@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jarvis</title>
 <meta name="claude:search" content="A Jarvis-style personal AI command center with two assistants: Jarvis, a glowing interactive particle sphere, and Astra, a spiral galaxy. You talk or type; it answers out loud, looks up live facts, news, crypto and weather, runs projects, and shows agents for inbox, outreach, leads, ideas and automations. Includes vitals, directives, a weather line, Mission Control with projects and approvals, Spotify links and a second-brain memory. Dark sci-fi HUD; also called an agentic OS or personal assistant dashboard.">
-<script type="application/json" id="claude-artifacts-manifest">{"permissions":["microphone","full-access","notifications","shortcuts"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["microphone","full-access","notifications","shortcuts","menu-bar"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -560,7 +560,7 @@ const FX=(()=>{
 function tick(){const n=new Date();$('#time').textContent=hm(n);$('#date').textContent=n.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase().replace(/,/g,' ·')}
 tick();setInterval(tick,5000);
 const WORDS={idle:'Ready · idle',listening:'Listening…',working:'Working…',speaking:'Speaking',error:'Error · see the response'};
-function setState(st){S.state=st;renderState()}
+function setState(st){S.state=st;renderState();try{TRAY.set()}catch(e){}}
 function renderState(){const st=S.preview||S.state;$$('#pills [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===st));$('#auto').classList.toggle('on',S.autoHue);
   $('#readyTxt').textContent=(st==='speaking'?(S.persona==='astra'?'Astra is speaking':'Jarvis is speaking'):WORDS[st]);$('#stCore').textContent=`• ${S.persona==='astra'?'Astra':'Jarvis'} · ${st}`;$('#pause').textContent=S.paused?'Resume motion':'Pause motion';FX.redraw()}
 let prevT=0;
@@ -764,6 +764,13 @@ function wakeParse(text){const raw=String(text||'').trim().split(/\s+/);const lo
     const rest=raw.slice(i+1).join(' ').replace(/^[\s,.!?;:-]+/,'').trim();return {who:k,rest}}
   return null}
 const STOPW=/^(stop|quiet|enough|cancel|pause|shut up|hold on|that'?s enough)\b/i;
+// double clap: a clap is a loud, sudden sound out of quiet that dies away within ~60 ms (speech doesn't);
+// two of them 0.15–0.75 s apart wake him like his name does. Off unless switched on in Voices.
+const CLAP={prev:0,cc:null,c1:0,
+  feed(pk,rms,now){let hit=false;
+    if(this.cc){this.cc.n++;if(rms<this.cc.rms*.3){const t=this.cc.t;this.cc=null;if(this.c1&&t-this.c1>150&&t-this.c1<750){this.c1=0;hit=true}else this.c1=t}else if(this.cc.n>=3)this.cc=null}
+    else if(pk>.4&&this.prev<.03&&rms>.05)this.cc={t:now,rms,n:0};
+    this.prev=rms;return hit}};
 const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:null,node:null,mode:'off',talking:false,muteUntil:0,follow_:null,lvl:0,busy:false,prog_:{},
   can(){return EARS()&&!!(window.Worker&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)},
   prog(kind,m){this.prog_[kind]={file:m.file,loaded:m.loaded,total:m.total};const n=Date.now();if(n-(this.lastR||0)<400)return;this.lastR=n;renderVoiceUI()},
@@ -789,11 +796,14 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
     this.stream.getAudioTracks().forEach(t=>t.addEventListener('ended',()=>{this.close();this.err='The microphone was disconnected.';renderVoiceUI()}));
     renderVoiceUI();return true},
   close(){try{this.stream&&this.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{this.ctx&&this.ctx.close()}catch(e){}this.stream=null;this.ctx=null;this.node=null},
-  frame(f){let s=0;for(let i=0;i<f.length;i+=8)s+=f[i]*f[i];this.lvl=Math.sqrt(s/(f.length/8));
+  frame(f){let s=0,pk=0;for(let i=0;i<f.length;i+=4){const x=f[i];s+=x*x;if(x>pk)pk=x;else if(-x>pk)pk=-x}this.lvl=Math.sqrt(s/(f.length/4));
+    if(S.meta.clap&&this.mode==='wake'&&!this.talking&&S.state!=='speaking'&&CLAP.feed(pk,this.lvl,performance.now()))this.clapWake();
     if(!this.ready||this.mode==='off'||!this.w)return;if(this.ctx&&this.ctx.state!=='running')return;
     if(Date.now()<this.muteUntil&&!this.talking)return;this.w.postMessage({type:'audio',data:f},[f.buffer])},
-  setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI()},
+  setMode(m){this.mode=m;if(this.w&&this.ready)this.w.postMessage({type:'mode',mode:m});renderVoiceUI();try{TRAY.set()}catch(e){}},
   speaking(on){this.talking=on;if(!on)this.muteUntil=Math.max(this.muteUntil,Date.now()+450)},
+  clapWake(){const p=S.persona;if(!NV.playAck(p,'wake')){chime();this.muteUntil=Date.now()+300}setState('listening');caption(p==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p,until:Date.now()+10000};
+    setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},10300)},
   follow(p){if(this.mode==="wake"&&S.lastVia==="voice")this.follow_={p,until:Date.now()+10000}},
   ownSpeech(t){const said=String(S.lastSpoken||'').toLowerCase();return said&&said.includes(t.toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').slice(0,30))},
   heard(m){const text=(m.text||'').trim();
@@ -1039,6 +1049,19 @@ function instantIntent(v,via){const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(
       playOnDevice(q,dev).then(r=>{const where=dev?'the '+dev.replace(/^(the|my)\s+/i,''):/\btv\b|webos|television/i.test(r.device||'')?'the TV':r.device;
         sayQuick(v,r.playing?`${r.playing.replace(' · ',' by ')}, on ${where}.`:r.note||r.error||'Spotify didn\'t answer.',via)}).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}}
   return false}
+/* tray icon (Windows system tray): its colour shows what Jarvis is doing; right-click to pause listening or stop him talking */
+const TRAY={last:'',busy:false,
+  colour(st,paused){return paused?'#77707f':st==='listening'?'#3ddc84':st==='working'?'#ffb020':st==='speaking'?'#35d0ff':st==='error'?'#ff4d4d':S.persona==='astra'?'#b18cff':'#ff4fb5'},
+  icon(col){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,3,32,32,30);
+    gr.addColorStop(0,'#ffffff');gr.addColorStop(.32,col);gr.addColorStop(.75,col+'55');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.beginPath();g.arc(32,32,30,0,7);g.fill();
+    g.strokeStyle=col;g.lineWidth=5;g.beginPath();g.arc(32,32,25,0,7);g.stroke();return c.toDataURL('image/png')},
+  async set(){if(!desk||!desk.tray||!inApp()||this.busy)return;const st=S.state,paused=VX.mode!=='wake';const key=st+'|'+paused+'|'+S.persona;if(key===this.last)return;
+    this.busy=true;try{if((S.perm||{})['menu-bar']!=='granted'){const p=await desk.permissions.state('menu-bar').catch(()=>'');if(p!=='granted')return;(S.perm=S.perm||{})['menu-bar']='granted'}
+      this.last=key;const who=S.persona==='astra'?'Astra':'Jarvis';
+      await desk.tray.set({icon:this.icon(this.colour(st,paused)),iconIsTemplate:false,toolTip:`${who} · ${paused?'not listening':st==='idle'?'listening for "'+who+'"':st}`,
+        menu:[{label:paused?'Start listening':'Pause listening',click:()=>this.toggle()},{label:'Stop talking',enabled:st==='speaking',click:()=>stopSpeak()},{type:'separator'},{label:'Show '+who,click:()=>desk.window.show().catch(()=>{})}]})}
+    catch(e){}finally{this.busy=false;if((S.state+'|'+(VX.mode!=='wake')+'|'+S.persona)!==this.last&&this.last)setTimeout(()=>this.set(),50)}},
+  async toggle(){const on=VX.mode!=='wake';saveMeta({handsFree:on});const ok=await VX.handsFree(on);const h=$('#hands');if(h)h.checked=on&&!!ok;this.last='';this.set()}};
 /* LG TV (voice/lgtv.ps1): turns the TV on over the network and opens apps on it. Pairs once: the TV shows a prompt.
    The TV's address, network ID and pairing key stay on this PC in ~/.jarvis-voice/lgtv.json. */
 const LGTV={cfg:null,busy:false,err:'',note:'',
@@ -1200,7 +1223,7 @@ const WINEARS={p:null,buf:'',err:'',
     this.p.on('exit',()=>{this.p=null;S.winEars=false;renderVoiceUI()});return true},
   stop(){if(this.p){this.p.kill().catch(()=>{});this.p=null;S.winEars=false}}};
 // The Claude app resets an installed app's permissions to "prompt" whenever a new version of the page loads; ask again instead of failing.
-async function ensureFA(){if(!EARS())return false;let st=await permStates();if(st['full-access']!=='granted'&&st['full-access']!=='denied'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts']);S.perm=st}catch(e){}}
+async function ensureFA(){if(!EARS())return false;let st=await permStates();if(st['full-access']!=='granted'&&st['full-access']!=='denied'){try{st=await desk.permissions.request(['full-access','notifications','shortcuts','menu-bar']);S.perm=st}catch(e){}}
   if((S.perm||{})['full-access']==='granted'){await voicePath('').catch(()=>{});return true}return false}
 async function permStates(){try{const st=await desk.permissions.state();S.perm=st;return st}catch(e){S.perm={error:String(e&&e.message||e)};return S.perm}}
 async function voiceSetup(){audioCtx();if(!EARS()){winTalk();return}VX.err='';
@@ -2206,6 +2229,7 @@ function renderDrawer(){
         ${LGTV.note?`<p class="note"><b>${esc(LGTV.note)}</b></p>`:''}${LGTV.err?`<p class="note">${esc(LGTV.err)}</p>`:''}`:''}
       <h3>Voice engine</h3><select class="inp" id="veng" aria-label="Voice engine">${[['auto','Automatic: ElevenLabs (if set), then the British voice, then Claude, then system'],...(NEURAL()?[['neural','On-device British voice (free, runs on this PC)']]:[]),['claude','Claude voice'],['web','System voice']].map(([v,n])=>`<option value="${v}"${eng===v?' selected':''}>${n}</option>`).join('')}</select>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vgreet"${S.meta.greet===false?'':' checked'}> Morning greeting: the first time you open Jarvis each morning, he says the weather, your first meeting and what needs you</label>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vclap"${S.meta.clap?' checked':''}> Double clap wakes him too (best in a quiet room)</label>
       <label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vacks"${S.meta.acks===false?'':' checked'}> Instant replies: "Yes, boss?" when you say his name, "On it." for things to do, "One moment." if an answer is slow</label>
       ${EARS()?'':`<div class="vchk"><b>Talking</b><span>${inApp()?'Tap to talk (or Ctrl+Shift+J), then Windows + H. Jarvis sends when you pause.':dict?'Claude dictation in this view':'Type, or use your phone keyboard\'s mic'}</span></div>`}
       ${EARS()?`<div class="vchk"><b>Permissions</b><span>${S.perm?esc(['full-access','notifications','shortcuts'].map(k=>k+': '+(S.perm[k]||'?')).join(' · ')):'checking…'} · mic: ${VX.stream?'on':S.winMic?'Jarvis mic helper':S.winEars?'Windows speech':'off'}${WINMIC.err?' · mic helper: '+esc(WINMIC.err.slice(-140)):''}${WINEARS.err?' · windows ears: '+esc(WINEARS.err.slice(-140)):''}${S.micPerm?' ('+esc(S.micPerm)+', '+esc(String(S.micCount))+' found)':''}${S.micDiag?' · last error '+esc(S.micDiag):''}</span><b>On-device ears</b><span>${VX.can()?st(VX)+(VX.asr?' · '+esc(VX.asr):''):dict?'Claude dictation in this view':'Not available in this view'}</span><b>Hands-free</b><span>${inApp()?(VX.mode==='wake'?'Listening for "Jarvis" or "Astra"':'Off'):'In the installed app only'}</span><b>Jarvis voice</b><span>${NV.ready?'British neural voice · '+(NV.device==='webgpu'?'graphics card':'processor')+(NV.gpuNote?' · '+esc(NV.gpuNote):''):NV.gpuNote?esc(NV.gpuNote):NV.loading?'Loading British voice…':NV.err?esc(NV.err):'Claude / system voice'}</span></div>`:''}
@@ -2241,6 +2265,7 @@ $('#drB').addEventListener('change',e=>{
   const nv=e.target.closest('[data-nvoice]');if(nv){saveMeta({['nvoice_'+nv.dataset.nvoice]:nv.value}).then(()=>NV.renderAcks());return}
   if(e.target.id==='vacks'){saveMeta({acks:e.target.checked});return}
   if(e.target.id==='vgreet'){saveMeta({greet:e.target.checked});return}
+  if(e.target.id==='vclap'){saveMeta({clap:e.target.checked});return}
   if(e.target.id==='veng'){saveMeta({voiceEngine:e.target.value});if(e.target.value==='neural')NV.start();return}
   const au=e.target.closest('[data-act="auto"]');if(au){setAgent(au.dataset.id,{auto:au.checked});toast(au.checked?'Autopilot on':'Autopilot off')}
 });

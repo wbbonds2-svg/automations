@@ -48,5 +48,5 @@ This file is the backlog the all-day build sprint works from (Dec 18, 2026). Tic
 - [x] "Stop listening" / "start listening" by voice, and the hotkey brings him back
 - [x] Morning greeting on the first open of the day (weather, first meeting, what needs Lucas), with an on/off switch
 - [x] LG TV power-on: Wake-on-LAN plus launching Spotify on the TV, with a one-time setup (pairing prompt on the TV)
-- [ ] Tray icon whose colour shows the state, with Pause listening and Show Jarvis
-- [ ] Double-clap to wake (off by default)
+- [x] Tray icon whose colour shows the state, with Pause listening and Show Jarvis
+- [x] Double-clap to wake (off by default)
