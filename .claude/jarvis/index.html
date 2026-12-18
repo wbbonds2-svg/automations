@@ -845,7 +845,8 @@ const VX={w:null,ready:false,loading:false,err:'',pct:0,asr:'',stream:null,ctx:n
       if(!(S.meta.wakeReply==='voice'&&NV.playAck(w.who,'wake'))){chime();this.muteUntil=Date.now()+180}setState('listening');caption(w.who==='astra'?'Astra is listening…':'Jarvis is listening…',true);this.follow_={p:w.who,until:Date.now()+10000};
       setTimeout(()=>{if(S.state==='listening'&&this.follow_&&Date.now()>this.follow_.until-200){setState('idle');caption('')}},7300);return}
     // you paused mid-request and kept going while Jarvis was still thinking: it's one request, so send it again whole
-    const ls=S.lastVoiceSend;if(ls&&Date.now()-ls.at<3500&&S.state==='working'&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){S.lastVoiceSend=null;send(ls.text.replace(/[.!?]+\s*$/,'')+', '+text.replace(/^\W+/,''),true);return}
+    const ls=S.lastVoiceSend,same=(a,b)=>{const n=x=>String(x).toLowerCase().replace(/^\W*(jarvis|astra)\W*/,'').replace(/[^a-z0-9 ]/g,'').trim();const A=n(a),B=n(b);return A===B||A.startsWith(B)||B.startsWith(A)};
+    if(ls&&S.askBusy&&Date.now()-ls.at<3500&&S.state==='working'&&!/^(\W*|you|uh|um|hmm)$/i.test(text)&&!wakeParse(text)&&!same(ls.text,text)&&!instantIntentTest(text)){S.lastVoiceSend=null;send(ls.text.replace(/[.!?]+\s*$/,'')+', '+text.replace(/^\W+/,''),true);return}
     if(this.follow_&&Date.now()<this.follow_.until&&text.split(/\s+/).length>=1&&!/^(\W*|you|uh|um|hmm)$/i.test(text)){const p=this.follow_.p;this.follow_=null;setPersona(p);send(text)}},
   async startPTT(){if(!this.ready){this.load();toast('Getting Jarvis\'s ears ready. This happens once.');return}
     if(!WINEARS.p&&!WINMIC.p&&!(await this.mic()))return toast(this.err);stopSpeak();this.prevMode=this.mode;this.setMode('ptt');S.listening=true;setState('listening');renderTalk();caption('Listening…',true);
@@ -1084,8 +1085,10 @@ Routines: "when I say movie time, turn on the TV, open Netflix and set the volum
 Talking: "let's talk" (no name needed until "that's all") · "say that again" · "talk slower" · "stop listening" · "Jarvis, stop"
 Anything else goes to Claude: questions, email, research, jobs for Claude Code, projects with Astra.`;
 const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|office|garage|pc|computer|laptop|phone|echo|sonos|chromecast|roku|xbox|playstation|webos|desk)\b/i;
-const HEARFIX=[[/\bstratif(?:y|ied)\b|\bspot(?:ty)?\s?if(?:y|ie|i)\b|\bspot\s?a\s?fly\b|\bspotted\s?fi\b|\bspott?y\s?fi\b/gi,'Spotify'],[/\becho\s?sh(?:aw|ore|o)\b/gi,'Echo Show'],[/^\s*(?:place|plays|plate|blake)\b(?=.*\b(?:spotify|on the|on my|by)\b)/i,'play'],[/^\s*play\s+and\s+/i,'play '],[/\bbasement t\.?v\.?\b/gi,'basement TV'],[/\bjarvis's\b/gi,'Jarvis']];
+const HEARFIX=[[/\bstratif(?:y|ied)\b|\bspot(?:ty)?\s?if(?:y|ie|i)\b|\bspot\s?a\s?fly\b|\bspotted\s?fi\b|\bspott?y\s?fi\b|\bspot if i\b|\bspoil the fun\b|\bspawn a fine\b|\bspot a fight\b/gi,'Spotify'],[/\bonslaught of one\b/gi,'on Spotify'],[/\becho\s?sh(?:aw|ore|o)\b/gi,'Echo Show'],[/^\s*(?:place|plays|plate|blake)\b(?=.*\b(?:spotify|on the|on my|by)\b)/i,'play'],[/^\s*play\s+and\s+/i,'play '],[/\bbasement t\.?v\.?\b/gi,'basement TV'],[/\bjarvis's\b/gi,'Jarvis']];
 function hearFix(t){for(const [rx,to] of HEARFIX)t=t.replace(rx,to);return t}
+// would this be an instant command? (no side effects: runs the matcher with every action stubbed out)
+function instantIntentTest(t){return /^(?:please\s+)?(?:play|put on|pause|stop|resume|next|skip|open|launch|turn|volume|set|start|remind|cancel|close|snap|move|mute|unmute|lock|copy|type|show|take|search|google|what time|what's playing|good ?night)\b/i.test(hearFix(String(t)).replace(/^\W*(?:jarvis|astra)\W*/i,''))}
 function instantIntent(v,via){v=hearFix(v);const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
   if(/^(what('?s| is) the time( right now| now)?|what time is it( right now| now)?|the time)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}.`,via);return true}
   if(/^(what('?s| is) (the |today'?s )?date( today)?|what day is (it|today)|what('?s| is) today)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}.`,via);return true}
@@ -1363,7 +1366,9 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
       if(!dev)return {error:'The TV is on and Spotify is open on it, but Spotify hasn\'t listed it yet. Ask me again in a moment.'}}
     if(!this.devices.length)return {error:`Spotify doesn't see any devices right now. Open Spotify on ${device&&!/\btv\b|television/i.test(device)?'the '+device.replace(/^(the|my)\s+/i,''):'the TV or speaker'} once, then ask again.`};if(!dev)return {needDevice:true,devices:this.devices.map(d=>d.name),note:`I can't tell which device "${device}" is. I see: ${this.devices.map(d=>d.name).join(', ')}. Say the one you mean and I'll remember it.`};
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
-    const pick=await this.find(q);if(pick.error)return pick;const {body,label}=pick;
+    let pick=await this.find(q);
+    if(pick.error&&/\s+on\s+/i.test(q)){const q2=q.replace(/\s+on\s+(?!.*\s+on\s+)[\s\S]*$/i,'').trim();if(q2.length>1){const p2=await this.find(q2);if(!p2.error)pick=p2}}// "… on spoil the fun" was "on Spotify"
+    if(pick.error)return pick;const {body,label}=pick;
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
     // 404 (device asleep) or 403 (device not the active one, e.g. an Echo Show): make it the active device, then play again
     if(r.code===404||r.code===403){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,1200));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
@@ -1663,8 +1668,11 @@ async function ask(q,opts={}){
   const call=q.match(/^\s*(?:hey\s+|ok\s+|yo\s+)?(jarvis|astra)\b[\s,!.:]*/i);if(call&&!opts.persona)setPersona(call[1].toLowerCase());
   const p=opts.persona||S.persona;if(p!==S.persona)setPersona(p);
   if(!sample){showResp(q,'Jarvis needs Claude, which isn\'t available in this view. Open this page on claude.ai.','');return}
-  if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;
-  const via=opts.via||'text';const tier=bumpTier(opts.tier||route(q,p));stopSpeak();
+  if(askAC)askAC.abort();askAC=new AbortController();const sig=askAC.signal;S.askBusy=true;
+  // spoken questions use the brain picked in Voices (Sonnet unless changed); they don't jump to Opus on their own
+  const via=opts.via||'text';const tier=opts.tier?bumpTier(opts.tier):via==='voice'?(S.meta.brainTier||'default'):bumpTier(route(q,p));stopSpeak();
+  // never think forever: no first words in 30 s → stop and say so
+  let gotText=false;const dog=setTimeout(()=>{if(!gotText&&askAC&&askAC.signal===sig){askAC.abort();setTimeout(()=>{if(S.state!=='speaking'){$('#ra').textContent='That took too long, so I stopped. Ask me again.';if(via==='voice')speak('That took too long. Ask me again.',p);setState('idle')}},300)}},30000);
   setState('working');caption('Thinking…',true);$('#rstop').hidden=false;$('#sendb').disabled=true;
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
   const att=await prepAttachments();S.curAttach=att.list;
@@ -1679,6 +1687,7 @@ async function ask(q,opts={}){
     if(useTools&&db)o.tools=toolSet();
     if(opts.web)o.webSearch=true;
     if(att.images.length&&!opts.web)o.images=att.images;
+    o.onText=(f=>a=>{gotText=true;return f(a)})(o.onText);
     const r=await sample(opts.web?`${q}\n\nWrite for a solo founder running an AI automation agency for small businesses. Plain text, short sections, end with "What to do".`:msgs,o);
     const text=plain(r.text||'');
     showResp(opts.label||q,text+(r.truncated?'\n…(cut short)':''),`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[r.modelTierApplied||tier]}</b>${opts.web?' · web':''}`,r.sources);
@@ -1694,7 +1703,7 @@ async function ask(q,opts={}){
     if(askAC&&askAC.signal!==sig)return;// a newer request replaced this one
     if(e&&e.code==='cancelled'){setState('idle');$('#ra').textContent=(e.text?plain(e.text)+'\n':'')+'(stopped)'}
     else{setState('error');$('#ra').textContent=(e&&e.text?plain(e.text)+'\n\n':'')+errText(e);setTimeout(()=>{if(S.state==='error')setState('idle')},6000)}
-  }finally{if(!askAC||askAC.signal===sig){$('#rstop').hidden=true;$('#sendb').disabled=false;S.curAttach=null;clearAttach()}}
+  }finally{clearTimeout(dog);if(!askAC||askAC.signal===sig){S.askBusy=false;$('#rstop').hidden=true;$('#sendb').disabled=false;S.curAttach=null;clearAttach()}}
 }
 
 /* =============== attachments =============== */

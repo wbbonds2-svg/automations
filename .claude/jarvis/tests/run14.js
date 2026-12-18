@@ -38,6 +38,9 @@ const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript
    await new Promise(r=>setTimeout(r,500));const st1=S.state;VX.heard({mode:'wake',text:'Then email Pam about it.'});await new Promise(r=>setTimeout(r,400));
    const L=(window.__samples||[]).slice(n0).map(x=>x.head.slice(-90));return {st1,st2:S.state,asks:L}});
  for(let i=0;i<600;i++){await pg.waitForTimeout(200);const st=await pg.textContent('#readyTxt');if(!/speaking|working|thinking|looking/i.test(st))break}
+ o.repeat=await pg.evaluate(async()=>{const {VX,S}=__g();for(let i=0;i<100&&S.state!=='idle';i++)await new Promise(r=>setTimeout(r,200));const before=(window.__samples||[]).length;
+   VX.heard({mode:'wake',text:'Jarvis, open YouTube.'});await new Promise(r=>setTimeout(r,300));const st=S.state;VX.heard({mode:'wake',text:'Open YouTube.'});await new Promise(r=>setTimeout(r,600));
+   return {askBusy:!!S.askBusy,claudeCalls:(window.__samples||[]).length-before,ra:document.querySelector('#ra').textContent.slice(0,80),q:document.querySelector('#rq').textContent.slice(0,80)}});
  // 2) instant answers: no Claude call at all
  o.instant=await pg.evaluate(async()=>{const {VX,S}=__g();const n0=(window.__samples||[]).length;const t0=performance.now();VX.heard({mode:'wake',text:'Jarvis, what time is it?'});
    await new Promise(r=>setTimeout(r,50));const ra=document.querySelector('#ra').textContent;let sp=0;for(let i=0;i<100&&!sp;i++){await new Promise(r=>setTimeout(r,100));if(S.state==='speaking')sp=Math.round(performance.now()-t0)}
