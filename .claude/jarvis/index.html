@@ -2866,24 +2866,24 @@ async function refreshWire(force){
 /* =============== consolidation ("improving every day") =============== */
 async function consolidate(manual){
   if(!sample||!db||S.dreaming)return;S.dreaming=true;renderBrainParts();$('#stVoice').textContent='Brain · consolidating';setState('working');caption('Consolidating the brain…',true);
-  let merged=0,archived=0;
+  let merged=0,archived=0,unread=0;const done=[];
   try{
     const L=live();const byId=Object.fromEntries(L.map(m=>[m.id,m]));
     const batches=[];for(let i=0;i<L.length;i+=320)batches.push(L.slice(i,i+320));
     for(const b of batches){if(b.length<4)continue;
       const list=b.map(m=>`[${m.id}] ${(m.updated||m.at||'').slice(0,10)} (${m.kind})${m.pinned?'*':''} ${m.text}`).join('\n');
-      const out=await sample.json(`Below is part of ${NAME()}'s second-brain memory. Clean it up.
-1. Merge duplicates and near-duplicates into one better, specific sentence.
-2. Where two memories conflict, keep the newer one (dates shown) and archive the older.
-3. Archive only things that are clearly obsolete: past one-off events over 30 days old, or trivia with no lasting value. Never touch items marked *.
-Be conservative: when in doubt, keep it.
-Reply with only JSON: {"merge":[{"ids":["keepId","otherId"],"text":"merged sentence"}],"archive":[{"id":"…","why":"…"}]}
+      const out=await sample.json(`Below is part of ${NAME()}'s second-brain memory. Today is ${today()}. Clean it up so every fact appears once and is current.
+1. MERGE memories that say the same thing or overlap: the same fact restated, a total that covers individual items (e.g. "paid $400" and "paid $700 in two payments" become one), the same person, client, offer or plan described twice. Write one better, specific sentence that keeps every detail (numbers, dates, names).
+2. SUPERSEDED: where an older memory is contradicted or made out of date by a newer one (e.g. "has $0 revenue" before later payments, an old system replaced by a new one), archive the older with a short why.
+3. DONE: archive one-off tasks or events that are clearly finished or past (e.g. a package already shipped, a callback date that has passed).
+Never touch items marked *. Keep durable facts (who he is, clients, prices, goals, preferences). Don't invent anything.
+Reply with only JSON: {"merge":[{"ids":["keepId","otherId"],"text":"merged sentence"}],"archive":[{"id":"…","why":"…"}]}. Empty lists are fine only if the memories are truly all distinct and current.
 
 ${list}`,{modelTier:'complex',cache:false});
-      const cap=Math.max(3,Math.floor(b.length*.25));let used=0;
+      if(!out||typeof out!=='object'){unread++;continue}const cap=Math.max(3,Math.floor(b.length*.25));let used=0;
       for(const m of (out&&Array.isArray(out.merge)?out.merge:[])){const ids=(m.ids||[]).map(String).filter(id=>byId[id]);if(ids.length<2||!m.text||ids.slice(1).some(id=>byId[id].pinned))continue;if(used+ids.length-1>cap)break;
-        await write(()=>memRef(ids[0]).update({text:String(m.text).slice(0,420),updated:nowIso()}));for(const id of ids.slice(1)){await write(()=>memRef(id).update({archived:true,mergedInto:ids[0],updated:nowIso()}));used++;merged++}}
-      for(const a of (out&&Array.isArray(out.archive)?out.archive:[])){const m=byId[String(a.id)];if(!m||m.pinned||used>=cap)continue;await write(()=>memRef(m.id).update({archived:true,why:String(a.why||'').slice(0,120),updated:nowIso()}));used++;archived++}
+        await write(()=>memRef(ids[0]).update({text:String(m.text).slice(0,420),updated:nowIso()}));for(const id of ids.slice(1)){await write(()=>memRef(id).update({archived:true,mergedInto:ids[0],updated:nowIso()}));used++;merged++}done.push('Merged: '+String(m.text).slice(0,140))}
+      for(const a of (out&&Array.isArray(out.archive)?out.archive:[])){const m=byId[String(a.id)];if(!m||m.pinned||used>=cap)continue;await write(()=>memRef(m.id).update({archived:true,why:String(a.why||'').slice(0,120),updated:nowIso()}));used++;archived++;done.push('Archived: '+m.text.slice(0,100)+(a.why?' ('+String(a.why).slice(0,60)+')':''))}
     }
     const all=live().slice(0,500).map(m=>`(${m.kind}) ${m.text}`).join('\n').slice(0,90000);
     if(all){const prof=await sample(`From these memories, write ${NAME()}'s profile the way a chief of staff would keep it: who they are, their businesses and clients, money and goals, current projects, key people, preferences and how they like to work, open threads. Short labeled lines ("Business: …"), under 230 words, plain text, only what the memories support.\n\n${all}`,{modelTier:'complex',cache:false});
@@ -2891,8 +2891,9 @@ ${list}`,{modelTier:'complex',cache:false});
     const since=S.meta.consolidatedAt||'';const fresh=live().filter(m=>(m.at||'')>since).slice(0,120).map(m=>`(${m.kind}) ${m.text}`).join('\n');
     if(fresh){const dg=await sample(`These are new memories since the last brain update. In 3-6 short bullets, say what you learned about ${NAME()}. Then one line starting "Gap:" with the single question that would most improve what you know.\n\n${fresh}`,{modelTier:'default',cache:false});
       await write(()=>db.doc('brain/digest').set({text:plain(dg.text).slice(0,3000),day:today(),at:nowIso()}))}
-    await saveMeta({version:(S.meta.version||1)+1,consolidatedAt:nowIso(),consolidatedDay:today(),granted:true,lastRun:{merged,archived}});
-    toast(`Brain v${S.meta.version} · merged ${merged}, archived ${archived}`);FX.burst();
+    if(unread&&!merged&&!archived){await saveMeta({consolidatedDay:today()});toast('Claude\'s cleanup answer couldn\'t be read, so nothing changed. Try again.');}
+    else{const changed=merged+archived>0;await saveMeta({...(changed?{version:(S.meta.version||1)+1}:{}),consolidatedAt:nowIso(),consolidatedDay:today(),granted:true,lastRun:{merged,archived,at:nowIso(),items:done.slice(0,14),checked:live().length+archived+merged}});
+      toast(changed?`Brain v${S.meta.version}: merged ${merged}, archived ${archived}. Profile refreshed.`:`Checked ${live().length} memories: nothing to merge or archive. Profile refreshed.`);if(changed)FX.burst()}
   }catch(e){if(manual)toast(errText(e))}
   S.dreaming=false;renderBrainParts();setState('idle');caption('');renderVoiceUI();
 }
@@ -2958,7 +2959,7 @@ function renderBrainParts(){
   if(S.drawer!=='brain'||!$('#mlist'))return;const L=live();
   $('#drS').textContent=`v${S.meta.version||1} · ${L.length} memories${S.meta.consolidatedAt?` · improved ${ago(S.meta.consolidatedAt)}`:''}`;
   $('#bprof').textContent=S.profile&&S.profile.text||'Jarvis writes your profile here after its first daily consolidation. Talk to it, or feed it below.';
-  $('#bdig').innerHTML=S.digest&&S.digest.text?`<h3>What I learned · ${esc(S.digest.day||'')}</h3><div class="prof" style="background:none">${esc(S.digest.text)}</div>`:'';
+  const lr=S.meta.lastRun;$('#bdig').innerHTML=(S.digest&&S.digest.text?`<h3>What I learned · ${esc(S.digest.day||'')}</h3><div class="prof" style="background:none">${esc(S.digest.text)}</div>`:'')+(lr&&lr.at?`<h3>Last cleanup · ${esc(ago(lr.at))}</h3><div class="prof" style="background:none">${lr.items&&lr.items.length?lr.items.map(x=>esc(x)).join('<br>'):`Checked ${esc(String(lr.checked||''))} memories; nothing needed merging.`}</div>`:'');
   const bd=$('#bdream');bd.disabled=!!S.dreaming;bd.textContent=S.dreaming?'Consolidating…':'Consolidate now';
   const counts={};for(const m of L)counts[m.kind]=(counts[m.kind]||0)+1;const arch=S.mem.filter(m=>m.archived);
   $('#kinds').innerHTML=['all',...KINDS,'archived'].filter(x=>x==='all'||(x==='archived'?arch.length:counts[x])).map(x=>`<button type="button" data-kind="${x}" class="${S.brainKind===x?'on':''}">${x} ${x==='all'?L.length:x==='archived'?arch.length:counts[x]}</button>`).join('');

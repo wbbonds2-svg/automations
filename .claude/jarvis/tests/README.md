@@ -20,3 +20,4 @@ a fake Claude and a fake Spotify. The voice models are real: they load from `../
     node run30.js             # client management: lead to client, profile, opportunities, proposal, check-ins
     node run31.js             # monitoring: incidents, connector failures, explain and fix, resolve, focus
     node run32.js             # goals questionnaire: typed answers, voice interview (split answers, skip, stop), save to the brain
+    node run33.js             # brain cleanup: merges duplicates, archives superseded, no empty version bumps
