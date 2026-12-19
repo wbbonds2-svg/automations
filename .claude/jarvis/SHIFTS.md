@@ -132,7 +132,9 @@ Outreach handover rotation (above) on its dates. Morning ops steps 1, 2, 8 and t
 
 On **Fridays** start the debrief with the week: every Deep Lab build and project delivered this week, said plainly ("I made this automation for you: ... It does ..., it's for ..., here's how we'd sell it"), and what's waiting for his OK.
 
-Compare this morning's agenda (`runs/<date>-morning`, `agents/agenda`) with what got done today: directives completed, jobs done, emails sent (`outbox`, `mail` sent), calls and follow-ups, leads worked. Write `runs/<date>-debrief` (persona astra): what got done, what slipped, one honest call-out if he dodged the important work, and tomorrow's top 3, each added as a directive due tomorrow. Then look across everything the agents gathered and name the one thing to double down on. Push one line: "Debrief: X of Y done. Top 3 for tomorrow are set."
+Open with today's **scorecard** in numbers (the page's business_status → today shows the same): leads added and approved, emails drafted, approved and sent, replies, meetings booked, ideas, directives done, money in. Then the month against `brain/meta.goals` (revenue, MRR from `clients/*.mrr`, new clients): on pace or how far behind, and what closes the gap.
+
+Compare this morning's agenda (`runs/<date>-morning`, `agents/agenda`) with what got done today: directives completed, jobs done, emails sent (`outbox`, `mail` sent), calls and follow-ups, leads worked. Write `runs/<date>-debrief` (persona astra): what got done, what slipped, one honest call-out if he dodged the important work, and tomorrow's top 3, each added as a directive due tomorrow. Then look across everything the agents gathered and name the one thing to double down on. Push one line: "Debrief: X of Y done. Top 3 for tomorrow are set." If no goals are set for the month, ask him for them in the debrief (revenue, monthly recurring, new clients) — never make them up.
 
 ## Health (every shift)
 

@@ -16,3 +16,4 @@ a fake Claude and a fake Spotify. The voice models are real: they load from `../
     node run26.js             # lead CRM: dedupe, do-not-contact, stages, dates, the Leads tab, lead search
     node run27.js             # smart hearing: misheard playlist names fixed, "did you mean…?" with yes/no, shuffle a playlist
     node run28.js             # outreach approval: drafts, do-not-contact, address required, approve/schedule/edit/reject, stats
+    node run29.js             # business manager: money, MRR, goals and pace, focus list, Money tab goals
