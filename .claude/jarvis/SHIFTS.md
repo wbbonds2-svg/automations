@@ -146,6 +146,8 @@ Compare this morning's agenda (`runs/<date>-morning`, `agents/agenda`) with what
 - Client sites from Client Radar.
 - Loopright sender state.
 Write `sys/health` (`status` ok, warn or alert). Keep alerts Lucas hasn't resolved; add new ones; push for new alerts.
+- **Incidents** (Jarvis 2.0 monitoring): every problem found above also goes in `incidents/<slug of source + title>` as `{title, source: make|site|connector|job|email|shift, severity: high|medium|low, detail (what you saw: scenario id, error text, URL), cause (the most likely cause, plainly), fix (what he can do, step by step), status: "open", count, at, by: "shift"}`. If one is already open with that id, bump `count` and `lastAt` instead. High = money or clients affected (a client site down, the lead-response or sender scenario failing); medium = something degraded; low = cosmetic. When a check passes again, set the incident `resolved` with `resolvedAt` and a `resolution` line. **Never fix production on your own** (don't edit, re-run, reactivate or replay a Make scenario, a client site or a live connection without his OK); the fix is a suggestion. Push once per new high incident.
+- **Proactive notes**: in morning ops, look for patterns worth his attention and put them in `agents/strategy.items` with why and the action: outreach with no replies after 20+ sends (rework the pitch), the pipeline not growing for 3+ days, a client opportunity not yet pitched, an offer approved in the Idea Engine with no project, a deadline coming (tax dates for CPA clients).
 
 ## Sessions (every shift)
 

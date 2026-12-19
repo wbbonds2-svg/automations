@@ -368,7 +368,7 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],dnc:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],dnc:[],incidents:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
@@ -1692,7 +1692,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','play_on_tv','youtube_on_tv','spotify_control','business_status','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth'];
+const TOOL_PRI=['search_web','play_on_tv','youtube_on_tv','spotify_control','business_status','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth','get_incidents','resolve_incident'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1875,6 +1875,7 @@ function needsList(){const out=[];
   const b=S.agents.outreach&&S.agents.outreach.batch;if(b&&b.items&&b.items.length&&!b.approved&&!auto)out.push({k:'batch',title:`Outreach batch for ${b.for||'next send'} (${b.items.length})`,detail:'Approve to queue it'});
   {const t=today(),due=S.leads.filter(l=>LEAD_OPEN.includes(lstage(l))&&l.nextContact&&l.nextContact<=t);if(due.length)out.push({k:'leaddue',title:`${due.length} lead follow-up${due.length>1?'s':''} due`,detail:due.slice(0,4).map(l=>l.firm).join(', ')+(due.length>4?'…':'')})}
   for(const i of S.invoices.filter(i=>invStatus(i)==='overdue'))out.push({k:'inv',id:i.id,title:`${i.client} owes ${money(i.balance!=null?i.balance:i.amount)}`,detail:`Due ${i.due}${i.number?` · #${i.number}`:''}`});
+  for(const i of incOpen().filter(i=>i.severity!=='low').slice(0,3))out.push({k:'inc',id:i.id,title:i.title,detail:i.fix?('Fix: '+i.fix.split('\n')[0]):i.detail});
   for(const a of ((S.sys.health&&S.sys.health.alerts)||[]).filter(a=>!a.resolved))out.push({k:'health',id:a.id,title:a.title,detail:a.detail||''});
   return out}
 function renderNeedsChip(){const n=needsList().length;const b=$('#stNeeds');if(b)b.textContent=`Needs you · ${n}`;
@@ -1898,7 +1899,7 @@ async function connectorsList(){if(!mcp)throw new Error('Connectors are not avai
 async function connectorHelp(server,tool){if(!mcp)throw new Error('Connectors are not available here');const d=await mcp.describeTool(String(server),String(tool));return {description:String(d.description||'').slice(0,1200),inputSchema:JSON.stringify(d.inputSchema||{}).slice(0,3500)}}
 async function useConnector(server,tool,input){if(!mcp)throw new Error('Connectors are not available here');if(CONN_BLOCK.test(tool))throw new Error('That action is blocked from Jarvis. Hand it to a job if it is really needed.');
   try{const r=await mcp.callTool(String(server),String(tool),input&&typeof input==='object'?input:{});S.connOk[server]=nowIso();const p=r.payload!==undefined?r.payload:r.content;return JSON.stringify(p).slice(0,9000)}
-  catch(e){S.connErr[server]={code:e&&e.code,at:nowIso()};throw new Error(`${server}: ${(e&&e.code)||'error'} ${String((e&&e.message)||'').slice(0,200)}`)}}
+  catch(e){S.connErr[server]={code:e&&e.code,at:nowIso()};noteConnFail(server,e);throw new Error(`${server}: ${(e&&e.code)||'error'} ${String((e&&e.message)||'').slice(0,200)}`)}}
 
 /* money ledger (Zoho Books takes over once it has an organization) */
 async function logMoney(i){const amt=Math.abs(Number(i.amount));if(!amt)throw new Error('Need an amount');const t={type:i.type==='income'?'income':'expense',amount:amt,what:String(i.what||'').slice(0,160),client:String(i.client||'').slice(0,80),category:String(i.category||'').slice(0,40),date:/^\d{4}-\d{2}-\d{2}$/.test(i.date||'')?i.date:today(),at:nowIso()};
@@ -2375,6 +2376,10 @@ function focusList(){const F=[],t=today(),add=(score,title,why,action)=>F.push({
   for(const c of S.clients)for(const r of (c.requests||[]).filter(r=>r.status==='proposed').slice(0,1))add(66,`${c.name}: ${r.title}`,'A client asked for this.','Tap "Do it" in Needs you and Claude Code handles it.');
   for(const a of ((S.sys.health&&S.sys.health.alerts)||[]).filter(a=>!a.resolved).slice(0,2))add(68,a.title,a.detail||'Something broke.','Check Health.');
   for(const c of clDue().slice(0,2))add(64,`Check in with ${c.name}`,`Scheduled every ${c.checkEvery||30} days${c.lastCheck?', last on '+c.lastCheck:''}. Happy clients buy the next automation.`,'Call or email, then tap "Checked in" in Clients.');
+  for(const i of incOpen().filter(i=>i.severity==='high').slice(0,2))add(88,`Fix: ${i.title}`,i.cause||i.detail||'Something broke.',i.fix?i.fix.split('\n')[0]:'Open Health; Jarvis can explain the cause.');
+  {const os=outStats();if(os.sent30>=20&&os.replies===0)add(58,'Change the outreach pitch',`${os.sent30} emails in 30 days and no replies. The list or the message isn't landing.`,'Ask Astra for a new first-email angle, or call 5 of the people you emailed.')}
+  {const last=S.leads.reduce((a,l)=>String(l.at||'')>a?String(l.at):a,'');if(S.leads.length&&last&&ddiff(last.slice(0,10),t)>=3)add(57,'The pipeline has stalled',`No new leads since ${last.slice(0,10)}.`,'Leads → Find 10 now, or check the morning shift ran.')}
+  for(const c of S.clients.filter(c=>c.stage!=='past')){const o=(c.opportunities||[]).find(o=>o.status==='idea');if(o){add(55,`Upsell ${c.name}: ${o.title}`,o.why||'It fits what they do by hand.',`Pitch it at the next check-in${o.price?' ('+o.price+')':''}.`);break}}
   const nw=S.leads.filter(l=>lstage(l)==='new');if(nw.length>=5)add(50,`Review ${nw.length} new leads`,'Approve the good ones so outreach can start.','Leads → New.');
   const dev=S.ideas.filter(i=>i.source==='idea-engine'&&i.status==='approved');if(dev.length)add(45,`Start building ${dev[0].title}`,'You approved it and the launch package is ready.','Make it a project in Ideas.');
   return F.sort((a,b)=>b.score-a.score).slice(0,5).map(({score,...x})=>x)}
@@ -2453,7 +2458,38 @@ async function clientAction(a,id,b){
   if(a==='c_check'){const r=await updateClient(id,{checked_in:true});toast(r.error||`Next check-in ${r.nextCheck}`);renderMission();return}
   if(a==='c_grow'){const what=b.dataset.what;clientGrowth(id,what).then(r=>toast(r.error||r.note||(r.opportunities?`${r.opportunities.length} opportunities found`:'Done'))).catch(e=>toast(String(e.message||e)));return}
   if(a==='c_opp'){const c=findClient(id);if(!c)return;const ops=(c.opportunities||[]).map(o=>o.id===b.dataset.op?{...o,status:b.dataset.st,statusAt:nowIso()}:o);await write(()=>db.doc('clients/'+c.id).update({opportunities:ops}));c.opportunities=ops;renderMission();return}}
+/* =============== Monitoring and proactive intelligence (Jarvis 2.0 phase 9) ===============
+   incidents/<id>: {title, source: make|site|connector|job|email|shift, severity: high|medium|low, detail, cause, fix,
+   status: open|resolved, at, resolvedAt?, by}. The shifts open incidents from their health checks (SHIFTS.md → Health);
+   this page opens one when a connector keeps failing. Jarvis explains the likely cause and suggests a fix; it never
+   changes a production system by itself: the fix is his call. Resolved incidents stay as history. */
+const INC_SEV={high:3,medium:2,low:1};
+const incOpen=()=>(S.incidents||[]).filter(i=>i.status!=='resolved').sort((a,b)=>(INC_SEV[b.severity]||0)-(INC_SEV[a.severity]||0)||String(b.at).localeCompare(String(a.at)));
+async function openIncident(o){if(!db)return null;const key=slug((o.source||'x')+' '+(o.title||'')).slice(0,60);const ex=(S.incidents||[]).find(i=>i.id===key&&i.status!=='resolved');
+  if(ex){await write(()=>db.doc('incidents/'+key).update({count:(ex.count||1)+1,lastAt:nowIso(),detail:String(o.detail||ex.detail||'').slice(0,800)}));return key}
+  await write(()=>db.doc('incidents/'+key).set({title:String(o.title||'Something failed').slice(0,120),source:o.source||'page',severity:o.severity||'medium',detail:String(o.detail||'').slice(0,800),cause:String(o.cause||''),fix:String(o.fix||''),status:'open',count:1,at:nowIso(),by:o.by||'jarvis'}));return key}
+// a connector that keeps failing becomes an incident (3 failures within the hour)
+function noteConnFail(server,e){const now=Date.now();S.connFails=S.connFails||{};const L=(S.connFails[server]=(S.connFails[server]||[]).filter(t=>now-t<36e5));L.push(now);
+  if(L.length===3)openIncident({title:`${server} connector keeps failing`,source:'connector',severity:'medium',detail:`${L.length} failures in the last hour. Last: ${(e&&e.code)||'error'} ${String((e&&e.message)||'').slice(0,200)}`}).catch(()=>{})}
+async function explainIncident(id){const i=(S.incidents||[]).find(x=>x.id===id);if(!i||!sample)return {error:'Nothing to explain.'};S.incBusy=id;if(S.drawer==='mission')renderMission();
+  try{const j=await sample.json(`You run operations for ${NAME()}'s automation agency (Make scenarios, client websites on GitHub Pages, Gmail, Claude connectors). An incident:\nTitle: ${i.title}\nSource: ${i.source}\nDetail: ${i.detail}\nSeen ${i.count||1} time(s) since ${i.at}.\nExplain the most likely cause in plain words and the fix he can do (step by step, short). Don't claim to know what you can't see; give the first thing to check. Reply with only JSON: {"cause":"","fix":"","severity":"high|medium|low"}`,{modelTier:'default',cache:false});
+    const up={cause:String(j&&j.cause||'').slice(0,800),fix:String(j&&j.fix||'').slice(0,1200)};if(INC_SEV[j&&j.severity])up.severity=j.severity;await write(()=>db.doc('incidents/'+id).update(up));Object.assign(i,up);return {incident:i.title,...up}}
+  finally{S.incBusy=null;if(S.drawer==='mission')renderMission()}}
+async function resolveIncident(ref,how){const r=String(ref||'').toLowerCase();const L=incOpen();const i=L.find(x=>x.id===ref)||L.find(x=>r&&x.title.toLowerCase().includes(r))||(r==='all'?null:/^(it|that|this|the latest|newest)$/.test(r)?L[0]:null);
+  const list=r==='all'?L:i?[i]:[];if(!list.length)return {error:`No open incident matching "${ref}".`};
+  for(const x of list){await write(()=>db.doc('incidents/'+x.id).update({status:'resolved',resolvedAt:nowIso(),...(how?{resolution:String(how).slice(0,300)}:{})}));x.status='resolved'}return {resolved:list.map(x=>x.title)}}
+function incCard(i){const open=i.status!=='resolved';return `<div class="card"><div class="h"><span>${esc(i.title)}</span><span class="tagx">${esc(open?(i.severity||'medium'):'resolved')}</span></div>
+  <div class="s">${esc(i.source||'')} · ${esc(ago(i.lastAt||i.at))}${(i.count||1)>1?` · ${i.count} times`:''}${i.resolvedAt?' · fixed '+esc(ago(i.resolvedAt)):''}</div>${i.detail?`<p>${esc(i.detail)}</p>`:''}
+  ${i.cause?`<p><b>Likely cause:</b> ${esc(i.cause)}</p>`:''}${i.fix?`<p style="white-space:pre-wrap"><b>Fix:</b> ${esc(i.fix)}</p>`:''}
+  ${open?`<div class="brow">${i.cause?'':`<button class="btn" type="button" data-act="h_explain" data-id="${esc(i.id)}"${S.incBusy===i.id?' disabled':''}>${S.incBusy===i.id?'Thinking…':'Explain and suggest a fix'}</button>`}<button class="btn p" type="button" data-act="h_resolve" data-id="${esc(i.id)}">Resolved</button></div>`:''}</div>`}
+function incidentsBody(){const O=incOpen(),R=(S.incidents||[]).filter(i=>i.status==='resolved').slice(0,10);
+  return `<h3>Incidents${O.length?' · '+O.length+' open':''}</h3><p class="note">Jarvis watches Make, client sites, jobs, shifts and connectors. It explains what broke and how to fix it, but never changes a live system on its own.</p>${O.map(incCard).join('')||'<p class="note">Nothing broken right now.</p>'}${R.length?`<h3>Fixed recently</h3>${R.map(incCard).join('')}`:''}`}
+async function healthAction(a,id){if(a==='h_explain'){explainIncident(id).then(r=>toast(r.error||'Cause and fix added')).catch(e=>toast(String(e.message||e)));return}
+  if(a==='h_resolve'){const r=await resolveIncident(id);toast(r.error||'Marked resolved');renderMission();return}}
 const TOOLS_V5=[
+ {name:'get_incidents',description:'Open problems with his automations and systems (Make scenarios, client sites, jobs, shifts, connectors), with likely cause and suggested fix, plus recently fixed ones.',inputSchema:{type:'object',properties:{}},
+  execute:()=>({open:incOpen().map(i=>({id:i.id,title:i.title,source:i.source,severity:i.severity,detail:i.detail,cause:i.cause||undefined,fix:i.fix||undefined,since:i.at,times:i.count||1})),fixedRecently:(S.incidents||[]).filter(i=>i.status==='resolved').slice(0,5).map(i=>i.title)})},
+ {name:'resolve_incident',description:'Mark an incident resolved once he says it is fixed (by title words, id, "it" or "all"). Kept as history.',inputSchema:{type:'object',properties:{which:{type:'string'},how:{type:'string'}},required:['which']},execute:i=>resolveIncident(i.which,i.how)},
  {name:'client_profile',description:'Everything about one client: profile (what they do by hand, tools, goals, pains), stage, retainer, site, requests, automations, opportunities, proposal and plan drafts, check-in schedule, notes.',inputSchema:{type:'object',properties:{client:{type:'string'}},required:['client']},
   execute:i=>{const c=findClient(i.client);if(!c)return {error:`No client called "${i.client}".`,clients:S.clients.map(x=>x.name)};return {...c,proposal:c.proposal&&String(c.proposal.text).slice(0,1500),plan:c.plan&&String(c.plan.text).slice(0,1500)}}},
  {name:'update_client',description:'Update a client: stage (onboarding, active, paused, past), industry, contact, email, phone, what they do by hand (processes), tools, goals, pains, mrr (monthly retainer), check_every_days, next_check (date words), checked_in (true after a check-in), an automation running for them (automation + automation_status), or a note. Only facts he gave.',inputSchema:{type:'object',properties:{client:{type:'string'},stage:{type:'string'},industry:{type:'string'},contact:{type:'string'},email:{type:'string'},phone:{type:'string'},processes:{type:'string'},tools:{type:'string'},goals:{type:'string'},pains:{type:'string'},mrr:{type:'number'},check_every_days:{type:'number'},next_check:{type:'string'},checked_in:{type:'boolean'},automation:{type:'string'},automation_status:{type:'string'},note:{type:'string'}},required:['client']},
@@ -2536,7 +2572,7 @@ function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async
 const MC_TABS=[['needs','Needs you'],['leads','Leads'],['outreach','Outreach'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
   const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),outdrafts:act('n_oopen','Review them',1),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
-    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),leaddue:act('n_lopen','Open leads',1),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
+    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),leaddue:act('n_lopen','Open leads',1),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved'),inc:act('n_hopen','Open',1)}[n.k]||'';
   return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
 function mcBody(t){
   if(t==='projects')return projectsBody();
@@ -2575,7 +2611,7 @@ function mcBody(t){
     return `<div class="big2"><div><b>${u?Math.round(u.pct)+'%':'--'}</b><span>weekly Claude usage (you set it)</span></div><div><b>${days[d]||0}</b><span>Jarvis calls today</span></div><div><b>${wk}</b><span>calls this week</span></div></div>
       <p class="note">Claude doesn't let a page read your 5-hour or weekly limits, so the weekly % is whatever you set (tap the orange box). Jarvis counts its own calls here; shifts and jobs run in Claude Code and count toward the same plan. ${S.runs.filter(r=>ddiff((r.at||'').slice(0,10),d)<7).length} shift runs and ${S.jobs.filter(j=>ddiff((j.at||'').slice(0,10),d)<7).length} jobs this week.</p>`}
   if(t==='health'){const h=S.sys.health;const errs=Object.entries(S.connErr);
-    return `<p class="note">${h?`Last check ${esc(ago(h.at))}: ${esc(h.status||'ok')}.`:'No health check yet. Each shift runs one.'}</p>${((h&&h.checks)||[]).map(c=>`<div class="ev"><span style="color:${c.ok?'var(--acc)':'#ff8f8f'}">${c.ok?'OK':'!!'}</span><span><b>${esc(c.name)}</b> ${esc(c.detail||'')}</span></div>`).join('')}
+    return `${incidentsBody()}<h3>Last health check</h3><p class="note">${h?`Last check ${esc(ago(h.at))}: ${esc(h.status||'ok')}.`:'No health check yet. Each shift runs one.'}</p>${((h&&h.checks)||[]).map(c=>`<div class="ev"><span style="color:${c.ok?'var(--acc)':'#ff8f8f'}">${c.ok?'OK':'!!'}</span><span><b>${esc(c.name)}</b> ${esc(c.detail||'')}</span></div>`).join('')}
       ${errs.length?`<h3>This session</h3>${errs.map(([s,e])=>`<div class="ev"><span style="color:#ff8f8f">!!</span><span>${esc(s)}: ${esc(e.code||'error')} ${esc(ago(e.at))}</span></div>`).join('')}`:''}`}
   return ''}
 function renderMission(){const t=S.mcTab||'needs';$('#drT').textContent='MISSION CONTROL';$('#drS').textContent=`${needsList().length} need you · ${S.jobs.filter(j=>['running','dispatched'].includes(j.status)).length} running`;
@@ -2585,6 +2621,8 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   if(/^p_|^i_/.test(a)){await projAction(a,id,b);return}
   if(/^l_/.test(a)){await leadAction(a,id,b);return}
   if(/^o_/.test(a)){await outAction(a,id,b);return}
+  if(/^h_/.test(a)){await healthAction(a,id);return}
+  if(a==='n_hopen'){S.mcTab='health';renderMission();return}
   if(a==='n_oopen'){S.mcTab='outreach';S.outFilter='review';renderMission();return}
   if(a==='n_lopen'){S.mcTab='leads';S.leadFilter='due';renderMission();return}
   if(a==='n_pok'){await projAction('p_ok',n.id);return}
@@ -2995,7 +3033,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -3153,6 +3191,7 @@ else{
     on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();HEADS.mail(S.mail,s.metadata.fromCache);if(S.drawer==='agent')renderDrawer();FX.redraw()});
     on(d.collection('leads').orderBy('at','desc').limit(1000),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();if(S.drawer==='mission'&&S.mcTab==='leads'&&!typingInDrawer())renderMission();FX.redraw()});
     on(d.collection('dnc').limit(2000),s=>{S.dnc=s.docs.map(x=>({id:x.id,...x.data()}))});
+    on(d.collection('incidents').orderBy('at','desc').limit(200),s=>{S.incidents=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
     on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     const mc=()=>{renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();FX.redraw()};
     on(d.collection('rules').orderBy('at','desc').limit(100),s=>{S.rules=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
