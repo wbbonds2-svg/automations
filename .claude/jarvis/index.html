@@ -1088,7 +1088,76 @@ const SP_DEV=/\b(tv|television|speaker|speakers|room|kitchen|basement|bedroom|of
 const HEARFIX=[[/\bstratif(?:y|ied)\b|\bspot(?:ty)?\s?if(?:y|ie|i)\b|\bspot\s?a\s?fly\b|\bspotted\s?fi\b|\bspott?y\s?fi\b|\bspot if i\b|\bspoil the fun\b|\bspawn a fine\b|\bspot a fight\b/gi,'Spotify'],[/\bonslaught of one\b/gi,'on Spotify'],[/\becho\s?sh(?:aw|ore|o)\b/gi,'Echo Show'],[/^\s*(?:place|plays|plate|blake)\b(?=.*\b(?:spotify|on the|on my|by)\b)/i,'play'],[/^\s*play\s+and\s+/i,'play '],[/\bbasement t\.?v\.?\b/gi,'basement TV'],[/\bjarvis's\b/gi,'Jarvis']];
 function hearFix(t){for(const [rx,to] of HEARFIX)t=t.replace(rx,to);return t}
 // would this be an instant command? (no side effects: runs the matcher with every action stubbed out)
-function instantIntentTest(t){return /^(?:please\s+)?(?:play|put on|pause|stop|resume|next|skip|open|launch|turn|volume|set|start|remind|cancel|close|snap|move|mute|unmute|lock|copy|type|show|take|search|google|what time|what's playing|good ?night)\b/i.test(hearFix(String(t)).replace(/^\W*(?:jarvis|astra)\W*/i,''))}
+/* =============== Smart hearing: fix misheard words from what Jarvis knows ===============
+   Speech recognition hears sounds, not his world. Before a voice command runs, every run of 1-4 words is compared by
+   sound (a phonetic key) and by spelling with the names Jarvis knows: his Spotify playlists and speakers, leads, clients,
+   routines and the words he uses for the business. A close match replaces the misheard words ("shuffle my chill micks"
+   → "shuffle my Chill Mix"). A match it isn't sure of becomes a question ("Did you mean your Chill Mix?"): yes runs it. */
+const HEAR={
+  WORDS:['Spotify','Jarvis','Astra','Loopright','Loopright Automations','Mission Control','playlist','shuffle','automation','automations','outreach','leads','inbox','emails','follow-ups','invoice','invoices','calendar','Zoho','Apollo','Canva','Gmail','YouTube','Netflix','Echo Show','basement TV','living room TV','Idea Engine','Deep Lab','bookkeeping','pipeline','proposal','prospects','Liked Songs','Make','Calendly','Higgsfield','Framer','Zapier'],
+  STOP:new Set('a an the my me i to on in of and or for it is be at by up so do what whats this that with from your you our we us can could would please play put shuffle open start set turn stop pause find show tell give add send read call is are was'.split(' ')),
+  pl:[],plAt:0,
+  // a rough phonetic key: letters that sound alike collapse, vowels after the first letter drop out
+  NUM:{0:'zero',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten'},
+  num(t){return String(t||'').replace(/\b(10|\d)\b/g,d=>HEAR.NUM[d])},
+  key(t){return HEAR.num(t).split(/[\s\-]+/).map(w=>HEAR.key1(w)).join('').replace(/(.)\1+/g,'$1')},
+  key1(t){let w=String(t||'').toLowerCase().replace(/[^a-z]/g,'');if(!w)return '';
+    w=w.replace(/^x/,'s').replace(/x/g,'ks').replace(/^(kn|gn|pn|wr|ps)/,m=>m[1]).replace(/^wh/,'w').replace(/tch|sh|ch|[ts]i(?=[aeiou])/g,'X').replace(/ph/g,'f').replace(/th/g,'0')
+      .replace(/ck/g,'k').replace(/c(?=[eiy])/g,'s').replace(/[cq]/g,'k').replace(/dg/g,'j').replace(/gh(?![aeiou])/g,'').replace(/g(?=[eiy])/g,'j').replace(/z/g,'s');
+    const f=/[aeiouy]/.test(w[0])?'A':w[0];return (f+w.slice(1).replace(/[aeiouyhw]/g,'')).toUpperCase().replace(/(.)\1+/g,'$1')},
+  lev(a,b){if(a===b)return 0;if(!a.length)return b.length;if(!b.length)return a.length;let p=[...Array(b.length+1).keys()];
+    for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[b.length]},
+  ratio(a,b){const m=Math.max(a.length,b.length);return m?1-this.lev(a,b)/m:1},
+  // how alike two phrases sound (ps) and are spelled (cs)
+  sim(a,b){a=this.num(a);b=this.num(b);const na=String(a).toLowerCase().replace(/[^a-z0-9]/g,''),nb=String(b).toLowerCase().replace(/[^a-z0-9]/g,'');
+    return {ps:this.ratio(this.key(a),this.key(b)),cs:this.ratio(na,nb)}},
+  short:n=>String(n||'').replace(/,?\s*\b(llc|inc|pllc|p\.?s|cpas?|ltd|co|group)\b\.?$/i,'').replace(/\s*&\s*(co|company)\.?$/i,'').trim(),
+  lexicon(){const L=new Map();const add=(t,kind)=>{t=String(t||'').replace(/\s+/g,' ').trim();if(t.length<3||t.split(' ').length>5)return;const k=t.toLowerCase();if(!L.has(k))L.set(k,{t,kind})};
+    for(const p of this.pl)add(p.name,'playlist');for(const n of (S.meta.spPlNames||[]))add(n,'playlist');
+    for(const d of (SPOT.devices||[]))add(d.name,'device');for(const a of Object.keys(S.meta.spAliases||{}))add(a,'device');
+    for(const l of (S.leads||[]).slice(0,400)){add(l.firm,'lead');add(this.short(l.firm),'lead');if(l.contact)add(l.contact,'person')}
+    for(const c of (S.clients||[])){add(c.name,'client');if(c.contact)add(c.contact,'person')}
+    for(const r of (S.meta.routines||[]))add(r.name,'routine');
+    for(const w of this.WORDS)add(w,'word');return [...L.values()]},
+  fix(text){const raw=String(text||'');const toks=raw.split(/\s+/).filter(Boolean);if(toks.length<1||toks.length>60)return {text:raw,changes:[],unsure:[]};
+    const lex=this.lexicon().map(e=>({...e,n:e.t.split(' ').length,k:this.key(e.t)}));const clean=w=>w.toLowerCase().replace(/[^a-z0-9']/g,'');
+    const out=[],changes=[],unsure=[];let i=0;
+    while(i<toks.length){let best=null;
+      for(let k=Math.min(4,toks.length-i);k>=1;k--){const W=toks.slice(i,i+k),ws=W.map(clean);
+        if(this.STOP.has(ws[0])||this.STOP.has(ws[k-1])||ws.join('').length<4)continue;const phrase=W.join(' ').replace(/[.,!?;:]+$/,''),pk=this.key(phrase);
+        for(const e of lex){if(Math.abs(e.n-k)>1)continue;if(e.t.toLowerCase()===phrase.toLowerCase()){if(!best||best.score<.8)best={k,e,exact:true,score:2};break}
+          if(Math.abs(e.k.length-pk.length)>2)continue;const {ps,cs}=this.sim(phrase,e.t);if(ps<.8||cs<.5)continue;
+          // one short word ("mix") is easy to confuse with an ordinary word: only take it when it sounds the same
+          if(k===1&&e.n===1&&(ps<1||ws[0].length<4))continue;
+          // a window longer or shorter than the name must sound almost the same ("throw backs" → Throwbacks), or it eats a word
+          if(k!==e.n&&ps<.9)continue;
+          const score=.65*ps+.35*cs;if(!best||score>best.score)best={k,e,score,ps,cs,phrase}}
+        if(best&&best.exact)break}
+      if(best&&!best.exact&&best.score>=.8){const tail=(toks[i+best.k-1].match(/[.,!?;:]+$/)||[''])[0];out.push(best.e.t+tail);
+        const ch={from:best.phrase,to:best.e.t,kind:best.e.kind,score:Math.round(best.score*100)/100};(best.ps===1&&best.cs>=.6||best.score>=.9?changes:unsure).push(ch);i+=best.k}
+      else if(best&&best.exact){out.push(...toks.slice(i,i+best.k));i+=best.k}
+      else{out.push(toks[i]);i++}}
+    return {text:out.join(' '),changes,unsure}},
+  // keep his playlist names handy (they're what he says most)
+  refresh(force){if(!SPOT.ready())return Promise.resolve();if(this.plP)return this.plP;if(!force&&Date.now()-this.plAt<36e5)return Promise.resolve();this.plAt=Date.now();
+    return this.plP=this.load().finally(()=>{this.plP=null})},
+  async load(){
+    try{const L=[];for(let off=0;off<200;off+=50){const r=await SPOT.api('GET','/me/playlists?limit=50&offset='+off);const it=(r.code===200&&r.body&&r.body.items||[]).filter(Boolean);L.push(...it.map(p=>({name:p.name,uri:p.uri,total:(p.tracks||{}).total||0})));if(it.length<50)break}
+      if(L.length){this.pl=L;const names=L.map(p=>p.name).slice(0,150);if(JSON.stringify(names)!==JSON.stringify(S.meta.spPlNames||[]))saveMeta({spPlNames:names})}}catch(e){this.plAt=0}},
+  // a playlist of his that sounds like what he said
+  playlist(term){const t=String(term||'').trim();if(!t)return null;let best=null;
+    for(const p of this.pl){const {ps,cs}=this.sim(t,p.name);const sc=.65*ps+.35*cs;if(p.name.toLowerCase()===t.toLowerCase())return {...p,score:1,sure:true};if(ps>=.8&&cs>=.5&&(!best||sc>best.score))best={...p,score:sc,sure:ps===1&&cs>=.6||sc>=.9}}
+    return best&&best.score>=.8?best:null},
+  YES:/^(?:yes|yeah|yep|yup|ya|yea|correct|right|exactly|that'?s (?:right|it|correct)|do it|go ahead|sure|affirmative|uh[- ]?huh|mhm|please do|yes please)\b/i,
+  NO:/^(?:no|nope|nah|wrong|not quite|that'?s not (?:it|right)|cancel|never ?mind)\b/i,
+  // what he said may be misheard: ask before acting on a guess
+  ask(raw,fixed,unsure,via){const u=unsure[0];S.hearConfirm={text:fixed,raw,until:Date.now()+30000};
+    const what=u.kind==='playlist'?`your ${u.to} playlist`:u.kind==='device'?`the ${u.to}`:u.to;
+    sayQuick(raw,`I heard "${u.from}". Did you mean ${what}?`,via,'checking')},
+  // his answer to "did you mean…?": yes runs the fixed command, no asks him to say it again
+  answer(v){const c=S.hearConfirm;if(!c)return null;S.hearConfirm=null;if(Date.now()>c.until)return null;const l=String(v).replace(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)\b[\s,]*/i,'').trim();
+    if(this.YES.test(l))return {run:c.text};if(this.NO.test(l)&&l.split(/\s+/).length<=4)return {say:'Okay. Say it again for me?'};return null}};
+function instantIntentTest(t){return /^(?:please\s+)?(?:play|put on|shuffle|pause|stop|resume|next|skip|open|launch|turn|volume|set|start|remind|cancel|close|snap|move|mute|unmute|lock|copy|type|show|take|search|google|what time|what's playing|good ?night)\b/i.test(hearFix(String(t)).replace(/^\W*(?:jarvis|astra)\W*/i,''))}
 function instantIntent(v,via){v=hearFix(v);const s=v.replace(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(?:jarvis|astra)\b[\s,!.:]*/i,'').replace(/[.!?]+\s*$/,'').trim(),l=s.toLowerCase();let m;
   if(/^(what('?s| is) the time( right now| now)?|what time is it( right now| now)?|the time)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}.`,via);return true}
   if(/^(what('?s| is) (the |today'?s )?date( today)?|what day is (it|today)|what('?s| is) today)$/.test(l)){sayQuick(v,`It's ${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}.`,via);return true}
@@ -1185,6 +1254,11 @@ function instantIntent(v,via){v=hearFix(v);const s=v.replace(/^\s*(?:(?:hey|ok|o
       setState('working');spSay(SPOT.queue(m[1]).then(r=>r.queued?{text:`${r.queued.replace(' · ',' by ')} is next.`}:r));return true}
     if((m=l.match(/^(?:turn |put )?shuffle (on|off)$|^(shuffle)(?: (?:it|this|my music|the music|on))?$|^(?:stop|turn off|no more) shuffl(?:e|ing)$/))){
       const on=!/off|stop|no more/.test(l);setState('working');spSay(SPOT.mode('shuffle',on).then(r=>r.done?{text:on?'Shuffle on.':'Shuffle off.'}:r));return true}
+    if(((m=s.match(/^shuffle\s+(?!(?:on|off|it|this|(?:my |the )?music)$)(.+)$/i))||(m=s.match(/^(?:play|put on)\s+(.+?)\s+(?:on shuffle|shuffled|on random|and shuffle(?: it)?)$/i)))){let q=m[1].replace(/\s+(?:on|in|through|from)\s+spotify$/i,''),dev='';
+      const d=q.match(/^(.+?)\s+(?:on|in)\s+(?:the\s+|my\s+)?(.+)$/i);if(d&&(SP_DEV.test(d[2])||SPOT.devices.some(x=>x.name.toLowerCase()===d[2].toLowerCase())||(S.meta.spAliases||{})[d[2].toLowerCase()])){q=d[1];dev=d[2]}
+      setState('working');showResp(v,'On it…',`${S.persona==='astra'?'Astra':'Jarvis'} · <b>instant</b>`);
+      playOnDevice(q,dev,{shuffle:true}).then(r=>{const where=dev?'the '+dev.replace(/^(the|my)\s+/i,''):/\btv\b|webos|television/i.test(r.device||'')?'the TV':r.device;const what=String(r.playing||'').replace(/ \(playlist\)$/,' playlist').replace(' · ',' by ');
+        sayQuick(v,r.playing?`Shuffling ${/ playlist$/.test(what)?'your '+what:what}, on ${where}.`:r.note||r.error||'Spotify didn\'t answer.',via)}).catch(e=>sayQuick(v,String(e&&e.message||e),via));return true}
     if((m=l.match(/^(?:repeat|loop) (?:this|this song|the song|it|this track)$|^(?:turn )?(?:repeat|loop) (?:off)$|^stop (?:repeating|looping)$|^(?:repeat|loop) (?:the )?(?:playlist|album)$|^(?:turn on )?repeat$/))){
       const val=/off|stop/.test(l)?'off':/playlist|album|^(turn on )?repeat$/.test(l)?'context':'track';setState('working');
       spSay(SPOT.mode('repeat',val).then(r=>r.done?{text:val==='off'?'Repeat off.':val==='track'?'Repeating this song.':'Repeating the playlist.'}:r));return true}
@@ -1283,7 +1357,9 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
   ready(){return this.ok()&&!!(this.cfg&&this.cfg.refresh)},
   async load(){if(!this.ok())return;try{this.cfg=JSON.parse(await desk.fs.readFile(await voicePath('spotify.json'),'utf8'))}catch(e){this.cfg=null}},
   async save(){await desk.fs.mkdir(await voicePath(''),{recursive:true}).catch(()=>{});await desk.fs.writeFile(await voicePath('spotify.json'),JSON.stringify(this.cfg||{}),'utf8')},
-  async curl(o){const cfg=await voicePath('sp.cfg'),out=await voicePath('sp-out.json');
+  // one request at a time: every call shares the same config and answer files
+  curl(o){const p=(this._q||Promise.resolve()).then(()=>this.curl1(o));this._q=p.catch(()=>{});return p},
+  async curl1(o){const cfg=await voicePath('sp.cfg'),out=await voicePath('sp-out.json');
     const lines=[`url = ${cq(o.url)}`,`request = ${cq(o.method||'GET')}`,...(o.headers||[]).map(h=>`header = ${cq(h)}`),...(o.data!=null?[`data = ${cq(o.data)}`]:[]),`output = ${cq(out)}`,'write-out = "%{http_code}"','silent'];
     await desk.fs.writeFile(cfg,lines.join('\n')+'\n','utf8');try{await desk.fs.writeFile(out,'','utf8')}catch(e){}
     const r=await desk.childProcess.exec(`${S.vsep==='\\'?'curl.exe':'curl'} -K "${cfg}"`,{timeout:30000});const code=Number(String(r.stdout||'').trim().slice(-3))||0;
@@ -1322,7 +1398,9 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
   async find(q){const norm=t=>String(t||'').toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9 ]+/g,'').replace(/\s+/g,' ').trim();
     let term=q.replace(/^(?:(?:my|some|a little|a bit of|the song|the track|the album|the playlist|song|track)\s+)+/i,'').replace(/\s+(?:please|for me|on repeat)$/i,'').trim();
     if(/^(?:my\s+)?(?:liked|saved|favou?rite|loved)\s+(?:songs|tracks|music)$/i.test(term)){const me=await this.api('GET','/me');if(me.code===200&&me.body&&me.body.id)return {body:{context_uri:`spotify:user:${me.body.id}:collection`},label:'your Liked Songs'};return {error:'Spotify wouldn\'t open your Liked Songs.'}}
-    const isPl=/\bplaylist\b/i.test(q),isAl=/\balbum\b/i.test(q);term=term.replace(/\b(?:the\s+)?(?:playlist|album)\b/ig,'').replace(/\s+/g,' ').trim()||term;
+    const isPl=/\bplaylist\b/i.test(q),isAl=/\balbum\b/i.test(q);
+    if(!isAl){await HEAR.refresh().catch(()=>{});const own=HEAR.playlist(term.replace(/\b(?:the\s+)?playlist\b/ig,'').trim());if(own&&(own.sure||isPl))return {body:{context_uri:own.uri},label:own.name+' (playlist)',total:own.total}}
+    term=term.replace(/\b(?:the\s+)?(?:playlist|album)\b/ig,'').replace(/\s+/g,' ').trim()||term;
     const artistOnly=/\s+(?:songs|music|tracks)$/i.test(term);if(artistOnly)term=term.replace(/\s+(?:songs|music|tracks)$/i,'');
     const search=async(qq,type,limit)=>{const r=await this.api('GET','/search?'+new URLSearchParams({q:qq,type,limit:String(limit||5)}).toString());if(r.code!==200)throw new Error('Spotify search failed ('+r.code+')');return r.body||{}};
     try{
@@ -1355,7 +1433,7 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     const r=await this.api('POST','/me/player/queue?uri='+encodeURIComponent(uri));return r.code<300?{queued:label}:r.code===404?{error:'Nothing is playing yet, so there\'s no queue. Say "play" something first.'}:{error:'Spotify said '+r.code}},
   async mode(kind,val){const st=await this.state();if(!st||!st.device)return {error:'Nothing is playing on Spotify right now.'};
     const r=await this.api('PUT',`/me/player/${kind}?state=${val}&device_id=${encodeURIComponent(st.device.id)}`);return r.code<300?{done:kind,state:String(val)}:{error:'Spotify said '+r.code}},
-  async play(query,device){const q=String(query||'').replace(/^\s*play\s+/i,'').replace(/\s+on\s+(the\s+)?(spotify|tv|basement tv|living room tv)\s*$/i,'').trim();
+  async play(query,device,opts){const q=String(query||'').replace(/^\s*play\s+/i,'').replace(/\s+on\s+(the\s+)?(spotify|tv|basement tv|living room tv)\s*$/i,'').trim();
     const ctl=/^(pause|stop)( the)?( music| it)?$/i.test(q)?['PUT','/me/player/pause']:/^(resume|unpause|keep playing)/i.test(q)?['PUT','/me/player/play']:/^(next|skip)/i.test(q)?['POST','/me/player/next']:/^(previous|back|go back)/i.test(q)?['POST','/me/player/previous']:null;
     await this.listDevices();let dev=this.devices.length?this.pickDevice(device):null;
     // the TV is off or Spotify isn't open on it: turn it on, open Spotify, wait for it to show up
@@ -1368,14 +1446,15 @@ const SPOT={cfg:null,authUrl:'',err:'',devices:[],busy:false,p:null,
     if(ctl){const r=await this.api(ctl[0],ctl[1]+'?device_id='+encodeURIComponent(dev.id));return r.code<300?{done:q,device:dev.name}:{error:'Spotify said '+r.code}}
     let pick=await this.find(q);
     if(pick.error&&/\s+on\s+/i.test(q)){const q2=q.replace(/\s+on\s+(?!.*\s+on\s+)[\s\S]*$/i,'').trim();if(q2.length>1){const p2=await this.find(q2);if(!p2.error)pick=p2}}// "… on spoil the fun" was "on Spotify"
-    if(pick.error)return pick;const {body,label}=pick;
+    if(pick.error)return pick;const {body,label}=pick;const shuf=opts&&opts.shuffle;if(shuf&&body.context_uri&&/:playlist:|:album:/.test(body.context_uri)&&pick.total>1)body.offset={position:Math.floor(Math.random()*pick.total)};
     let r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body);
     // 404 (device asleep) or 403 (device not the active one, e.g. an Echo Show): make it the active device, then play again
     if(r.code===404||r.code===403){await this.api('PUT','/me/player',{device_ids:[dev.id],play:false});await new Promise(x=>setTimeout(x,1200));r=await this.api('PUT','/me/player/play?device_id='+encodeURIComponent(dev.id),body)}
     if(r.code===403){const why=String((r.body&&r.body.error&&(r.body.error.reason||r.body.error.message))||'');
       return {error:/PREMIUM/i.test(why)?'Spotify says this account needs Premium to be controlled by an app. If you do have Premium, reconnect Spotify in Voices with that account.':`Spotify wouldn't start ${dev.name}${why?' ('+why.toLowerCase().replace(/_/g,' ')+')':''}. Open Spotify on it once, then ask again.`}}
     if(r.code>=300)return {error:'Spotify said '+r.code+(r.body&&r.body.error?': '+r.body.error.message:'')};
-    S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(label.split(' · ')[0]||q),title:label+' · '+dev.name,found:true};renderMusic();return {playing:label,device:dev.name}}};
+    S.music={url:'https://open.spotify.com/search/'+encodeURIComponent(label.split(' · ')[0]||q),title:label+' · '+dev.name,found:true};renderMusic();
+    if(shuf){await new Promise(x=>setTimeout(x,700));await this.mode('shuffle',true).catch(()=>{})}return {playing:label,device:dev.name,shuffled:!!shuf}}};
 /* Windows mic: the Claude app won't give its installed apps the microphone, so the app records it with a small
    PowerShell helper (voice/winmic.ps1, Windows' own waveIn API) and feeds 16 kHz audio to the on-device engine. */
 function b64pcm(b){const bin=atob(b),n=bin.length>>1,f=new Float32Array(n);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}return f}
@@ -1677,7 +1756,7 @@ async function ask(q,opts={}){
   showResp(opts.label||q,'Thinking…',`${p==='astra'?'Astra':'Jarvis'} · routed → <b>${TIERN[tier]}</b>`);
   const att=await prepAttachments();S.curAttach=att.list;
   // said out loud: shape the answer for the ear. A short first sentence also means the voice starts sooner.
-  const VOICE_STYLE=`\n\n(They said this out loud and will hear your answer. Open with a short first sentence, under ten words, that answers or acknowledges; then at most three more short sentences unless they asked for detail. Plain spoken English with contractions; no lists, markdown, emoji or links. Their words came from speech recognition and may be misheard (for example "stratify" means Spotify, "echo shaw" means Echo Show, "place" can mean play): answer what they most likely meant, and only if it's truly unclear, ask one short question. Never say something happened (music playing, an email sent, a meeting booked) unless a tool result in this turn confirms it. The date and time are in your instructions; never guess them. ${p==='astra'?'Warm and quick.':'Composed, dry wit welcome; call them "sir" now and then, not every time.'})`;
+  const VOICE_STYLE=`\n\n(They said this out loud and will hear your answer. Open with a short first sentence, under ten words, that answers or acknowledges; then at most three more short sentences unless they asked for detail. Plain spoken English with contractions; no lists, markdown, emoji or links. Their words came from speech recognition and may be misheard (for example "stratify" means Spotify, "echo shaw" means Echo Show, "place" can mean play, "automatic Asian" can mean automation, "leeds" means leads): rebuild what they meant from the sounds and the context of their business, then start your answer by saying back the request as you understood it in a few words ("Searching your inbox for automation leads…") so they can catch a mistake. If two meanings are plausible and acting on the wrong one would matter, ask "Did you mean X or Y?" instead of guessing.${S.heardRaw?` The microphone heard: "${S.heardRaw}"; names were matched to ones you know.`:''} Names they use: ${HEAR.lexicon().filter(e=>e.kind!=='word').slice(0,40).map(e=>e.t).join(', ')||'none yet'}. Never say something happened (music playing, an email sent, a meeting booked) unless a tool result in this turn confirms it. The date and time are in your instructions; never guess them. ${p==='astra'?'Warm and quick.':'Composed, dry wit welcome; call them "sir" now and then, not every time.'})`;
   const qx=q+(att.note?`\n\n${att.note}`:'')+(via==='voice'?VOICE_STYLE:'');
   const msgs=[{role:'user',content:sysPrompt(q,p)},...history(),{role:'user',content:qx}];
   try{
@@ -1931,8 +2010,8 @@ async function cryptoNow(coins){const want=(coins&&coins.length?coins:['bitcoin'
   const r=await sample(`It is ${nowLine()}. Search the web for the current price in USD and 24-hour change of: ${want.join(', ')}, plus the total crypto market mood today in one line. Answer in plain short lines.`,{webSearch:true,modelTier:'quick',cache:false});countCall();return {source:'web',answer:plain(r.text||'').slice(0,1500),sources:srcList(r)}}
 
 /* Spotify on a TV: a Make route plays through Spotify Connect (needs Spotify Premium and the Spotify connection in Make) */
-async function playOnDevice(q,device){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
-  if(SPOT.ready()){try{return await SPOT.play(q,device)}catch(e){return {error:String(e&&e.message||e)}}}
+async function playOnDevice(q,device,opts){q=String(q||'').trim();if(!q)throw new Error('Say what to play');
+  if(SPOT.ready()){try{return await SPOT.play(q,device,opts)}catch(e){return {error:String(e&&e.message||e)}}}
   const sc=S.meta.spotifyScenario;
   if(sc&&mcp){const list=S.meta.spotifyDevices||[];const want=String(device||S.meta.spotifyDevice||'').toLowerCase().replace(/\b(the|my|on)\b/g,'').trim();
     const exact=want?(list.find(d=>d.toLowerCase()===want)||list.find(d=>d.toLowerCase().includes(want))||list.find(d=>want.split(/\s+/).every(w=>d.toLowerCase().includes(w)))||''):'';
@@ -2719,9 +2798,12 @@ $('#drB').addEventListener('click',async e=>{
 });
 
 /* =============== events =============== */
-$('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#q').value.trim();if(!v)return;$('#q').value='';autoGrow();
+$('#askf').addEventListener('submit',e=>{e.preventDefault();let v=$('#q').value.trim();if(!v)return;$('#q').value='';autoGrow();
   if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder=S.persona==='astra'?'Ask Astra…':'Ask Jarvis…';$('#q').value=v;runSkill(id);return}
-  const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;
+  const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;S.heardRaw='';
+  if(via==='voice'){const ans=HEAR.answer(v);if(ans&&ans.say){sayQuick(v,ans.say,via,'checking');return}
+    if(ans&&ans.run)v=ans.run;else{const h0=hearFix(v),h=HEAR.fix(h0);if(h.unsure.length){HEAR.ask(v,h.text,h.unsure,via);return}if(h.text!==h0)S.heardRaw=v;v=h.text}
+    HEAR.refresh().catch(()=>{})}
   if(/^\s*(?:hey\s+|ok\s+)?(jarvis|astra)?[\s,]*(give me (an |my )?update|what'?s on (the |my )?agenda|brief me|what did (you|y'all) do)/i.test(v)){runSkillVia('update',v,via);return}
   const call=v.match(/^\s*(?:(?:hey|ok|okay|yo)\s+)?(jarvis|astra)\b/i);if(call)setPersona(call[1].toLowerCase());
   if(!S.attach.length&&instantIntent(v,via)){clearTimeout(S.fillT);if(LAT.cur)LAT.cur.kind='instant';return}

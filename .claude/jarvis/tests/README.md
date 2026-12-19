@@ -13,3 +13,5 @@ a fake Claude and a fake Spotify. The voice models are real: they load from `../
     node gpu2.js              # GPU voice (WebGPU through SwiftShader: checks it works, not speed)
     node intent_test.js       # instant-command parsing
     node spot_test.js         # Spotify matching
+    node run26.js             # lead CRM: dedupe, do-not-contact, stages, dates, the Leads tab, lead search
+    node run27.js             # smart hearing: misheard playlist names fixed, "did you mean…?" with yes/no, shuffle a playlist
