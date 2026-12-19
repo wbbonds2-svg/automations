@@ -4,7 +4,7 @@ import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { probe, extractFrames } from './lib/media.js';
-import { put, LOCAL_MEDIA_DIR, storageWarning } from './lib/storage.js';
+import { put, urlFor, LOCAL_MEDIA_DIR, storageWarning } from './lib/storage.js';
 import { planEdit } from './lib/planner.js';
 import { buildRenderScript } from './lib/renderscript.js';
 import { startRender, waitForRender } from './lib/creatomate.js';
@@ -36,7 +36,7 @@ const brand = () => ({
 });
 
 // What the browser sees: no local file paths.
-const publicClip = ({ frames, localFile, ...c }) => ({ ...c, thumb: `/api/clips/${c.projectId}/${c.id}/thumb` });
+const publicClip = ({ frames, localFile, storageKey, url, ...c }) => ({ ...c, thumb: `/api/clips/${c.projectId}/${c.id}/thumb` });
 const publicProject = (p) => ({ ...p, clips: p.clips.map(publicClip), edits: p.edits.map(({ renderScript, ...e }) => e) });
 
 app.get('/api/config', (_req, res) => res.json({
@@ -70,8 +70,8 @@ app.post('/api/projects/:id/clips', upload.array('clips', 60), async (req, res) 
       const id = newId('clip');
       const ext = (path.extname(f.originalname) || '.mp4').toLowerCase();
       const frames = await extractFrames(f.path, meta.duration, path.resolve('data/frames', id));
-      const url = await put(f.path, `${p.id}/${id}${ext}`);
-      const clip = { id, projectId: p.id, originalName: f.originalname, ...meta, url, frames, addedAt: new Date().toISOString() };
+      const { key: storageKey, url } = await put(f.path, `${p.id}/${id}${ext}`);
+      const clip = { id, projectId: p.id, originalName: f.originalname, ...meta, storageKey, url, frames, addedAt: new Date().toISOString() };
       p.clips.push(clip);
       added.push(publicClip(clip));
     } catch (e) {
@@ -127,7 +127,9 @@ async function runEdit(edit, clips, parent) {
       previous: parent?.plan ? { segments: parent.plan.segments, hook_text: parent.plan.hook_text, post_caption: parent.plan.post_caption } : null,
       feedback: edit.feedback,
     });
-    const renderScript = buildRenderScript({ plan, styleId: edit.style, clips, aspect: edit.aspect, brand: brand() });
+    // Fresh download links per render (signed links for a private bucket).
+    const sourced = await Promise.all(clips.map(async (c) => ({ ...c, url: await urlFor(c) })));
+    const renderScript = buildRenderScript({ plan, styleId: edit.style, clips: sourced, aspect: edit.aspect, brand: brand() });
     await set({ plan, renderScript, status: 'rendering' });
     if (process.env.DRY_RUN === '1') return set({ status: 'dry_run' });
     const render = await startRender(renderScript);

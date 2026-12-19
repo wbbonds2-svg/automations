@@ -29,13 +29,22 @@ npm start              # http://localhost:3000
 |---|---|---|
 | Claude (plans the edit) | console.anthropic.com → API keys | `ANTHROPIC_API_KEY` |
 | Creatomate (renders) | creatomate.com → Project settings → API key | `CREATOMATE_API_KEY` |
-| Public storage for clips | Cloudflare R2 bucket with public access (or AWS S3) | `STORAGE=s3` + `S3_*` |
+| Storage for clips | Cloudflare R2 bucket (private), or AWS S3 | `STORAGE=s3` + `S3_*` |
 | Music (optional) | MP3s you have the rights to, one URL per mood | `MUSIC_UPBEAT`, `MUSIC_CHILL`, ... |
 
-**Storage matters.** Creatomate downloads each clip from a URL. With
-`STORAGE=local` the app serves the files itself, which only works if the app
-is reachable from the internet (deployed, or behind `ngrok http 3000` with
-`PUBLIC_BASE_URL` set to the tunnel URL). For real use, set up an R2 bucket.
+**Storage.** Creatomate downloads each clip from a URL. With `STORAGE=s3` the
+bucket stays private: each render gets signed download links that expire after
+7 days. With `STORAGE=local` the app serves the files itself, which only works
+if it's reachable from the internet (deployed, or behind `ngrok http 3000` with
+`PUBLIC_BASE_URL` set to the tunnel URL).
+
+### Cloudflare R2 in 5 steps
+
+1. Cloudflare dashboard → **R2 Object Storage** → **Create bucket** (e.g. `cutroom-media`). Leave public access off.
+2. Bucket → **Settings** → **Object lifecycle rules** → delete objects after 30 days, so raw footage doesn't pile up.
+3. R2 overview → **API tokens** → **Create API token** → permission **Object Read & Write**, scoped to that bucket.
+4. Copy the **Access Key ID**, **Secret Access Key** and the **S3 endpoint** (`https://<ACCOUNT_ID>.r2.cloudflarestorage.com`). The secret is shown once.
+5. In `.env`: `STORAGE=s3`, `S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION=auto`. Leave `S3_PUBLIC_BASE_URL` empty.
 
 ### Test without spending money
 
