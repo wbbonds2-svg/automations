@@ -56,7 +56,8 @@ Sending goes through the Loopright Gmail (Make; free plan, 2 active scenarios).
 
 1. **Phase 4: Idea Engine.** Done Dec 18.
 2. **Phase 5: lead CRM and lead generation.** Done Dec 18: Mission Control → Leads (stages, pipeline value, follow-ups due, next-contact dates, notes, do-not-contact list), dedupe by domain/name/email, "Find 10 now", voice tools (get_leads, update_lead, add_lead, find_leads), follow-ups due in Needs you, and the morning shift researches 20–30 a day. Auto-send of email replies is now off by default (opt-in in Needs you).
-3. **Phase 6: outreach approval.** Drafts queue with approve/edit/reject/schedule, sequences, unsubscribe/DNC, bounces, analytics.
+3. **Phase 6: outreach approval.** Done Dec 18: Mission Control → Outreach. Drafts for approved leads and due follow-ups (3-email sequence, stops on reply or no), approve / approve all / edit / schedule / reject (kept), do-not-contact and "said no" checks, the mailing address and unsubscribe line added on approval (approval blocked until the address is set), daily send cap, stats (sent, reply rate, meetings, bounces, unsubscribes), voice tools (get_outreach, approve_email, reject_email, edit_email, draft_outreach). Sending, bounces and lead updates happen in the shifts (SHIFTS.md → Sending email).
+   Also Dec 18: smart hearing (misheard names fixed from what Jarvis knows; "did you mean…?" when unsure) and playlist shuffle.
 4. **Phase 7: business manager and briefings.** Goals, MRR, pipeline value, focus advisor, morning briefing, end-of-day scorecard.
 5. **Phase 5b: client management.** Onboarding through proposal, plan, monitoring and check-ins.
 6. **Phase 8: integrations.** YouTube video on the TV, Sheets, Notion, smart home, as connectors allow.

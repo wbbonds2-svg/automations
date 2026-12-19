@@ -1680,7 +1680,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','get_leads','update_lead','add_lead','find_leads','get_ideas','set_idea_status','generate_ideas','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','save_routine','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','play_on_tv','spotify_control','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1851,7 +1851,8 @@ function moneySummary(){const m=monthKey();const inc=S.ledger.filter(t=>t.type==
 function invStatus(i){if(i.status==='paid'||i.status==='void')return i.status;return i.due&&i.due<today()?'overdue':'open'}
 function needsList(){const out=[];
   for(const m of S.mail.filter(m=>m.status==='open'&&m.priority!=='fyi'))out.push({k:'mail',id:m.id,title:`Reply to ${m.from||'someone'}`,detail:`${m.subject||''}${m.owed?` · waiting on you since ${ago(m.at)}`:''}`});
-  for(const o of S.outbox.filter(o=>o.status==='review'))out.push({k:'outbox',id:o.id,title:`Send to ${o.to}?`,detail:`${o.subject} · ${o.why||'flagged for a look'}`});
+  for(const o of S.outbox.filter(o=>o.status==='review'&&!isOutreach(o)))out.push({k:'outbox',id:o.id,title:`Send to ${o.to}?`,detail:`${o.subject} · ${o.why||'waiting for your OK'}`});
+  {const od=S.outbox.filter(o=>o.status==='review'&&isOutreach(o));if(od.length)out.push({k:'outdrafts',title:`${od.length} outreach email${od.length>1?'s':''} to approve`,detail:od.slice(0,4).map(o=>o.firm||o.to).join(', ')+(od.length>4?'…':'')})}
   for(const j of S.jobs.filter(j=>j.status==='needs_input'))out.push({k:'jobq',id:j.id,title:`Question: ${j.title}`,detail:j.question||''});
   for(const p of (S.projects||[]).filter(p=>p.status==='proposed'))out.push({k:'proj',id:p.id,title:`Approve project: ${p.title}`,detail:String(p.plan||p.goal||'').split('\n').slice(0,2).join(' ').slice(0,200)});
   if(S.meta.spotifyReqUrl&&!S.meta.spotifyScenario&&!S.meta.spotifySkip)out.push({k:'link',id:'spotify',url:S.meta.spotifyReqUrl,title:'Connect Spotify so Jarvis can play on your TVs',detail:'One tap in Make. Needs Spotify Premium. Then say "play Drake on the basement TV".'});
@@ -1874,8 +1875,9 @@ function rulesBlock(){return S.rules.map(r=>`- ${r.text}`).join('\n')||'- none y
 async function queueEmail(o){if(!db)throw new Error('Needs the brain store');
   const to=String(o.to||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw new Error('Need a real email address for "to"');
   const review=!!o.needs_review||S.meta.autoSend!==true;
-  const ref=db.collection('outbox').doc();await write(()=>ref.set({to,subject:String(o.subject||'').slice(0,200),body:String(o.body||'').slice(0,8000),why:String(o.reason||'').slice(0,200),status:review?'review':'queued',via:'loopright',at:nowIso(),source:o.source||'jarvis'}));
-  if(!review)pokeRunner('outbox');return {id:ref.id,status:review?'waiting for your OK':'queued to send from the Loopright Gmail'}}
+  const blk=outBlock({to});if(blk)throw new Error(blk);
+  const ref=db.doc('outbox/o-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6));await write(()=>ref.set({to,subject:String(o.subject||'').slice(0,200),body:String(o.body||'').slice(0,8000),why:String(o.reason||'').slice(0,200),status:review?'review':'queued',kind:'email',via:'loopright',at:nowIso(),source:o.source||'jarvis'}));
+  if(!review)pokeRunner('outbox');return {id:ref.id||ref.path&&ref.path.split('/').pop(),status:review?'drafted and waiting for his OK in Mission Control → Outreach (he can say "send it")':'queued to send from the Loopright Gmail'}}
 async function pokeRunner(what){const trig=S.meta.jobTrigger;if(!trig||!mcp)return false;const server=await findRunner();if(!server)return false;try{await mcp.callTool(server,'fire_trigger',{trigger_id:trig,text:`Jarvis ${what}`});return true}catch(e){return false}}
 
 /* connectors: everything Lucas has connected to Claude */
@@ -1896,7 +1898,7 @@ async function markPaid(q){const s=String(q||'').toLowerCase();const inv=S.invoi
 async function addRule(text,source){text=String(text||'').trim().slice(0,240);if(text.length<6)return false;const n=text.toLowerCase();if(S.rules.some(r=>r.text.toLowerCase()===n))return false;await write(()=>db.collection('rules').add({text,at:nowIso(),source:source||'jarvis'}));return true}
 
 const TOOLS_V4=[
- {name:'send_email',description:'Send an email from the Loopright Gmail. He does not want to approve emails: it goes out on its own. Set needs_review only for money disputes, legal, complaints, refunds, contracts or promises beyond the standard offer.',inputSchema:{type:'object',properties:{to:{type:'string'},subject:{type:'string'},body:{type:'string',description:'Plain text, in his voice, signed Lucas'},needs_review:{type:'boolean'},reason:{type:'string'}},required:['to','subject','body']},execute:i=>queueEmail(i)},
+ {name:'send_email',description:'Write an email from the Loopright Gmail. He approves every outgoing message: it is saved as a draft in Mission Control → Outreach and goes out when he says "send it" (then call approve_email) or taps Approve. Never say it was sent. Set needs_review and a reason for money disputes, legal, complaints, refunds, contracts or promises beyond the standard offer.',inputSchema:{type:'object',properties:{to:{type:'string'},subject:{type:'string'},body:{type:'string',description:'Plain text, in his voice, signed Lucas'},needs_review:{type:'boolean'},reason:{type:'string'}},required:['to','subject','body']},execute:i=>queueEmail(i)},
  {name:'add_rule',description:'Save a standing rule for how you and Astra behave, when he corrects you or says always/never. You follow saved rules forever.',inputSchema:{type:'object',properties:{text:{type:'string'}},required:['text']},execute:async i=>({saved:await addRule(i.text,'told')})},
  {name:'clients',description:'His clients: sites, domains, repos, site status, open requests and what they owe.',inputSchema:{type:'object',properties:{}},execute:()=>S.clients.map(c=>({id:c.id,name:c.name,contact:c.contact,domain:c.domain,repo:c.repo,site:c.siteStatus,form:c.form,lastChange:c.lastChange,requests:(c.requests||[]).filter(r=>r.status!=='done'),owes:c.owes||0,notes:c.notes}))},
  {name:'money',description:'Money summary: revenue and expenses this month, open and overdue invoices.',inputSchema:{type:'object',properties:{}},execute:()=>{const m=moneySummary();return {revenue_this_month:m.revenue,expenses_this_month:m.expenses,owed:m.owed,open:m.open.map(i=>({client:i.client,amount:i.balance!=null?i.balance:i.amount,due:i.due,status:invStatus(i)})),recent:S.ledger.slice(0,10).map(t=>({type:t.type,amount:t.amount,what:t.what,date:t.date}))}}},
@@ -2239,7 +2241,112 @@ async function leadAction(a,id,b){
   if(a==='l_st'){const r=await updateLead(id,{status:b&&b.dataset.st});toast(r.error||`${r.lead}: ${r.stage}`);renderMission();return}
   if(a==='l_note'){const l=S.leads.find(x=>x.id===id);if(!l)return;$('#q').value=`Note on the lead ${l.firm}: `;closeDrawer();$('#q').focus();return}
   if(a==='l_find'){S.leadFind=true;renderMission();try{const n=await findLeads(10);toast(n.length?`${n.length} new lead${n.length>1?'s':''}: ${n.slice(0,3).join(', ')}${n.length>3?'…':''}`:'No new businesses that aren\'t already in your leads. Try again later.')}catch(e){toast(e&&e.code==='no_web'?'Web search is off for this app.':'Lead search: '+(e&&e.message||e))}finally{S.leadFind=false;renderMission()}return}}
+/* =============== Outreach approval (Jarvis 2.0 phase 6) ===============
+   Every outgoing email is a draft in outbox/<id> until Lucas approves it. Cold emails go to approved leads; follow-ups
+   (steps 2 and 3) to contacted leads whose next-contact date has come, with no reply. He approves, edits, schedules
+   or rejects each one; rejected drafts are kept, never deleted. Before a cold email or follow-up can be approved:
+   the lead isn't on the do-not-contact list, hasn't said no, and his mailing address is set, because every cold email
+   carries it with an unsubscribe line (CAN-SPAM). The sender (job runner and shifts, SHIFTS.md → Sending email) sends
+   approved ones when their time comes, at most S.meta.outreachCap a day, and marks the lead contacted.
+   outbox/<id>: {to, subject, body, status: review|queued|sending|sent|failed|bounced|rejected|dropped, kind: cold|followup|reply|email,
+   step, lead, firm, sendAt?, approvedAt?, rejectedAt?, editedAt?, sentAt?, why?, via, at, source} */
+const OUT_ST=[['review','To approve'],['queued','Approved'],['sent','Sent'],['rejected','Rejected'],['all','All']];
+const isOutreach=o=>o.kind==='cold'||o.kind==='followup';
+function outFooter(){const a=String(S.meta.postal||'').trim();return a?`\n\n--\n${NAME()} · Loopright Automations · ${a}\nNot interested? Reply "unsubscribe" and I won't email you again.`:''}
+const withFooter=b=>{b=String(b||'').trimEnd();const f=outFooter();return !f||/reply "?unsubscribe/i.test(b)?b:b+f};
+// why this draft can't be approved, or '' if it can
+function outBlock(o){const e=mailKey(o.to),dom=e&&e.split('@')[1];const l=o.lead&&S.leads.find(x=>x.id===o.lead);
+  if(!e)return 'no valid address';
+  if((S.dnc||[]).some(x=>(x.email&&x.email===e)||(x.domain&&x.domain===dom)))return `${o.to} is on the do-not-contact list`;
+  if(l&&/^(dnc|lost|skipped)$/.test(lstage(l)))return `${l.firm} is marked ${LEAD_LBL[lstage(l)].toLowerCase()}`;
+  if(isOutreach(o)&&!String(S.meta.postal||'').trim())return 'add your mailing address first (the law requires it on cold emails)';
+  return ''}
+const outFor=o=>S.outbox.filter(x=>x.lead&&x.lead===o).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+const hasOpenDraft=l=>S.outbox.some(o=>o.lead===l.id&&/^(review|queued|sending)$/.test(o.status));
+// leads ready for a first email, and contacted leads whose follow-up is due
+function outPool(kind){const t=today();return S.leads.filter(l=>{const st=lstage(l);if(!l.email||hasOpenDraft(l)||outBlock({to:l.email,lead:l.id}))return false;
+  if(kind==='cold')return st==='approved';const sent=outFor(l.id).filter(o=>o.status==='sent'&&isOutreach(o));
+  return st==='contacted'&&l.nextContact&&l.nextContact<=t&&sent.length>0&&sent.length<(S.meta.outreachSteps||3)})}
+async function draftOutreach(kind,n){if(!sample||!db)throw new Error('Needs Claude and the brain.');n=Math.max(1,Math.min(10,n||10));
+  const pool=outPool(kind).slice(0,n);if(!pool.length)return [];
+  const items=pool.map(l=>{const prev=outFor(l.id).filter(o=>o.status==='sent')[0];return {id:l.id,firm:l.firm,contact:l.contact||'',city:l.city||'',industry:l.industry||l.type||'',gap:l.gap||'',why:l.why||'',step:kind==='cold'?1:outFor(l.id).filter(o=>o.status==='sent'&&isOutreach(o)).length+1,lastSubject:prev?prev.subject:'',lastSent:prev?String(prev.sentAt||prev.at).slice(0,10):''}});
+  const j=await sample.json(`Write ${kind==='cold'?'first cold emails':'follow-up emails'} from ${NAME()}, founder of Loopright Automations (done-for-you AI automation for small businesses, Lake Tapps WA), to these businesses.
+${kind==='cold'?'Each email: subject under 6 words, no clickbait; body under 90 words; start with one specific observation from their "gap" (what we actually saw on their site), say in one line what an automation would do about it, ask for a free 45-minute automation audit; casual, direct, human, no hype, no "I hope this finds you well". Greet the contact by first name if given, else "Hi there".':'Each email: a short follow-up (under 60 words) on the earlier email (lastSubject, sent lastSent): one new angle or a quick example result, then an easy yes/no question. Step 3 is the last: say so politely ("last note from me"). Subject: "Re: " plus the earlier subject.'}
+Sign off with just "${NAME().split(' ')[0]}". No footer, no unsubscribe line (added automatically). Never invent facts about them beyond the data given.
+Businesses: ${JSON.stringify(items)}
+Reply with only a JSON array: [{"id":"<the id>","subject":"","body":""}]`,{modelTier:'default',cache:false});
+  const out=[];for(const x of (Array.isArray(j)?j:j&&j.emails||[])){const l=pool.find(p=>p.id===x.id);if(!l||!x.subject||!x.body)continue;const it=items.find(i=>i.id===l.id);
+    const d={to:l.email,subject:String(x.subject).slice(0,160),body:String(x.body).slice(0,4000),status:'review',kind,step:it.step,lead:l.id,firm:l.firm,via:'loopright',at:nowIso(),source:'jarvis-outreach'};
+    const id='o-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);await write(()=>db.doc('outbox/'+id).set(d));out.push({id,...d})}
+  return out}
+// approve one or many: checked, footer added, queued (now, or at sendAt)
+async function approveOut(ids,sendAt){const done=[],held=[];let now=false;
+  for(const id of ids){const o=S.outbox.find(x=>x.id===id);if(!o||!/^(review|rejected|dropped)$/.test(o.status))continue;const why=outBlock(o);if(why){held.push(`${o.firm||o.to}: ${why}`);continue}
+    const up={status:'queued',approvedAt:nowIso(),sendAt:sendAt||''};if(isOutreach(o))up.body=withFooter(o.body);
+    await write(()=>db.doc('outbox/'+id).update(up));Object.assign(o,up);done.push(o.firm||o.to);if(!sendAt)now=true;
+    if(o.lead&&o.kind==='cold'){const l=S.leads.find(x=>x.id===o.lead);if(l&&lstage(l)==='approved')await write(()=>db.doc('leads/'+l.id).update({status:'queued',statusAt:nowIso()}))}}
+  if(now)pokeRunner('outbox');return {approved:done,held,when:!done.length?'nothing approved':sendAt?`scheduled for ${new Date(sendAt).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})}`:'sending now'}}
+async function rejectOut(ids,why){const done=[];for(const id of ids){const o=S.outbox.find(x=>x.id===id);if(!o||!/^(review|queued)$/.test(o.status))continue;
+  await write(()=>db.doc('outbox/'+id).update({status:'rejected',rejectedAt:nowIso(),...(why?{why:String(why).slice(0,200)}:{})}));o.status='rejected';done.push(o.firm||o.to)}return {rejected:done}}
+async function editOut(id,subject,body){const o=S.outbox.find(x=>x.id===id);if(!o)return {error:'No such draft'};if(!/^(review|queued)$/.test(o.status))return {error:'It already went out.'};
+  const up={editedAt:nowIso(),status:'review'};if(subject!=null&&String(subject).trim())up.subject=String(subject).slice(0,160);if(body!=null&&String(body).trim())up.body=String(body).slice(0,8000);
+  await write(()=>db.doc('outbox/'+id).update(up));Object.assign(o,up);return {saved:o.firm||o.to,note:'Back in your queue to approve.'}}
+// "the Harbor one", "all", "newest", an id
+function outPick(ref,st){const r=String(ref||'').toLowerCase().trim();const L=S.outbox.filter(o=>!st||st.includes(o.status));
+  if(/^(all|everything|every one|them all)$/.test(r))return L;const one=L.find(o=>o.id===ref)||(/^(newest|latest|first|this|that|it|the email)$/.test(r)?L[0]:null)||L.find(o=>r&&[(o.firm||''),o.to,o.subject].join(' ').toLowerCase().includes(r));return one?[one]:[]}
+function outStats(){const since=d=>S.outbox.filter(o=>o.status==='sent'&&isOutreach(o)&&ddiff(String(o.sentAt||o.at).slice(0,10),today())<d);
+  const s30=since(30),leadsHit=new Set(s30.map(o=>o.lead).filter(Boolean));const L=S.leads.filter(l=>leadsHit.has(l.id));
+  const rep=L.filter(l=>/replied|interested|meeting|won/.test(lstage(l))).length,mtg=L.filter(l=>/meeting|won/.test(lstage(l))).length;
+  return {sent7:since(7).length,sent30:s30.length,replies:rep,replyRate:leadsHit.size?Math.round(rep/leadsHit.size*100):0,meetings:mtg,
+    bounced:S.outbox.filter(o=>o.status==='bounced').length,unsub:(S.dnc||[]).length,waiting:S.outbox.filter(o=>o.status==='review').length,
+    byStep:[1,2,3].map(k=>since(30).filter(o=>(o.step||1)===k).length)}}
+function outCard(o){const st=o.status,ed=S.outEdit===o.id,blk=st==='review'?outBlock(o):'';const sa=o.sendAt?new Date(o.sendAt):null;
+  return `<div class="card"><div class="h"><span>${esc(o.firm||o.to)}</span><span class="tagx">${esc(st==='queued'&&sa&&sa>new Date()?'scheduled':({review:'to approve',queued:'approved',sending:'sending',dropped:'rejected'}[st]||st))}</span></div>
+    <div class="s">to ${esc(o.to)} · ${esc({cold:'first email',followup:'follow-up '+(o.step||2),reply:'reply'}[o.kind]||'email')}${sa?' · '+esc(sa.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):''}${o.sentAt?' · sent '+esc(ago(o.sentAt)):''}</div>
+    ${ed?`<input class="inp" id="oes" value="${esc(o.subject)}" aria-label="Subject"><textarea class="inp" id="oeb" rows="8" aria-label="Email">${esc(o.body)}</textarea>
+      <div class="brow"><button class="btn p" type="button" data-act="o_save" data-id="${esc(o.id)}">Save</button><button class="btn" type="button" data-act="o_cancel" data-id="${esc(o.id)}">Cancel</button></div>`
+     :`<p><b>${esc(o.subject)}</b></p><p style="white-space:pre-wrap">${esc(o.body)}</p>`}
+    ${blk?`<div class="s" style="color:#ff8f8f">${esc(blk)}</div>`:''}${o.error?`<div class="s">${esc(o.error)}</div>`:''}
+    ${!ed&&/^(review|queued)$/.test(st)?`<div class="brow">${st==='review'?`<button class="btn p" type="button" data-act="o_ok" data-id="${esc(o.id)}"${blk?' disabled':''}>Approve & send</button>`:''}
+      <button class="btn" type="button" data-act="o_edit" data-id="${esc(o.id)}">Edit</button>
+      ${st==='review'?`<input class="inp" type="datetime-local" id="osa-${esc(o.id)}" aria-label="Send at" style="max-width:13em"><button class="btn" type="button" data-act="o_sched" data-id="${esc(o.id)}"${blk?' disabled':''}>Schedule</button>`:''}
+      <button class="btn" type="button" data-act="o_no" data-id="${esc(o.id)}">Reject</button></div>`:''}
+    ${!ed&&/^(rejected|dropped)$/.test(st)?`<div class="brow"><button class="btn" type="button" data-act="o_back" data-id="${esc(o.id)}">Back to the queue</button></div>`:''}</div>`}
+function outreachBody(){const f=S.outFilter||'review',s=outStats();const L=S.outbox.filter(o=>f==='all'||(f==='rejected'?/^(rejected|dropped)$/.test(o.status):f==='queued'?/^(queued|sending)$/.test(o.status):f==='sent'?/^(sent|bounced|failed)$/.test(o.status):o.status===f));
+  const nc=outPool('cold').length,nf=outPool('followup').length,rv=S.outbox.filter(o=>o.status==='review'&&!outBlock(o));
+  return `<div class="big2"><div><b>${s.sent7}</b><span>sent this week</span></div><div><b>${s.replyRate}%</b><span>reply rate (30 days)</span></div><div><b>${s.meetings}</b><span>meetings from outreach</span></div></div>
+    <p class="note">Nothing goes out until you approve it. Jarvis drafts first emails for leads you approved and follow-ups when one is due (up to ${S.meta.outreachSteps||3} emails per lead, stopping the moment they reply or say no). Approved emails send from the Loopright Gmail, at most ${S.meta.outreachCap||10} a day. ${s.sent30} sent in 30 days (first ${s.byStep[0]}, follow-ups ${s.byStep[1]+s.byStep[2]}) · ${s.replies} replied · ${s.bounced} bounced · ${s.unsub} on do-not-contact.</p>
+    ${String(S.meta.postal||'').trim()?'':`<div class="card"><div class="h"><span>Add your mailing address</span></div><p>US law (CAN-SPAM) requires a real postal address and an unsubscribe line on every cold email. A PO box or virtual mailbox works. Until it's set, cold emails can be drafted but not approved.</p></div>`}
+    <div class="brow"><input class="inp" id="opostal" placeholder="Mailing address for the email footer" value="${esc(S.meta.postal||'')}" style="flex:1"><button class="btn" type="button" data-act="o_postal">Save</button></div>
+    <div class="brow"><button class="btn${nc?' p':''}" type="button" data-act="o_draft" data-id="cold"${S.outDraft||!nc?' disabled':''}>${S.outDraft==='cold'?'Writing…':`Draft first emails (${nc})`}</button><button class="btn" type="button" data-act="o_draft" data-id="followup"${S.outDraft||!nf?' disabled':''}>${S.outDraft==='followup'?'Writing…':`Draft follow-ups due (${nf})`}</button>${rv.length>1?`<button class="btn" type="button" data-act="o_okall">Approve all ${rv.length}</button>`:''}</div>
+    <div class="brow">${OUT_ST.map(([k,n])=>`<button class="btn${f===k?' p':''}" type="button" data-act="o_f" data-id="${k}">${n}${k==='review'?' ('+S.outbox.filter(o=>o.status==='review').length+')':''}</button>`).join('')}</div>
+    ${L.slice(0,40).map(outCard).join('')||`<p class="note">${f==='review'?'Nothing waiting for your OK.':'Nothing here.'}</p>`}`}
+async function outAction(a,id,b){
+  if(a==='o_f'){S.outFilter=id;S.outEdit=null;renderMission();return}
+  if(a==='o_edit'){S.outEdit=id;renderMission();return}
+  if(a==='o_cancel'){S.outEdit=null;renderMission();return}
+  if(a==='o_save'){const r=await editOut(id,$('#oes').value,$('#oeb').value);S.outEdit=null;toast(r.error||'Saved. Approve it when you\'re ready.');renderMission();return}
+  if(a==='o_ok'||a==='o_okall'){const ids=a==='o_okall'?S.outbox.filter(o=>o.status==='review'&&!outBlock(o)).map(o=>o.id):[id];const r=await approveOut(ids);toast(r.approved.length?`Approved ${r.approved.length}: ${r.when}`:(r.held[0]||'Nothing to approve'));renderMission();return}
+  if(a==='o_sched'){const v=($(`#osa-${CSS.escape(id)}`)||{}).value;if(!v){toast('Pick a day and time first');return}const t=new Date(v);if(!(t>new Date())){toast('Pick a time in the future');return}const r=await approveOut([id],t.toISOString());toast(r.approved.length?`Approved, ${r.when}`:(r.held[0]||'Couldn\'t schedule it'));renderMission();return}
+  if(a==='o_no'){await rejectOut([id]);toast('Rejected. It stays under Rejected.');renderMission();return}
+  if(a==='o_back'){await write(()=>db.doc('outbox/'+id).update({status:'review'}));renderMission();return}
+  if(a==='o_postal'){const v=$('#opostal').value.trim().slice(0,200);await saveMeta({postal:v});toast(v?'Mailing address saved':'Mailing address cleared');renderMission();return}
+  if(a==='o_draft'){S.outDraft=id;renderMission();try{const n=await draftOutreach(id,10);toast(n.length?`${n.length} draft${n.length>1?'s':''} ready for your OK`:'Nothing to draft right now')}catch(e){toast('Drafting: '+(e&&e.message||e))}finally{S.outDraft=null;renderMission()}return}}
 const TOOLS_V5=[
+ {name:'get_outreach',description:'Outreach and email approval queue: drafts waiting for his OK, approved/scheduled ones, recent sends, and stats (sent this week, reply rate, meetings, bounces, do-not-contact count).',inputSchema:{type:'object',properties:{}},
+  execute:()=>{const s=outStats();const f=o=>({id:o.id,to:o.to,firm:o.firm,kind:o.kind,step:o.step,subject:o.subject,body:String(o.body||'').slice(0,400),sendAt:o.sendAt||undefined,blocked:o.status==='review'?outBlock(o)||undefined:undefined});
+    return {...s,mailingAddressSet:!!String(S.meta.postal||'').trim(),waiting:S.outbox.filter(o=>o.status==='review').slice(0,12).map(f),approved:S.outbox.filter(o=>o.status==='queued').slice(0,8).map(f),readyForFirstEmail:outPool('cold').length,followupsDue:outPool('followup').length}}},
+ {name:'approve_email',description:'Approve drafted emails so they send from the Loopright Gmail: one by business name, recipient or id, "newest", or "all". Optional send_at schedules it (ISO date-time, or words like "tomorrow at 9am"). Use when he says "send it", "approve them", "send the Harbor email Monday at 8".',inputSchema:{type:'object',properties:{which:{type:'string'},send_at:{type:'string'}},required:['which']},
+  execute:async i=>{const L=outPick(i.which,['review','rejected','dropped']);if(!L.length)return {error:`No draft matching "${i.which}" is waiting.`};let at='';
+    if(i.send_at){const d=new Date(i.send_at);if(!isNaN(d)&&/\d{4}-\d{2}-\d{2}/.test(i.send_at))at=d.toISOString();else{const w=parseWhen(i.send_at);const day=leadDate(String(i.send_at).replace(/\s+at\s+.*$/i,''));if(w)at=new Date(w.end).toISOString();else if(day)at=new Date(day+'T08:00:00').toISOString()}
+      if(!at)return {error:`I couldn't read the time "${i.send_at}".`}}
+    return approveOut(L.map(o=>o.id),at)}},
+ {name:'reject_email',description:'Reject drafted emails (kept under Rejected, never deleted): by business name, recipient, id, "newest" or "all".',inputSchema:{type:'object',properties:{which:{type:'string'},reason:{type:'string'}},required:['which']},
+  execute:i=>{const L=outPick(i.which,['review','queued']);if(!L.length)return {error:`No draft matching "${i.which}".`};return rejectOut(L.map(o=>o.id),i.reason)}},
+ {name:'edit_email',description:'Change a drafted email\'s subject or body (give the full new text). It goes back to the approval queue.',inputSchema:{type:'object',properties:{which:{type:'string'},subject:{type:'string'},body:{type:'string'}},required:['which']},
+  execute:i=>{const L=outPick(i.which,['review','queued']);if(!L.length)return {error:`No draft matching "${i.which}".`};return editOut(L[0].id,i.subject,i.body)}},
+ {name:'draft_outreach',description:'Draft outreach emails for his approval: kind "cold" writes first emails to leads he approved; "followup" writes the follow-ups that are due. Nothing is sent.',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['cold','followup']},count:{type:'number'}},required:['kind']},
+  execute:async i=>{const n=await draftOutreach(i.kind,i.count||10);return {drafted:n.length,to:n.map(x=>x.firm),note:n.length?'Waiting for his OK in Mission Control → Outreach.':'Nothing to draft: no '+(i.kind==='cold'?'approved leads with a public email':'follow-ups due')+'.'}}},
  {name:'get_leads',description:'The lead pipeline (CRM): open leads, pipeline value, follow-ups due, and leads by stage. Use for "how many leads do I have", "who do I follow up with", "show my interested leads", "pipeline".',inputSchema:{type:'object',properties:{stage:{type:'string',description:'open (default), due (follow-ups due today or earlier), all, or a stage: new, approved, queued, contacted, replied, interested, meeting, won, lost, skipped, dnc'},query:{type:'string',description:'Filter by business, contact, city or industry'},limit:{type:'number'}}},
   execute:i=>{const st=String(i.stage||'open').toLowerCase(),q=String(i.query||'').toLowerCase(),t=today();const s=leadStats();
     const L=S.leads.filter(l=>{const x=lstage(l);return (st==='all'||(st==='open'?LEAD_OPEN.includes(x):st==='due'?LEAD_OPEN.includes(x)&&l.nextContact&&l.nextContact<=t:x===st))&&(!q||[l.firm,l.contact,l.city,l.industry,l.type].join(' ').toLowerCase().includes(q))});
@@ -2293,15 +2400,16 @@ function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async
   await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
 
 /* mission control */
-const MC_TABS=[['needs','Needs you'],['leads','Leads'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+const MC_TABS=[['needs','Needs you'],['leads','Leads'],['outreach','Outreach'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
-  const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
+  const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),outdrafts:act('n_oopen','Review them',1),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
     creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),leaddue:act('n_lopen','Open leads',1),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
   return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
 function mcBody(t){
   if(t==='projects')return projectsBody();
   if(t==='ideas')return ideasBody();
   if(t==='leads')return leadsBody();
+  if(t==='outreach')return outreachBody();
   if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails wait for your OK before they go out.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
     <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===true?' checked':''}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
   if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
@@ -2342,6 +2450,8 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   try{
   if(/^p_|^i_/.test(a)){await projAction(a,id,b);return}
   if(/^l_/.test(a)){await leadAction(a,id,b);return}
+  if(/^o_/.test(a)){await outAction(a,id,b);return}
+  if(a==='n_oopen'){S.mcTab='outreach';S.outFilter='review';renderMission();return}
   if(a==='n_lopen'){S.mcTab='leads';S.leadFilter='due';renderMission();return}
   if(a==='n_pok'){await projAction('p_ok',n.id);return}
   if(a==='n_pno'){await projAction('p_no',n.id);return}
@@ -2350,8 +2460,8 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   if(a==='n_open'){if(n.k==='mail')openAgent('inbox');else{S.agentId='jobs';openDrawer('agent')}return}
   if(a==='n_send'){openAgent('inbox');toast('Tap Send reply on the card');return}
   if(a==='n_done')await write(()=>db.doc('mail/'+n.id).update({status:'dismissed',doneAt:nowIso()}));
-  if(a==='n_osend'){await write(()=>db.doc('outbox/'+n.id).update({status:'queued'}));pokeRunner('outbox');toast('Queued to send')}
-  if(a==='n_odrop')await write(()=>db.doc('outbox/'+n.id).update({status:'dropped'}));
+  if(a==='n_osend'){const r=await approveOut([n.id]);toast(r.approved.length?'Approved: sending now':(r.held[0]||'Couldn\'t approve it'))}
+  if(a==='n_odrop')await rejectOut([n.id]);
   if(a==='n_build'||a==='s_ok'){const jid=n?n.id:id;await write(()=>db.doc('jobs/'+jid).update({status:'queued',approvedAt:nowIso()}));const st=await dispatchJob(jid);toast(st==='dispatched'?'Building now':'Queued')}
   if(a==='n_drop'||a==='s_drop')await write(()=>db.doc('jobs/'+(n?n.id:id)).update({status:'cancelled'}));
   if(a==='n_cjob'){const c=S.clients.find(x=>x.id===n.id);const r=(c.requests||[]).find(x=>x.id===n.rid);await createJob(`${c.name}: ${r.title}`,`${r.detail||r.title}\n\nClient: ${c.name}. Repo: ${c.repo||'?'}. Domain: ${c.domain||'?'}. Source: ${r.source||'email'}.`,[]);
@@ -2748,7 +2858,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -2911,7 +3021,7 @@ else{
     on(d.collection('clients').limit(50),s=>{S.clients=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
     on(d.collection('ledger').orderBy('at','desc').limit(300),s=>{S.ledger=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();mc()});
     on(d.collection('invoices').orderBy('at','desc').limit(100),s=>{S.invoices=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
-    on(d.collection('outbox').orderBy('at','desc').limit(60),s=>{S.outbox=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
+    on(d.collection('outbox').orderBy('at','desc').limit(500),s=>{S.outbox=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
     on(d.doc('sys/health'),s=>{S.sys.health=s.exists?s.data():null;mc()});
     on(d.doc('sys/sessions'),s=>{S.sys.sessions=s.exists?s.data():null;mc()});
     on(d.doc('usage/calls'),s=>{S.usageCalls=s.exists?s.data():null;mc()});
