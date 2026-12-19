@@ -33,7 +33,7 @@ mock=mock.replace("sample2.json=async(input,o)=>{",`sample2.json=async(input,o)=
    const b=tool('business_status').execute({});out.money=b.money;out.goals=b.goals;out.pipeline=b.pipeline;out.today=b.today;out.focus=b.focus.map(f=>f.title);
    out.mrr=await tool('set_client_mrr').execute({client:'match',mrr:450});out.mrrBad=await tool('set_client_mrr').execute({client:'nobody',mrr:5});
    S.drawer='mission';openDrawer('mission');await W(200);S.mcTab='needs';renderMission();await W(150);let body=document.querySelector('#drB').innerText;out.needsFocus=/What to focus on/i.test(body);out.needsCards=(body.match(/Collect|Book a call|follow-up|Approve/g)||[]).length;
-   S.mcTab='money';renderMission();await W(150);body=document.querySelector('#drB').innerText;out.moneyTab={mrr:/monthly recurring/i.test(body),goals:/This month's goals/i.test(body),pace:/behind pace|on pace/.test(body)};
+   S.mcTab='money';renderMission();await W(150);body=document.querySelector('#drB').innerText;out.byClient=(body.match(/BY CLIENT[\s\S]{0,260}/i)||[''])[0];out.moneyTab={mrr:/monthly recurring/i.test(body),goals:/This month's goals/i.test(body),pace:/behind pace|on pace/.test(body)};
    document.querySelector('#gRev').value='12000';document.querySelector('#drB [data-act="m_goals"]').click();await W(400);out.savedGoal=(window.__store['brain/meta'].goals||{}).revenue;
 
    return out})()}catch(e){out.ERROR=String(e.stack||e).slice(0,400);return out}});
