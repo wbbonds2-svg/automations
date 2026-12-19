@@ -34,7 +34,7 @@ Sending goes through the Loopright Gmail (Make; free plan, 2 active scenarios).
 
 | Part | Already there | To add |
 |---|---|---|
-| 1 Lead gen + outreach | Scout 5–8 leads/day, `leads`, outbox, Make sender, reply watch | 20–30 researched leads/day with industry, contact, opportunity, value, status, last/next contact; dedupe; drafts with approve / edit / reject / schedule; follow-up sequences; unsubscribe + do-not-contact list; bounce tracking; analytics |
+| 1 Lead gen + outreach | **Lead CRM done in Phase 5.** Scout 5–8 leads/day, `leads`, outbox, Make sender, reply watch | 20–30 researched leads/day with industry, contact, opportunity, value, status, last/next contact; dedupe; drafts with approve / edit / reject / schedule; follow-up sequences; unsubscribe + do-not-contact list; bounce tracking; analytics |
 | 2 Idea Engine | Night-lab ideas, Ideas tab | **Done in Phase 4:** 3 researched ideas/day with all 11 fields, 6 statuses, dedupe, launch package on approval |
 | 3 Business manager | `clients`, `invoices`, `ledger`, `projects`, `tasks` | MRR vs one-time, goals, pipeline value; "how is the business doing" and "what should I focus on" tools that read everything |
 | 4 Daily briefings | Morning ops + debrief runs, "give me an update" | The full morning briefing and end-of-day scorecard contents (leads, drafts, follow-ups, ideas, goal progress) |
@@ -55,7 +55,7 @@ Sending goes through the Loopright Gmail (Make; free plan, 2 active scenarios).
 ## Order (each phase tested and shipped before the next)
 
 1. **Phase 4: Idea Engine.** Done Dec 18.
-2. **Phase 5: lead CRM and lead generation.** Structured leads, pipeline view, dedupe, daily 20–30 (morning shift).
+2. **Phase 5: lead CRM and lead generation.** Done Dec 18: Mission Control → Leads (stages, pipeline value, follow-ups due, next-contact dates, notes, do-not-contact list), dedupe by domain/name/email, "Find 10 now", voice tools (get_leads, update_lead, add_lead, find_leads), follow-ups due in Needs you, and the morning shift researches 20–30 a day. Auto-send of email replies is now off by default (opt-in in Needs you).
 3. **Phase 6: outreach approval.** Drafts queue with approve/edit/reject/schedule, sequences, unsubscribe/DNC, bounces, analytics.
 4. **Phase 7: business manager and briefings.** Goals, MRR, pipeline value, focus advisor, morning briefing, end-of-day scorecard.
 5. **Phase 5b: client management.** Onboarding through proposal, plan, monitoring and check-ins.

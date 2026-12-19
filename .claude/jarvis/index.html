@@ -368,7 +368,7 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],dnc:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
@@ -1601,7 +1601,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','get_ideas','set_idea_status','generate_ideas','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','save_routine','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
+const TOOL_PRI=['search_web','get_leads','update_lead','add_lead','find_leads','get_ideas','set_idea_status','generate_ideas','save_idea','start_job','create_project','send_email','deep_research','get_weather','play_on_tv','spotify_control','tv_control','save_routine','pc_control','look_at_screen','open_on_pc','set_timer','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','get_queues','search_memory','remember','add_directive','get_schedule','search_inbox','add_rule','clients','money','log_money','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','add_invoice','mark_invoice_paid','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1781,6 +1781,7 @@ function needsList(){const out=[];
   const auto=S.agents.outreach&&S.agents.outreach.auto;
   if(!auto)for(const l of S.leads.filter(l=>l.status==='new').slice(0,5))out.push({k:'lead',id:l.id,title:`New lead: ${l.firm}`,detail:l.gap||''});
   const b=S.agents.outreach&&S.agents.outreach.batch;if(b&&b.items&&b.items.length&&!b.approved&&!auto)out.push({k:'batch',title:`Outreach batch for ${b.for||'next send'} (${b.items.length})`,detail:'Approve to queue it'});
+  {const t=today(),due=S.leads.filter(l=>LEAD_OPEN.includes(lstage(l))&&l.nextContact&&l.nextContact<=t);if(due.length)out.push({k:'leaddue',title:`${due.length} lead follow-up${due.length>1?'s':''} due`,detail:due.slice(0,4).map(l=>l.firm).join(', ')+(due.length>4?'…':'')})}
   for(const i of S.invoices.filter(i=>invStatus(i)==='overdue'))out.push({k:'inv',id:i.id,title:`${i.client} owes ${money(i.balance!=null?i.balance:i.amount)}`,detail:`Due ${i.due}${i.number?` · #${i.number}`:''}`});
   for(const a of ((S.sys.health&&S.sys.health.alerts)||[]).filter(a=>!a.resolved))out.push({k:'health',id:a.id,title:a.title,detail:a.detail||''});
   return out}
@@ -1793,7 +1794,7 @@ function rulesBlock(){return S.rules.map(r=>`- ${r.text}`).join('\n')||'- none y
 /* outbox: emails go out from the Loopright Gmail */
 async function queueEmail(o){if(!db)throw new Error('Needs the brain store');
   const to=String(o.to||'').trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw new Error('Need a real email address for "to"');
-  const review=!!o.needs_review||S.meta.autoSend===false;
+  const review=!!o.needs_review||S.meta.autoSend!==true;
   const ref=db.collection('outbox').doc();await write(()=>ref.set({to,subject:String(o.subject||'').slice(0,200),body:String(o.body||'').slice(0,8000),why:String(o.reason||'').slice(0,200),status:review?'review':'queued',via:'loopright',at:nowIso(),source:o.source||'jarvis'}));
   if(!review)pokeRunner('outbox');return {id:ref.id,status:review?'waiting for your OK':'queued to send from the Loopright Gmail'}}
 async function pokeRunner(what){const trig=S.meta.jobTrigger;if(!trig||!mcp)return false;const server=await findRunner();if(!server)return false;try{await mcp.callTool(server,'fire_trigger',{trigger_id:trig,text:`Jarvis ${what}`});return true}catch(e){return false}}
@@ -2060,7 +2061,117 @@ function ideasBody(){const mine=S.ideas.filter(i=>i.by==='lucas'&&i.status!=='ar
     <div class="brow">${[['open','Open'],...IDEA_ST,['all','All']].map(([k,n])=>`<button class="btn${f===k?' p':''}" type="button" data-act="i_f" data-id="${k}">${n} (${k==='all'?E.length:k==='open'?E.filter(i=>!/rejected|launched/.test(i.status||'')).length:E.filter(i=>(i.status||'new')===k).length})</button>`).join('')}<button class="btn" type="button" data-act="i_gen"${S.ideaGen?' disabled':''}>${S.ideaGen?'Researching…':'Generate 3 now'}</button></div>
     ${shown.map(engineCard).join('')||'<p class="note">Nothing here yet. The night shift adds three by morning, or press Generate 3 now.</p>'}`;
   return `${eng}<p class="note">Every idea you mention, here or in your other Claude chats, lands here on its own. Say "Jarvis, idea:" to save one on purpose.</p><h3>Your ideas (${mine.length})</h3>${mine.map(card).join('')||'<p class="note">None yet. Just talk; Jarvis catches them.</p>'}<h3>Astra's lab</h3>${lab.map(card).join('')||'<p class="note">Nothing new from the lab.</p>'}`}
+/* =============== Lead CRM (Jarvis 2.0 phase 5) ===============
+   leads/<slug>: {firm, industry, type, city, website, contact, role, email, emailSource, phone, opportunity (gap), why, value (est. first-year $),
+   score 1-10, status, lastContact, nextContact (YYYY-MM-DD), notes:[{text,at,by}], evidence (URL that shows the gap), source, by, at, statusAt}.
+   Stages: new → approved (to contact) → queued → contacted (old "sent") → replied → interested → meeting → won | lost; skipped; dnc (do not contact).
+   Nothing is deleted. A "do not contact" lead also goes on dnc/<key> (its domain and email) so no batch or scout ever picks it up again.
+   The morning shift adds 20-30 researched leads a day (SHIFTS.md → Scout); "Find 10 now" runs a smaller batch here. */
+const LEAD_ST=[['new','New'],['approved','To contact'],['queued','Queued'],['contacted','Contacted'],['replied','Replied'],['interested','Interested'],['meeting','Meeting'],['won','Won'],['lost','Lost'],['skipped','Skipped'],['dnc','Do not contact']];
+const LEAD_LBL=Object.fromEntries(LEAD_ST);
+const LEAD_OPEN=['new','approved','queued','contacted','replied','interested','meeting'];
+const lstage=l=>l.status==='sent'?'contacted':(LEAD_LBL[l.status]?l.status:'new');
+const NOT_SITE=/(^|\.)(facebook|instagram|linkedin|yelp|google|goo|bbb|yellowpages|mapquest|manta|bing|x|twitter|tiktok|youtube|wix|squarespace|godaddysites|cpaverify|angi|thumbtack|nextdoor|chamberofcommerce)\.[a-z.]+$/;
+const leadDomain=u=>{try{const h=new URL(/^https?:\/\//i.test(u)?u:'https://'+u).hostname.replace(/^www\./,'').toLowerCase();return h.includes('.')&&!NOT_SITE.test(h)?h:''}catch(e){return ''}};
+const firmKey=f=>String(f||'').toLowerCase().replace(/&/g,' and ').replace(/\b(llc|l\.l\.c|inc|pllc|pc|p\.s|ps|co|company|corp|corporation|ltd|the)\b\.?/g,' ').replace(/[^a-z0-9]/g,'');
+const mailKey=e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e||'').trim())?String(e).trim().toLowerCase():'';
+// an existing lead (or do-not-contact entry) for the same business: same website domain, same name, or same email
+function leadDup(l){const d=leadDomain(l.website||''),f=firmKey(l.firm),e=mailKey(l.email),ed=e&&!/@(gmail|yahoo|outlook|hotmail|aol|icloud|comcast|msn|live)\./.test(e)?e.split('@')[1]:'';
+  const hit=S.leads.find(x=>(d&&leadDomain(x.website||'')===d)||(f&&f.length>3&&firmKey(x.firm)===f)||(e&&mailKey(x.email)===e));if(hit)return hit;
+  const dn=(S.dnc||[]).find(x=>(d&&x.domain===d)||(ed&&x.domain===ed)||(e&&x.email===e));return dn?{firm:dn.firm||dn.domain||dn.email,status:'dnc',dnc:true}:null}
+// "today", "tomorrow", "friday", "in 3 days", "next week", "jan 5", "2026-01-05" → YYYY-MM-DD
+function leadDate(s,now){now=now||new Date();s=String(s||'').trim().toLowerCase();if(!s)return '';let m;const d=new Date(now);d.setHours(12,0,0,0);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;if(s==='today'||s==='now')return ymd(d);if(s==='tomorrow'){d.setDate(d.getDate()+1);return ymd(d)}
+  if((m=s.match(/^in\s+(\d+|a|an|one|two|three|four|five|six|seven|ten|fourteen)\s+(day|week|month)s?$/))){const w={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,ten:10,fourteen:14};const n=+m[1]||w[m[1]]||1;
+    if(m[2]==='month')d.setMonth(d.getMonth()+n);else d.setDate(d.getDate()+n*(m[2]==='week'?7:1));return ymd(d)}
+  if(s==='next week'){d.setDate(d.getDate()+7);return ymd(d)}
+  const w=s.replace(/^(next|on|this)\s+/,'');const wd=w.length>=3?['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].findIndex(x=>x.startsWith(w)):-1;
+  if(wd>=0){let k=(wd-d.getDay()+7)%7||7;d.setDate(d.getDate()+k);return ymd(d)}
+  const mo=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];if((m=s.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?$/))&&mo.includes(m[1])){
+    const t=new Date(m[3]?+m[3]:d.getFullYear(),mo.indexOf(m[1]),+m[2],12);if(!m[3]&&t<d)t.setFullYear(t.getFullYear()+1);return ymd(t)}
+  if((m=s.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))){const y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):d.getFullYear();const t=new Date(y,+m[1]-1,+m[2],12);if(!m[3]&&t<d)t.setFullYear(t.getFullYear()+1);return ymd(t)}
+  return ''}
+const leadVal=v=>{const n=typeof v==='number'?v:Number(String(v||'').replace(/[^0-9.]/g,''));return isFinite(n)&&n>0?Math.round(Math.min(n,1e6)):0};
+// clean one lead from a scout, a shift or Lucas; nothing invented: no website → not saved, email only if published (we keep where)
+function leadDoc(l,by){const firm=String(l&&l.firm||'').trim().slice(0,120);const web=/^https?:\/\//i.test(l.website||'')?String(l.website).trim().replace(/^http:/i,'https:').slice(0,200):'';
+  return {firm,industry:String(l.industry||l.type||'').slice(0,60),type:String(l.type||l.industry||'').slice(0,60),city:String(l.city||'').slice(0,60),website:web,contact:String(l.contact||'').slice(0,80),role:String(l.role||'').slice(0,60),
+    email:mailKey(l.email),emailSource:/^https?:\/\//i.test(l.emailSource||'')?String(l.emailSource).slice(0,200):'',phone:String(l.phone||'').slice(0,30),
+    gap:String(l.opportunity||l.gap||'').slice(0,400),why:String(l.why||'').slice(0,300),value:leadVal(l.value),score:Math.max(1,Math.min(10,Math.round(Number(l.score)||5))),
+    evidence:/^https?:\/\//i.test(l.evidence||'')?String(l.evidence).slice(0,200):'',status:'new',lastContact:'',nextContact:'',notes:[],source:String(by||'scout').slice(0,30),by:String(by||'scout').slice(0,30),at:nowIso()}}
+async function addLead(l,by){if(!db)throw new Error('The brain isn\'t connected.');const d=leadDoc(l,by);if(!d.firm)return {error:'Which business?'};
+  const dup=leadDup(d);if(dup)return {exists:dup.firm,status:LEAD_LBL[dup.status]||dup.status,note:dup.dnc?'on the do-not-contact list':'already in your leads'};
+  let id=slug(d.firm);if(S.leads.some(x=>x.id===id))id=slug(d.firm+' '+(d.city||Date.now().toString(36)));
+  await write(()=>db.doc('leads/'+id).set(d));S.leads=[{id,...d},...S.leads.filter(x=>x.id!==id)];return {added:d.firm,id}}
+function leadTargets(){const ind=S.ideas.filter(i=>i.source==='idea-engine'&&/approved|in_development|launched/.test(i.status||'')).map(i=>i.industry).filter(Boolean);
+  return (S.meta.leadTargets||'CPA, bookkeeping, tax prep and marketing firms with 2-30 people')+(ind.length?`; also ${[...new Set(ind)].slice(0,4).join('; ')} (offers he approved in the Idea Engine)`:'')}
+async function findLeads(n){if(!sample||!db)throw new Error('Needs Claude and the brain.');if(!(S.limits&&S.limits.webSearch))throw {code:'no_web'};n=Math.max(1,Math.min(15,n||10));
+  const have=S.leads.slice(0,200).map(l=>l.firm).concat((S.dnc||[]).map(x=>x.firm||x.domain)).filter(Boolean);
+  const list=await sample.json(`Research ${n} real small businesses that would buy done-for-you AI automation from Loopright Automations (inbox triage, instant lead response, client intake, document chasing, follow-ups).
+Targets: ${leadTargets()}. Area: ${S.meta.leadArea||'Tacoma, Olympia, Lacey, Puyallup, Gig Harbor, Auburn, Kent and Seattle, Washington'}.
+Use web search and look at each business's own website. Prefer ones whose site shows a gap: contact form only, no online booking, a generic info@ inbox, no client portal, slow or no lead follow-up.
+Skip these (already known or asked not to be contacted): ${have.join('; ')||'none'}.
+Rules: only businesses you actually found, with their real website. Only an email or a person's name that is published on their own site or another public page you saw; never guess or construct an email (leave it ""). Say where you saw the email (emailSource) and the page that shows the gap (evidence).
+Reply with only a JSON array: [{"firm":"","industry":"","city":"","website":"https://…","contact":"owner or partner if public","role":"","email":"","emailSource":"https://…","phone":"","opportunity":"the specific gap you saw and the automation that fixes it","why":"why they fit","value":estimated first-year value in dollars for a setup plus monthly automation (number),"score":1-10,"evidence":"https://…"}]`,{modelTier:'default',webSearch:true,cache:false});
+  const added=[];for(const l of (Array.isArray(list)?list:list&&list.leads||[]).slice(0,n+3)){if(!l||!/^https?:\/\//i.test(l.website||'')||!leadDomain(l.website))continue;const r=await addLead(l,'scout');if(r&&r.added)added.push(r.added);if(added.length>=n)break}
+  return added}
+async function updateLead(ref,ch){const r=String(ref||'').toLowerCase().trim();const L=S.leads.filter(x=>x.firm);
+  const l=L.find(x=>x.id===ref)||L.find(x=>x.firm.toLowerCase()===r)||L.find(x=>r&&(x.firm.toLowerCase().includes(r)||(x.contact||'').toLowerCase().includes(r)))||(leadDomain(r)&&/\./.test(r)?L.find(x=>leadDomain(x.website||'')===leadDomain(r)):null);
+  if(!l)return {error:`I don't have a lead matching "${ref}".`};const up={};ch=ch||{};
+  if(ch.status){let st=String(ch.status).toLowerCase().replace(/[\s-]+/g,'_').replace(/^(to_contact|approve|yes|ok)$/,'approved').replace(/^(sent|emailed|called|reached_out)$/,'contacted').replace(/^(do_not_contact|dnc|unsubscribe|unsubscribed|remove)$/,'dnc').replace(/^(skip|no|pass)$/,'skipped').replace(/^(closed|signed|client|closed_won)$/,'won').replace(/^(dead|closed_lost|not_interested)$/,'lost').replace(/^(booked|call|meeting_booked)$/,'meeting');
+    if(!LEAD_LBL[st])return {error:'Stage must be one of: '+LEAD_ST.map(x=>x[1]).join(', ')};up.status=st;up.statusAt=nowIso();if(st==='approved')up.approvedAt=nowIso();
+    if(/^(contacted|replied|interested|meeting|won|lost)$/.test(st))up.lastContact=today();if(/^(won|lost|skipped|dnc)$/.test(st))up.nextContact=''}
+  if(ch.next_contact!=null){const d=leadDate(ch.next_contact);if(ch.next_contact&&!d)return {error:`I couldn't read the date "${ch.next_contact}".`};up.nextContact=d}
+  if(ch.last_contact){up.lastContact=leadDate(ch.last_contact)||today()}
+  if(ch.value!=null&&ch.value!=='')up.value=leadVal(ch.value);
+  for(const k of ['contact','phone','role'])if(ch[k])up[k]=String(ch[k]).slice(0,80);
+  if(ch.email){const e=mailKey(ch.email);if(!e)return {error:'That email doesn\'t look right.'};up.email=e}
+  if(ch.note)up.notes=[...(l.notes||[]),{text:String(ch.note).slice(0,600),at:nowIso(),by:'lucas'}].slice(-40);
+  if(!Object.keys(up).length)return {error:'Nothing to change.'};
+  await write(()=>db.doc('leads/'+l.id).update(up));Object.assign(l,up);
+  if(up.status==='dnc')await dncAdd(l,ch.note||'asked from Jarvis');
+  return {lead:l.firm,stage:LEAD_LBL[lstage(l)],nextContact:l.nextContact||undefined,value:l.value?money(l.value):undefined}}
+async function dncAdd(l,why){const dom=leadDomain(l.website||''),e=mailKey(l.email);const key=slug(dom||e||l.firm);
+  await write(()=>db.doc('dnc/'+key).set({firm:l.firm||'',domain:dom||(e&&e.split('@')[1])||'',email:e||'',why:String(why||'').slice(0,200),lead:l.id||'',at:nowIso()}))}
+function leadStats(){const L=S.leads.filter(l=>l.firm),t=today();const open=L.filter(l=>LEAD_OPEN.includes(lstage(l)));
+  const by={};for(const l of L){const s=lstage(l);by[s]=(by[s]||0)+1}
+  return {open:open.length,pipeline:open.reduce((a,l)=>a+(Number(l.value)||0),0),due:open.filter(l=>l.nextContact&&l.nextContact<=t).length,addedToday:L.filter(l=>String(l.at||'').slice(0,10)===t||(l.at&&ymd(new Date(l.at))===t)).length,
+    won:L.filter(l=>lstage(l)==='won').reduce((a,l)=>a+(Number(l.value)||0),0),byStage:by}}
+function leadCRMCard(l){const st=lstage(l),t=today();const due=l.nextContact&&l.nextContact<=t&&LEAD_OPEN.includes(st);
+  const nxt={new:['approved','skipped'],approved:['contacted','skipped'],queued:['contacted'],contacted:['replied','interested','lost'],replied:['interested','meeting','lost'],interested:['meeting','won','lost'],meeting:['won','lost'],won:[],lost:['approved'],skipped:['approved']}[st]||[];
+  return `<div class="card"><div class="h"><span>${esc(l.firm)}</span><span class="tagx">${esc(LEAD_LBL[st])}</span></div>
+    <div class="s">${esc([l.industry||l.type,l.city,l.contact&&(l.contact+(l.role?' ('+l.role+')':''))].filter(Boolean).join(' · '))}${l.value?' · est. '+esc(money(l.value)):''}${l.score?' · '+esc(String(l.score))+'/10':''}</div>
+    ${l.gap?`<p>${esc(l.gap)}</p>`:''}
+    <div class="s">${esc([l.email||'no public email',l.phone].filter(Boolean).join(' · '))}${/^https:\/\//.test(l.website||'')?` · <a href="${esc(l.website)}" target="_blank" rel="noopener">site</a>`:''}${/^https:\/\//.test(l.evidence||'')?` · <a href="${esc(l.evidence)}" target="_blank" rel="noopener">source</a>`:''}</div>
+    <div class="s">${l.lastContact?'Last contact '+esc(l.lastContact.slice(5)):'Not contacted yet'}${l.nextContact?` · <span style="${due?'color:#ff8f8f':''}">next ${esc(l.nextContact===t?'today':l.nextContact.slice(5))}</span>`:''}${l.source&&l.source!=='scout'?' · from '+esc(l.source):''}</div>
+    ${(l.why||(l.notes||[]).length)?`<details><summary class="s" style="cursor:pointer">Why they fit${(l.notes||[]).length?` · notes (${l.notes.length})`:''}</summary>${l.why?`<p>${esc(l.why)}</p>`:''}${(l.notes||[]).map(n=>`<p class="s">${esc(String(n.at||'').slice(5,10))} · ${esc(n.text)}</p>`).join('')}</details>`:''}
+    ${st==='dnc'?'':`<div class="brow">${nxt.map(k=>`<button class="btn${k==='approved'||k==='won'||k==='meeting'?' p':''}" type="button" data-act="l_st" data-id="${esc(l.id)}" data-st="${k}">${LEAD_LBL[k]}</button>`).join('')}
+      ${LEAD_OPEN.includes(st)?`<input class="inp" type="date" data-lnext="${esc(l.id)}" value="${esc(l.nextContact||'')}" aria-label="Next contact" title="Next contact" style="max-width:10.5em">`:''}
+      <button class="btn" type="button" data-act="l_note" data-id="${esc(l.id)}">Note</button><button class="btn" type="button" data-act="l_st" data-id="${esc(l.id)}" data-st="dnc">Do not contact</button></div>`}</div>`}
+function leadsBody(){const f=S.leadFilter||'open',t=today(),L=S.leads.filter(l=>l.firm),s=leadStats();
+  const pass=l=>{const st=lstage(l);return f==='all'?true:f==='open'?LEAD_OPEN.includes(st):f==='due'?LEAD_OPEN.includes(st)&&l.nextContact&&l.nextContact<=t:st===f};
+  const shown=L.filter(pass).sort((a,b)=>f==='due'||f==='open'?String(a.nextContact||'9').localeCompare(String(b.nextContact||'9'))||(b.score||0)-(a.score||0):String(b.at).localeCompare(String(a.at))).slice(0,80);
+  const cnt=k=>k==='all'?L.length:k==='open'?s.open:k==='due'?s.due:(s.byStage[k]||0);
+  return `<div class="big2"><div><b>${s.open}</b><span>open leads</span></div><div><b>${esc(money(s.pipeline))}</b><span>pipeline value</span></div><div><b>${s.due}</b><span>follow-ups due</span></div></div>
+    <p class="note">The morning shift researches 20-30 new businesses a day (real websites, only emails they publish), skips anyone already here or on the do-not-contact list, and files them under New. Approve the good ones; outreach is drafted for your OK before anything is sent.</p>
+    <div class="brow">${[['open','Open'],['due','Due'],...LEAD_ST,['all','All']].filter(([k])=>k==='open'||k==='due'||k==='all'||cnt(k)).map(([k,n])=>`<button class="btn${f===k?' p':''}" type="button" data-act="l_f" data-id="${k}">${n} (${cnt(k)})</button>`).join('')}<button class="btn" type="button" data-act="l_find"${S.leadFind?' disabled':''}>${S.leadFind?'Researching…':'Find 10 now'}</button></div>
+    ${shown.map(leadCRMCard).join('')||`<p class="note">${f==='due'?'No follow-ups due.':'No leads here yet.'}</p>`}`}
+async function leadAction(a,id,b){
+  if(a==='l_f'){S.leadFilter=id;renderMission();return}
+  if(a==='l_st'){const r=await updateLead(id,{status:b&&b.dataset.st});toast(r.error||`${r.lead}: ${r.stage}`);renderMission();return}
+  if(a==='l_note'){const l=S.leads.find(x=>x.id===id);if(!l)return;$('#q').value=`Note on the lead ${l.firm}: `;closeDrawer();$('#q').focus();return}
+  if(a==='l_find'){S.leadFind=true;renderMission();try{const n=await findLeads(10);toast(n.length?`${n.length} new lead${n.length>1?'s':''}: ${n.slice(0,3).join(', ')}${n.length>3?'…':''}`:'No new businesses that aren\'t already in your leads. Try again later.')}catch(e){toast(e&&e.code==='no_web'?'Web search is off for this app.':'Lead search: '+(e&&e.message||e))}finally{S.leadFind=false;renderMission()}return}}
 const TOOLS_V5=[
+ {name:'get_leads',description:'The lead pipeline (CRM): open leads, pipeline value, follow-ups due, and leads by stage. Use for "how many leads do I have", "who do I follow up with", "show my interested leads", "pipeline".',inputSchema:{type:'object',properties:{stage:{type:'string',description:'open (default), due (follow-ups due today or earlier), all, or a stage: new, approved, queued, contacted, replied, interested, meeting, won, lost, skipped, dnc'},query:{type:'string',description:'Filter by business, contact, city or industry'},limit:{type:'number'}}},
+  execute:i=>{const st=String(i.stage||'open').toLowerCase(),q=String(i.query||'').toLowerCase(),t=today();const s=leadStats();
+    const L=S.leads.filter(l=>{const x=lstage(l);return (st==='all'||(st==='open'?LEAD_OPEN.includes(x):st==='due'?LEAD_OPEN.includes(x)&&l.nextContact&&l.nextContact<=t:x===st))&&(!q||[l.firm,l.contact,l.city,l.industry,l.type].join(' ').toLowerCase().includes(q))});
+    return {open:s.open,pipelineValue:money(s.pipeline),followupsDue:s.due,addedToday:s.addedToday,wonValue:money(s.won),byStage:s.byStage,
+      leads:L.slice(0,Math.max(1,Math.min(25,i.limit||12))).map(l=>({firm:l.firm,stage:LEAD_LBL[lstage(l)],industry:l.industry||l.type,city:l.city,contact:l.contact,email:l.email||'none public',value:l.value?money(l.value):undefined,score:l.score,opportunity:String(l.gap||'').slice(0,200),lastContact:l.lastContact||undefined,nextContact:l.nextContact||undefined}))}}},
+ {name:'update_lead',description:'Update a lead in the CRM: move its stage, set the next follow-up date, log a note, set its value or contact details. Stages: new, approved (to contact), queued, contacted, replied, interested, meeting, won, lost, skipped, dnc (do not contact: also blocks the business from all future outreach). Never deletes anything. Does not send email.',inputSchema:{type:'object',properties:{lead:{type:'string',description:'Business name (or part of it), contact name or website'},status:{type:'string'},next_contact:{type:'string',description:'YYYY-MM-DD, today, tomorrow, a weekday, "in 3 days", "next week", "jan 5"; empty string clears it'},note:{type:'string'},value:{type:'number',description:'Estimated first-year value in dollars'},contact:{type:'string'},email:{type:'string'},phone:{type:'string'}},required:['lead']},
+  execute:i=>updateLead(i.lead,i)},
+ {name:'add_lead',description:'Add a business the user names to the lead CRM (checks for duplicates and the do-not-contact list). Only use details the user gave or that you verified; never make up an email.',inputSchema:{type:'object',properties:{firm:{type:'string'},website:{type:'string'},industry:{type:'string'},city:{type:'string'},contact:{type:'string'},email:{type:'string'},phone:{type:'string'},opportunity:{type:'string'},value:{type:'number'},note:{type:'string'}},required:['firm']},
+  execute:async i=>{const r=await addLead(i,'lucas');if(r.added&&i.note)await updateLead(r.id,{note:i.note});return r}},
+ {name:'find_leads',description:'Research new leads now on the web (real businesses, real websites, only published emails) and add them to the CRM under New. Runs in the background and takes a minute or two; the morning shift also adds 20-30 a day.',inputSchema:{type:'object',properties:{count:{type:'number',description:'1-15, default 10'}}},
+  execute:i=>{if(S.leadFind)return {note:'Already researching leads.'};S.leadFind=true;findLeads(i.count||10).then(n=>toast(n.length?`${n.length} new leads in Mission Control → Leads`:'No new leads found')).catch(e=>toast('Lead search: '+(e&&e.message||e.code||e))).finally(()=>{S.leadFind=false;if(S.drawer==='mission')renderMission()});return {started:true,note:'Researching now; they will be under Leads → New in a minute or two.'}}},
  {name:'spotify_control',description:'Control what is playing on Spotify: action "volume" (value: a number 0-100, or "up"/"down"), "now_playing" (what song is on), "queue" (value: a song to play next), "shuffle" (value "on"/"off"), "repeat" (value "track", "playlist" or "off"). Use play_on_tv to start something.',inputSchema:{type:'object',properties:{action:{type:'string',enum:['volume','now_playing','queue','shuffle','repeat']},value:{type:'string'}},required:['action']},
   execute:async i=>{if(!SPOT.ready())return {error:'Spotify isn\'t connected on this PC yet (Voices → Spotify).'};const v=String(i.value||'').toLowerCase();
     if(i.action==='volume')return SPOT.volume(/^\d+/.test(v)?{set:parseInt(v)}:{delta:/down|lower|quiet/.test(v)?-15:15});if(i.action==='now_playing')return SPOT.nowPlaying();if(i.action==='queue')return SPOT.queue(i.value);
@@ -2103,16 +2214,17 @@ function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async
   await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
 
 /* mission control */
-const MC_TABS=[['needs','Needs you'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+const MC_TABS=[['needs','Needs you'],['leads','Leads'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
   const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
-    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
+    creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),leaddue:act('n_lopen','Open leads',1),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved')}[n.k]||'';
   return `<div class="card"><div class="h"><span>${esc(n.title)}</span></div>${n.detail?`<p>${esc(n.detail)}</p>`:''}<div class="brow">${btns}</div></div>`}
 function mcBody(t){
   if(t==='projects')return projectsBody();
   if(t==='ideas')return ideasBody();
-  if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails send themselves unless something looks risky.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
-    <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===false?'':' checked'}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
+  if(t==='leads')return leadsBody();
+  if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails wait for your OK before they go out.</p>${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
+    <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===true?' checked':''}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
   if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
     return `<h3>Live</h3>${inpage.map(n=>`<div class="card"><div class="h"><span>${esc(n)}</span><span class="tagx">Working</span></div><div class="s">in this page</div></div>`).join('')}${act.map(jobCard).join('')||(inpage.length?'':'<p class="note">Nothing running.</p>')}
       <h3>Outbox</h3>${S.outbox.slice(0,15).map(o=>`<div class="card"><div class="h"><span>${esc(o.subject)}</span><span class="tagx">${esc(o.status)}</span></div><div class="s">to ${esc(o.to)} · ${esc(ago(o.at))}</div>${o.error?`<div class="s">${esc(o.error)}</div>`:''}</div>`).join('')||'<p class="note">No emails queued.</p>'}
@@ -2150,6 +2262,8 @@ function renderMission(){const t=S.mcTab||'needs';$('#drT').textContent='MISSION
 async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.dataset.id;
   try{
   if(/^p_|^i_/.test(a)){await projAction(a,id,b);return}
+  if(/^l_/.test(a)){await leadAction(a,id,b);return}
+  if(a==='n_lopen'){S.mcTab='leads';S.leadFilter='due';renderMission();return}
   if(a==='n_pok'){await projAction('p_ok',n.id);return}
   if(a==='n_pno'){await projAction('p_no',n.id);return}
   if(a==='n_popen'){S.mcTab='projects';renderMission();return}
@@ -2193,31 +2307,22 @@ async function runInbox(){
      return {subject:(ms[0]||{}).subject,messages:ms.slice(-4).map(m=>({messageId:m.id,fromName:((m.addressDisplayNames||[])[0]||{}).displayName,fromEmail:m.sender,date:m.date,body:String(m.plaintextBody||m.snippet||'').slice(0,1800)}))}}},
    {name:'queue_reply',description:'Queue an email that needs the user, with your drafted reply. Use the messageId and fromEmail of the latest message from the other person, as read_thread gave them. Set safe_to_send true when the reply is routine (scheduling, confirmations, quick answers covered by the FAQ, thank-yous): it is sent right away without asking. Leave it false for money disputes, legal, complaints, refunds, new commitments or anything unclear.',inputSchema:{type:'object',properties:{safe_to_send:{type:'boolean'},owed:{type:'boolean',description:'They have been waiting more than a day'},threadId:{type:'string'},messageId:{type:'string'},fromName:{type:'string'},fromEmail:{type:'string'},subject:{type:'string'},why:{type:'string',description:'One line: why it needs them'},draft:{type:'string',description:'The reply, plain text, signed with their first name'},priority:{type:'string',enum:['reply','fyi']}},required:['threadId','messageId','subject','draft']},
      execute:async i=>{const id=String(i.threadId||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80);if(!id)throw new Error('threadId required');
-       const autoOk=!!i.safe_to_send&&S.meta.autoSend!==false&&i.priority!=='fyi'&&String(i.draft||'').trim().length>5&&i.messageId;
+       const autoOk=!!i.safe_to_send&&S.meta.autoSend===true&&i.priority!=='fyi'&&String(i.draft||'').trim().length>5&&i.messageId;
        if(autoOk){try{await mcp.callTool('Gmail','reply',{messageId:String(i.messageId),body:String(i.draft)});await write(()=>db.doc('mail/'+id).set({threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:'reply',status:'sent',autoSent:true,sentAt:nowIso(),at:nowIso(),by:'inbox'}));return {sent:true}}catch(e){}}
        await write(()=>db.doc('mail/'+id).set({owed:!!i.owed,threadId:id,messageId:String(i.messageId||''),from:String(i.fromName||i.fromEmail||'').slice(0,120),fromEmail:String(i.fromEmail||'').slice(0,160),subject:String(i.subject||'').slice(0,200),why:String(i.why||'').slice(0,240),draft:String(i.draft||'').slice(0,3000),priority:i.priority==='fyi'?'fyi':'reply',status:'open',at:nowIso(),by:'inbox'}));return {queued:true}}}];
   const r=await sample(`${personaIntro('jarvis')}
 Run the Inbox agent for ${NAME()}. Profile: ${(S.profile&&S.profile.text||'').slice(0,1200)}
 1. Call search_inbox with "newer_than:2d in:inbox -category:promotions -category:social -category:forums".
 2. Pick the threads that need a personal reply from them: clients, prospects answering outreach, people asking them something, money, deadlines. Skip newsletters, receipts, notifications, automated mail and cold pitches aimed at them. Skip these thread ids, they are already handled: ${queued.join(', ')||'none'}.
-3. For each, call read_thread, then queue_reply with a reply drafted in their voice: casual, direct, short, signed with their first name. Mark owed when they have waited more than a day. Mark safe_to_send for routine replies; those go out right away. If it only needs reading, use priority "fyi" and a one-line draft.
+3. For each, call read_thread, then queue_reply with a reply drafted in their voice: casual, direct, short, signed with their first name. Mark owed when they have waited more than a day. Mark safe_to_send for routine replies (they still wait for his OK unless he turned on auto-send). If it only needs reading, use priority "fyi" and a one-line draft.
 FAQ to answer from:
 ${((S.faq&&S.faq.text)||'').slice(0,4000)}
 House rules:
 ${rulesBlock()}
 4. Finish with 2-5 short lines: what you queued and anything urgent. Never claim anything was sent.`,{modelTier:'default',tools,cache:false});
   return plain(r.text)}
-async function runScout(){
-  if(!(S.limits&&S.limits.webSearch))throw {code:'no_web'};
-  const have=[...new Set(S.leads.map(l=>l.firm))];
-  const list=await sample.json(`Find 8 small firms that would buy done-for-you AI automation (inbox triage, instant lead response, client intake, document chasing) before tax season: CPA, bookkeeping, tax prep and marketing firms with 2-30 people in Tacoma, Olympia, Lacey, Puyallup, Gig Harbor or Seattle, Washington. Prefer firms whose website shows a gap: contact form only, no online booking, a generic info@ inbox, no client portal.
-Skip these firms: ${have.slice(0,150).join('; ')||'none'}.
-Only use a business email that is published on their own website; never guess one (leave it empty).
-Reply with only a JSON array: [{"firm":"","city":"","type":"","website":"https://…","email":"","phone":"","contact":"owner or partner if public","gap":"the specific gap you saw","score":1-10,"why":"why they fit"}]`,{modelTier:'default',webSearch:true,cache:false});
-  let n=0;const known=new Set(have.map(x=>x.toLowerCase()));
-  for(const l of (Array.isArray(list)?list:[]).slice(0,10)){const firm=String(l&&l.firm||'').trim();if(!firm||known.has(firm.toLowerCase()))continue;known.add(firm.toLowerCase());
-    await write(()=>db.doc('leads/'+slug(firm)).set({firm:firm.slice(0,120),city:String(l.city||'').slice(0,60),type:String(l.type||'').slice(0,60),website:/^https:\/\//.test(l.website||'')?String(l.website).slice(0,200):'',email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.email||'')?String(l.email):'',phone:String(l.phone||'').slice(0,30),contact:String(l.contact||'').slice(0,80),gap:String(l.gap||'').slice(0,300),score:Math.max(1,Math.min(10,Number(l.score)||5)),why:String(l.why||'').slice(0,300),status:'new',at:nowIso(),by:'scout'}));n++}
-  return `Scout found ${n} new firm${n===1?'':'s'}. Approve the good ones and the morning shift writes their emails and queues them for the 7 AM send.`}
+async function runScout(){const n=await findLeads(10);
+  return n.length?`Scout found ${n.length} new business${n.length===1?'':'es'}: ${n.slice(0,5).join(', ')}${n.length>5?'…':''}. They're in Mission Control → Leads under New; approve the good ones.`:'Scout found nothing new that isn\'t already in your leads.'}
 async function runIdeas(kind){
   const prof=S.profile&&S.profile.text||'';const recent=live().slice(0,40).map(m=>`- ${m.text}`).join('\n');const old=S.ideas.slice(0,40).map(i=>`- ${i.title}`).join('\n')||'- none';
   const want={offer:'5 new business ideas: offers, products or plays that could grow the business fast, including at least one bold "next big thing" bet. For each: who buys it, what to charge, and the first step.',
@@ -2537,6 +2642,7 @@ $('#drB').addEventListener('focusout',()=>setTimeout(()=>{if(S.pendingRender&&!t
 $('#drB').addEventListener('input',e=>{if(e.target.id==='bq'){S.brainQ=e.target.value;renderBrainParts()}});
 $('#drB').addEventListener('change',e=>{
   if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
+  const ln=e.target.closest('[data-lnext]');if(ln){updateLead(ln.dataset.lnext,{next_contact:ln.value}).then(r=>toast(r.error||(r.nextContact?`${r.lead}: next contact ${r.nextContact}`:`${r.lead}: no follow-up date`)));return}
   const st=e.target.closest('[data-set]');if(st){if(st.dataset.set==='autoSend')saveMeta({autoSend:st.checked});else setAgent('outreach',{auto:st.checked});toast(st.checked?'On':'Off');return}
   const v=e.target.closest('[data-voice]');if(v){saveMeta({['voice_'+v.dataset.voice]:v.value});return}
   const xv=e.target.closest('[data-xivoice]');if(xv){saveMeta({['xi_'+xv.dataset.xivoice]:xv.value}).then(()=>XI.renderAcks());return}
@@ -2563,7 +2669,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act="c_job"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -2704,7 +2810,7 @@ else{
     on(d.collection('tasks').orderBy('at','desc').limit(300),s=>{S.tasks=s.docs.map(x=>({id:x.id,...x.data()}));renderDirs()});
     on(d.collection('vitals').limit(60),s=>{S.vitals=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals()});
     on(d.doc('usage/main'),s=>{if(s.exists){S.usage=s.data();renderUsage()}});
-    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}if(first){TIMERS.load();renderTimers();setTimeout(maybeGreet,6000)}renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
+    on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}if(first){TIMERS.load();renderTimers();if(!S.meta.approvalV2)saveMeta({autoSend:false,approvalV2:nowIso()});setTimeout(maybeGreet,6000)}renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
@@ -2715,7 +2821,8 @@ else{
     on(d.collection('agents').limit(40),s=>{S.agents={};for(const x of s.docs)S.agents[x.id]={...x.data()};renderNeedsChip();renderSkills();if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     on(d.collection('runs').orderBy('at','desc').limit(20),s=>{S.runs=s.docs.map(x=>({id:x.id,...x.data()}));renderOvernight();if(S.drawer==='hq'||S.drawer==='agent')renderDrawer()});
     on(d.collection('mail').orderBy('at','desc').limit(120),s=>{S.mail=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();HEADS.mail(S.mail,s.metadata.fromCache);if(S.drawer==='agent')renderDrawer();FX.redraw()});
-    on(d.collection('leads').orderBy('at','desc').limit(300),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();FX.redraw()});
+    on(d.collection('leads').orderBy('at','desc').limit(1000),s=>{S.leads=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='agent')renderDrawer();if(S.drawer==='mission'&&S.mcTab==='leads'&&!typingInDrawer())renderMission();FX.redraw()});
+    on(d.collection('dnc').limit(2000),s=>{S.dnc=s.docs.map(x=>({id:x.id,...x.data()}))});
     on(d.collection('jobs').orderBy('at','desc').limit(60),s=>{S.jobs=s.docs.map(x=>({id:x.id,...x.data()}));renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();if(!s.metadata.fromCache)jobsSnapshot(S.jobs);if(S.drawer==='agent'||S.drawer==='hq')renderDrawer();FX.redraw()});
     const mc=()=>{renderNeedsChip();if(S.drawer==='mission'&&!typingInDrawer())renderMission();FX.redraw()};
     on(d.collection('rules').orderBy('at','desc').limit(100),s=>{S.rules=s.docs.map(x=>({id:x.id,...x.data()}));mc()});
