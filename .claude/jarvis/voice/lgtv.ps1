@@ -7,7 +7,7 @@
 #   off <ip> <key>                    turn the TV off
 #   toast <ip> <key> <base64 text>    show a message on the TV
 # The registration message is the one LG's own remote app uses, as published in aiowebostv (Apache-2.0).
-param([string]$cmd, [string]$a1, [string]$a2, [string]$a3, [string]$a4)
+param([string]$cmd, [string]$a1, [string]$a2, [string]$a3, [string]$a4, [string]$a5)
 $ErrorActionPreference = 'Stop'
 if ($a3 -eq 'none') { $a3 = '' }; if ($a4 -eq 'none') { $a4 = '' }
 Add-Type -TypeDefinition @'
@@ -197,7 +197,10 @@ try {
         if (-not $app) { $app = $apps | Where-Object { "$($_.title)".ToLower().Contains($want) -or "$($_.id)".ToLower().Contains($want) } | Select-Object -First 1 }
         if (-not $app) { Fail "no app called $a4 on the TV" }
         Step "opening $($app.title)"
-        $r = Request $tv 'system.launcher/launch' @{ id = $app.id }
+        # $a5: a YouTube video id to start (YouTube app only)
+        $launch = @{ id = $app.id }
+        if ($a5 -and $a5 -match '^[A-Za-z0-9_-]{11}$') { $launch.contentId = $a5; $launch.params = @{ contentTarget = "https://www.youtube.com/tv?v=$a5" } }
+        $r = Request $tv 'system.launcher/launch' $launch
         if (-not $r -or $r.type -eq 'error') { Fail "the TV wouldn't open $($app.title)" }
         $launched = $app.title
       }
