@@ -1,0 +1,7 @@
+# Jarvis on-device voice: third-party libraries and models, rebuilt by .claude/jarvis/voice/fetch-models.sh
+.claude/jarvis/models/
+.claude/jarvis/voice/transformers.min.js
+.claude/jarvis/voice/ort-wasm-simd-threaded.jsep.mjs
+.claude/jarvis/voice/ort-wasm-simd-threaded.jsep.wasm
+.claude/jarvis/voice/phonemizer.js
+.claude/jarvis/_test/

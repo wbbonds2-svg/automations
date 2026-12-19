@@ -1,0 +1,3 @@
+{const _e37=desktop.childProcess.exec;desktop.childProcess.exec=async(c,o)=>{if(/api\.search\.brave\.com/.test(c)){(window.__brave=window.__brave||[]).push(c);const out=c.match(/-o "([^"]+)"/)[1];
+  const q=decodeURIComponent((c.match(/--data-urlencode "q=([^"]*)"/)||[])[1]||'');const results=[{title:'Pricing for automation agencies',url:'https://brave-result.example/pricing',description:'Agencies charge $500-$2,000 setup.'},{title:'Real video',url:'https://www.youtube.com/watch?v=REALREAL123',description:'Cold calling'},{title:'Real CPA Co',url:'https://realcpa.example/',description:'CPA firm in Tacoma'}];
+  await desktop.fs.writeFile(out,JSON.stringify({web:{results}}));return {code:0,stdout:'200',stderr:''}}return _e37(c,o)}}
