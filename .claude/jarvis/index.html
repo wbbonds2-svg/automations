@@ -358,7 +358,7 @@ const plain=s=>String(s||'').replace(/\*\*|__/g,'').replace(/^#{1,6}\s*/gm,'').r
 const ago=iso=>{if(!iso)return '';const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'just now':m<60?`${m}m ago`:m<1440?`${Math.round(m/60)}h ago`:`${Math.round(m/1440)}d ago`};
 const kfmt=n=>{n=Number(n)||0;const a=Math.abs(n);return a>=1e6?(n/1e6).toFixed(a>=1e7?0:1)+'M':a>=1e4?Math.round(n/1e3)+'K':a>=1e3?(n/1e3).toFixed(1)+'K':String(Math.round(n*10)/10)};
 const textOf=h=>{try{return new DOMParser().parseFromString(String(h||''),'text/html').body.textContent||''}catch(e){return String(h||'')}};
-const KINDS=['profile','goal','project','business','person','preference','decision','idea','fact','routine'];
+const KINDS=['profile','goal','project','business','person','preference','decision','idea','fact','routine','pricing','lesson'];
 const STOP=new Set('the a an and or but if then of to in on at for with from by is are was were be been it this that these those i me my you your we our he she they them his her its as not no do does did have has had will would can could should just about into over than so very what when where who how which also get got want need like make more some any all one out up there here them their what\'s it\'s im i\'m dont don\'t'.split(' '));
 const toks=s=>(String(s||'').toLowerCase().match(/[a-z0-9$%][a-z0-9$%'.-]*[a-z0-9%]/g)||[]).filter(w=>w.length>2&&!STOP.has(w));
 let toastT=0;
@@ -2104,6 +2104,7 @@ async function generateIdeas(n){if(!sample||!db)throw new Error('Needs Claude an
 It is ${nowLine()} Pacific time. Use web search to ground each idea in something real and current: an industry drowning in repetitive admin, an expensive manual process, a new AI capability or tool released recently, an underserved niche, or a gap competitors handle badly.
 Produce ${n} NEW automation business ideas that could become a flagship offer with monthly recurring revenue. Not generic ("AI chatbot for businesses" is useless): each names a specific industry, a specific painful process, and a concrete workflow.
 Founder profile:\n${prof||'(none)'}\nOffers he has approved or launched: ${offers}
+What he has decided and learned:\n${bizMemory(10)||'- nothing yet'}
 Already in his idea list (do NOT repeat or lightly reword any of these, including rejected ones):\n${past||'- none'}
 Reply with only JSON: an array of ${n} objects with exactly these keys:
 {"title": short memorable name, "industry": target industry, "problem": the exact problem in 1-2 sentences with numbers if known, "how": how the automation works step by step in 2-4 sentences, "tools": array of tools/APIs/integrations, "whyPay": why a business would pay, "setupFee": e.g. "$1,500-2,500", "mrr": e.g. "$300-500/mo", "difficulty": "easy"|"medium"|"hard" with a few words why, "sell": how to sell it (who to target, the hook, the channel), "whyNow": why this opportunity is interesting now, citing what you found}`,{webSearch:true,modelTier:'complex',cache:false});
@@ -2119,6 +2120,7 @@ async function setIdeaStatus(ref,status){const st=String(status||'').toLowerCase
   const r=String(ref||'').toLowerCase().trim();const L=engIdeas();const i=L.find(x=>x.id===ref)||L.find(x=>x.title.toLowerCase()===r)||L.find(x=>r&&x.title.toLowerCase().includes(r))||(/^(newest|latest|first|1)$/.test(r)?L[0]:/^(second|2)$/.test(r)?L[1]:/^(third|3)$/.test(r)?L[2]:null);
   if(!i)return {error:`I don't have an idea matching "${ref}".`};
   await write(()=>db.doc('ideas/'+i.id).update({status:st,statusAt:nowIso()}));
+  if(/^(approved|rejected|launched)$/.test(st))noteBiz(`${st==='approved'?'Approved':st==='launched'?'Launched':'Rejected'} the offer idea "${i.title}"${i.industry?' ('+i.industry+')':''}${i.setupFee||i.mrr?', priced '+[i.setupFee&&'setup '+i.setupFee,i.mrr].filter(Boolean).join(' + '):''} on ${today()}.`,'decision');
   if(st==='approved'&&!i.package)buildIdeaPackage(i.id).catch(e=>console.warn('package',e));
   return {idea:i.title,status:IDEA_LBL[st],package:st==='approved'&&!i.package?'building the business plan, architecture, pitch, landing page and pricing now':undefined}}
 // an approved idea becomes a full launch package
@@ -2222,6 +2224,8 @@ async function updateLead(ref,ch){const r=String(ref||'').toLowerCase().trim();c
   if(ch.note)up.notes=[...(l.notes||[]),{text:String(ch.note).slice(0,600),at:nowIso(),by:'lucas'}].slice(-40);
   if(!Object.keys(up).length)return {error:'Nothing to change.'};
   await write(()=>db.doc('leads/'+l.id).update(up));Object.assign(l,up);
+  if(up.status==='won')noteBiz(`Won ${l.firm}${l.industry?' ('+l.industry+')':''}${l.value?', worth about '+money(l.value):''} on ${today()}.`,'business');
+  if(up.status==='lost')noteBiz(`Lost ${l.firm}${l.industry?' ('+l.industry+')':''} on ${today()}${ch.note?': '+String(ch.note).slice(0,200):''}.`,'lesson');
   if(up.status==='dnc')await dncAdd(l,ch.note||'asked from Jarvis');
   return {lead:l.firm,stage:LEAD_LBL[lstage(l)],nextContact:l.nextContact||undefined,value:l.value?money(l.value):undefined}}
 async function dncAdd(l,why){const dom=leadDomain(l.website||''),e=mailKey(l.email);const key=slug(dom||e||l.firm);
@@ -2285,7 +2289,7 @@ async function draftOutreach(kind,n){if(!sample||!db)throw new Error('Needs Clau
   const items=pool.map(l=>{const prev=outFor(l.id).filter(o=>o.status==='sent')[0];return {id:l.id,firm:l.firm,contact:l.contact||'',city:l.city||'',industry:l.industry||l.type||'',gap:l.gap||'',why:l.why||'',step:kind==='cold'?1:outFor(l.id).filter(o=>o.status==='sent'&&isOutreach(o)).length+1,lastSubject:prev?prev.subject:'',lastSent:prev?String(prev.sentAt||prev.at).slice(0,10):''}});
   const j=await sample.json(`Write ${kind==='cold'?'first cold emails':'follow-up emails'} from ${NAME()}, founder of Loopright Automations (done-for-you AI automation for small businesses, Lake Tapps WA), to these businesses.
 ${kind==='cold'?'Each email: subject under 6 words, no clickbait; body under 90 words; start with one specific observation from their "gap" (what we actually saw on their site), say in one line what an automation would do about it, ask for a free 45-minute automation audit; casual, direct, human, no hype, no "I hope this finds you well". Greet the contact by first name if given, else "Hi there".':'Each email: a short follow-up (under 60 words) on the earlier email (lastSubject, sent lastSent): one new angle or a quick example result, then an easy yes/no question. Step 3 is the last: say so politely ("last note from me"). Subject: "Re: " plus the earlier subject.'}
-Sign off with just "${NAME().split(' ')[0]}". No footer, no unsubscribe line (added automatically). Never invent facts about them beyond the data given.
+What he has decided and learned (follow it):\n${bizMemory(8)||'- nothing yet'}\nSign off with just "${NAME().split(' ')[0]}". No footer, no unsubscribe line (added automatically). Never invent facts about them beyond the data given.
 Businesses: ${JSON.stringify(items)}
 Reply with only a JSON array: [{"id":"<the id>","subject":"","body":""}]`,{modelTier:'default',cache:false});
   const out=[];for(const x of (Array.isArray(j)?j:j&&j.emails||[])){const l=pool.find(p=>p.id===x.id);if(!l||!x.subject||!x.body)continue;const it=items.find(i=>i.id===l.id);
@@ -2392,11 +2396,11 @@ function bizStatus(){const mo=moneySummary(),bm=bizMonth(),g=S.meta.goals&&S.met
     outreach:{sentThisWeek:os.sent7,sent30:os.sent30,replyRate:os.replyRate+'%',meetings:os.meetings,waitingForApproval:os.waiting,bounced:os.bounced,doNotContact:os.unsub},
     clients:S.clients.map(c=>({name:c.name,stage:c.stage||'active',nextCheckIn:c.nextCheck||undefined,opportunities:(c.opportunities||[]).filter(o=>/idea|proposed/.test(o.status)).length,mrr:Number(c.mrr)||0,site:c.siteStatus||'unchecked',openRequests:(c.requests||[]).filter(r=>!/done|dismissed/.test(r.status)).length,owes:c.owes||0})),
     ideas:{new:S.ideas.filter(i=>i.source==='idea-engine'&&i.status==='new').length,approved:S.ideas.filter(i=>i.source==='idea-engine'&&/approved|in_development/.test(i.status||'')).length,launched:S.ideas.filter(i=>i.status==='launched').length},
-    today:bizToday(),focus:focusList()}}
+    today:bizToday(),focus:focusList(),memory:bizMemory(12).split('\n').filter(Boolean)}}
 async function setGoals(i){const g={month:monthKey(),setAt:nowIso()};for(const k of ['revenue','mrr','clients']){const v=leadVal(i[k]);if(v)g[k]=v}
-  if(Object.keys(g).length<3)return {error:'Give at least one goal: revenue, mrr (monthly recurring) or clients.'};const old=S.meta.goals&&S.meta.goals.month===g.month?S.meta.goals:{};await saveMeta({goals:{...old,...g}});return {goals:{...old,...g}}}
+  if(Object.keys(g).length<3)return {error:'Give at least one goal: revenue, mrr (monthly recurring) or clients.'};const old=S.meta.goals&&S.meta.goals.month===g.month?S.meta.goals:{};await saveMeta({goals:{...old,...g}});noteBiz(`Goals for ${g.month}: ${[g.revenue&&money(g.revenue)+' revenue',g.mrr&&money(g.mrr)+' a month recurring',g.clients&&g.clients+' new clients'].filter(Boolean).join(', ')}.`,'goal');return {goals:{...old,...g}}}
 async function setClientMrr(name,mrr){const q=String(name||'').toLowerCase().trim();const c=S.clients.find(x=>x.name.toLowerCase()===q)||S.clients.find(x=>q&&x.name.toLowerCase().includes(q));
-  if(!c)return {error:`No client called "${name}".`};const v=Number(mrr)||0;await write(()=>db.doc('clients/'+c.id).update({mrr:v,mrrAt:nowIso()}));c.mrr=v;return {client:c.name,mrr:money(v),totalMrr:money(mrrNow())}}
+  if(!c)return {error:`No client called "${name}".`};const v=Number(mrr)||0;await write(()=>db.doc('clients/'+c.id).update({mrr:v,mrrAt:nowIso()}));c.mrr=v;noteBiz(`${c.name} pays ${money(v)} a month (since ${today()}).`,'pricing');return {client:c.name,mrr:money(v),totalMrr:money(mrrNow())}}
 function goalsCard(){const g=S.meta.goals&&S.meta.goals.month===monthKey()?S.meta.goals:{},mo=moneySummary(),bm=bizMonth();
   const row=(k,label,have,fmt)=>{const l=goalLine(k,have,Number(g[k])||0,bm.frac);return l?`<div class="ev"><span style="color:${l.onPace?'var(--acc)':'#ff8f8f'}">${l.pct}%</span><span><b>${label}</b> ${fmt(have)} of ${fmt(l.goal)}${l.onPace?' · on pace':` · ${fmt(l.paceGap)} behind pace`}</span></div>`:''};
   return `<h3>This month's goals</h3>${row('revenue','Revenue',mo.revenue,money)}${row('mrr','Monthly recurring',mrrNow(),money)}${row('clients','New clients',newClients(),String)}
@@ -2417,7 +2421,7 @@ async function addClient(i){if(!db)throw new Error('The brain isn\'t connected.'
   const web=String(i.website||(l&&l.website)||'');const d={name,contact:String(i.contact||(l&&l.contact)||'').slice(0,80),email:mailKey(i.email||(l&&l.email)),phone:String(i.phone||(l&&l.phone)||'').slice(0,30),
     industry:String(i.industry||(l&&(l.industry||l.type))||'').slice(0,60),domain:leadDomain(web)||'',stage:'onboarding',since:today(),mrr:Number(i.mrr)||0,checkEvery:30,nextCheck:leadDate('in 7 days'),
     profile:{processes:'',tools:'',goals:'',pains:l&&l.gap?String(l.gap).slice(0,400):''},opportunities:[],automations:[],requests:[],log:[],owes:0,siteStatus:'unchecked',lead:l?l.id:'',at:nowIso()};
-  let id=slug(name);if(S.clients.some(c=>c.id===id))id=slug(name+' '+Date.now().toString(36));await write(()=>db.doc('clients/'+id).set(d));S.clients=[...S.clients,{id,...d}];
+  let id=slug(name);if(S.clients.some(c=>c.id===id))id=slug(name+' '+Date.now().toString(36));await write(()=>db.doc('clients/'+id).set(d));noteBiz(`${name} became a client on ${today()}${d.industry?' ('+d.industry+')':''}.`,'business');S.clients=[...S.clients,{id,...d}];
   if(l&&lstage(l)!=='won')await updateLead(l.id,{status:'won'});return {added:name,id,stage:'Onboarding',firstCheckIn:d.nextCheck}}
 async function updateClient(ref,ch){const c=findClient(ref);if(!c)return {error:`No client called "${ref}".`};ch=ch||{};const up={},pf={...(c.profile||{})};
   if(ch.stage){const st=String(ch.stage).toLowerCase();if(!CL_STAGE.some(x=>x[0]===st))return {error:'Stage: onboarding, active, paused or past.'};up.stage=st}
@@ -2429,11 +2433,12 @@ async function updateClient(ref,ch){const c=findClient(ref);if(!c)return {error:
   if(ch.automation){const a=[...(c.automations||[])];const n=String(ch.automation).slice(0,80);const k=a.findIndex(x=>x.name.toLowerCase()===n.toLowerCase());const it={name:n,status:String(ch.automation_status||'live').slice(0,30),note:String(ch.automation_note||'').slice(0,200),at:nowIso()};if(k>=0)a[k]={...a[k],...it};else a.push(it);up.automations=a}
   if(ch.note)up.log=[...(Array.isArray(c.log)?c.log:[]),{text:String(ch.note).slice(0,600),at:nowIso(),by:'lucas'}].slice(-60);
   if(!Object.keys(up).length)return {error:'Nothing to change.'};await write(()=>db.doc('clients/'+c.id).update(up));Object.assign(c,up);
+  if(up.mrr!=null&&up.mrr!==Number(c.mrrNoted||-1)){noteBiz(`${c.name} pays ${money(up.mrr)} a month (since ${today()}).`,'pricing')}if(up.stage==='past')noteBiz(`${c.name} stopped being a client on ${today()}${ch.note?': '+String(ch.note).slice(0,200):''}.`,'lesson');
   return {client:c.name,stage:c.stage||'active',nextCheck:c.nextCheck||undefined,mrr:c.mrr?money(c.mrr):undefined}}
 function clientBrief(c){const p=c.profile||{};return `Client: ${c.name}${c.industry?' ('+c.industry+')':''}\nContact: ${c.contact||'?'}\nWebsite: ${c.domain||'none'} (site ${c.siteStatus||'unchecked'}, form: ${c.form||'?'})\nPays: ${c.mrr?money(c.mrr)+'/mo':'nothing monthly yet'}\nWhat they do by hand: ${p.processes||'unknown'}\nTools they use: ${p.tools||'unknown'}\nGoals: ${p.goals||'unknown'}\nPains: ${p.pains||'unknown'}\nOpen requests: ${(c.requests||[]).filter(r=>!/done|dismissed/.test(r.status)).map(r=>r.title).join('; ')||'none'}\nAutomations running: ${(c.automations||[]).map(a=>a.name+' ('+a.status+')').join('; ')||'none'}\nNotes: ${[typeof c.notes==='string'?c.notes:'',...(Array.isArray(c.log)?c.log:[]).slice(-6).map(n=>n.text)].filter(Boolean).join(' | ')||'none'}`}
 // growth work for a client: opportunities to sell them, a proposal draft, a project plan
 async function clientGrowth(ref,what){const c=findClient(ref);if(!c)return {error:`No client called "${ref}".`};if(!sample)throw new Error('Needs Claude.');S.clBusy=S.clBusy||{};const key=c.id+what;if(S.clBusy[key])return {note:'Already working on it.'};S.clBusy[key]=true;if(S.drawer==='mission')renderMission();
-  try{const brief=clientBrief(c);
+  try{const brief=clientBrief(c)+`\nHis pricing and past decisions:\n${bizMemory(8)||'- none yet'}`;
     if(what==='opportunities'){const j=await sample.json(`You help ${NAME()} (Loopright Automations, done-for-you AI automation for small businesses) grow an existing client honestly.\n${brief}\nList 3-5 automation opportunities for THIS client that fit what's known (if the profile is thin, say what to ask in the next check-in instead of guessing). Each must save them time or win them revenue. Reply with only JSON: [{"title":"","why":"the problem it fixes, from the data","how":"2-3 sentences","value":estimated yearly value to them in dollars (number),"price":"setup + monthly you'd charge"}]`,{modelTier:'default',cache:false});
       const opps=(Array.isArray(j)?j:j&&j.opportunities||[]).filter(x=>x&&x.title).slice(0,5).map(x=>({id:'op'+Math.random().toString(36).slice(2,7),title:String(x.title).slice(0,90),why:String(x.why||'').slice(0,300),how:String(x.how||'').slice(0,400),value:leadVal(x.value),price:String(x.price||'').slice(0,60),status:'idea',at:nowIso()}));
       const keep=(c.opportunities||[]).filter(o=>o.status!=='idea');await write(()=>db.doc('clients/'+c.id).update({opportunities:[...keep,...opps]}));c.opportunities=[...keep,...opps];return {client:c.name,opportunities:opps.map(o=>o.title)}}
@@ -2457,7 +2462,7 @@ async function clientAction(a,id,b){
   if(a==='c_lead'){const l=S.leads.find(x=>x.id===id);if(!l)return;const r=await addClient({name:l.firm,from_lead:l.id});toast(r.error||(r.exists?`${r.exists} is already a client`:`${r.added} is now a client`));renderMission();return}
   if(a==='c_check'){const r=await updateClient(id,{checked_in:true});toast(r.error||`Next check-in ${r.nextCheck}`);renderMission();return}
   if(a==='c_grow'){const what=b.dataset.what;clientGrowth(id,what).then(r=>toast(r.error||r.note||(r.opportunities?`${r.opportunities.length} opportunities found`:'Done'))).catch(e=>toast(String(e.message||e)));return}
-  if(a==='c_opp'){const c=findClient(id);if(!c)return;const ops=(c.opportunities||[]).map(o=>o.id===b.dataset.op?{...o,status:b.dataset.st,statusAt:nowIso()}:o);await write(()=>db.doc('clients/'+c.id).update({opportunities:ops}));c.opportunities=ops;renderMission();return}}
+  if(a==='c_opp'){const c=findClient(id);if(!c)return;const ops=(c.opportunities||[]).map(o=>o.id===b.dataset.op?{...o,status:b.dataset.st,statusAt:nowIso()}:o);{const o=ops.find(x=>x.id===b.dataset.op);if(o&&o.status==='won')noteBiz(`${c.name} bought "${o.title}"${o.price?' at '+o.price:''} on ${today()}.`,'pricing');if(o&&o.status==='no')noteBiz(`${c.name} passed on "${o.title}"${o.price?' at '+o.price:''}.`,'lesson')}await write(()=>db.doc('clients/'+c.id).update({opportunities:ops}));c.opportunities=ops;renderMission();return}}
 /* =============== Monitoring and proactive intelligence (Jarvis 2.0 phase 9) ===============
    incidents/<id>: {title, source: make|site|connector|job|email|shift, severity: high|medium|low, detail, cause, fix,
    status: open|resolved, at, resolvedAt?, by}. The shifts open incidents from their health checks (SHIFTS.md → Health);
@@ -2486,6 +2491,10 @@ function incidentsBody(){const O=incOpen(),R=(S.incidents||[]).filter(i=>i.statu
   return `<h3>Incidents${O.length?' · '+O.length+' open':''}</h3><p class="note">Jarvis watches Make, client sites, jobs, shifts and connectors. It explains what broke and how to fix it, but never changes a live system on its own.</p>${O.map(incCard).join('')||'<p class="note">Nothing broken right now.</p>'}${R.length?`<h3>Fixed recently</h3>${R.map(incCard).join('')}`:''}`}
 async function healthAction(a,id){if(a==='h_explain'){explainIncident(id).then(r=>toast(r.error||'Cause and fix added')).catch(e=>toast(String(e.message||e)));return}
   if(a==='h_resolve'){const r=await resolveIncident(id);toast(r.error||'Marked resolved');renderMission();return}}
+/* business memory (Jarvis 2.0 part 8): what he decided, what he charges, what won or lost. Saved as he works and read back
+   into the business manager, outreach drafts, client proposals and the Idea Engine. */
+function bizMemory(n){return live().filter(m=>/^(decision|pricing|lesson|goal|business)$/.test(m.kind)).sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,n||12).map(m=>`- ${m.text}`).join('\n')}
+function noteBiz(text,kind){if(db)addMem(text,kind,'jarvis',['business']).catch(()=>{})}
 const TOOLS_V5=[
  {name:'get_incidents',description:'Open problems with his automations and systems (Make scenarios, client sites, jobs, shifts, connectors), with likely cause and suggested fix, plus recently fixed ones.',inputSchema:{type:'object',properties:{}},
   execute:()=>({open:incOpen().map(i=>({id:i.id,title:i.title,source:i.source,severity:i.severity,detail:i.detail,cause:i.cause||undefined,fix:i.fix||undefined,since:i.at,times:i.count||1})),fixedRecently:(S.incidents||[]).filter(i=>i.status==='resolved').slice(0,5).map(i=>i.title)})},

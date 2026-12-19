@@ -63,6 +63,10 @@ Sending goes through the Loopright Gmail (Make; free plan, 2 active scenarios).
 6. **Phase 8: integrations.** YouTube video on the TV done Dec 18 ("play MrBeast on YouTube on the TV", tool youtube_on_tv: Claude's web search finds the video, voice/lgtv.ps1 opens it in the TV's YouTube app with contentId; tested against the fake TV, not yet on his real TV). Sheets, Notion and smart home wait on connectors: Google Sheets and Notion aren't connected to Claude for this app, and smart home needs a hub (SmartThings, Home Assistant) he hasn't named.
 7. **Phase 9: monitoring and proactive intelligence.** Done Dec 18: incidents/<id> with source, severity, detail, cause and fix, opened by the shifts' health checks and by the page when a connector fails 3 times in an hour; "Explain and suggest a fix" (Claude), Resolved (kept as history), open incidents in Needs you, high ones top the focus list; get_incidents and resolve_incident tools; never fixes production on its own. Proactive items in the focus list: outreach with no replies after 20+ sends, a stalled pipeline, an unpitched client upsell; morning ops writes the same kind of notes to agents/strategy.
 
+## Part 8: business memory (done Dec 18)
+
+Memory kinds now include pricing and lesson. Jarvis saves a memory when he approves, rejects or launches an idea, wins or loses a lead, sets goals, adds a client, sets a retainer, or a client buys or passes on an opportunity; the night lab files the same from the day's work. The business manager, outreach drafts, client proposals and the Idea Engine read these back, so advice follows his real decisions and prices.
+
 ## Needed from Lucas
 
 - **A postal address for the email footer** (CAN-SPAM). A PO box or virtual mailbox works.

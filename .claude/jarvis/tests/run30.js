@@ -35,6 +35,7 @@ mock=mock.replace("sample2.json=async(input,o)=>{",`sample2.json=async(input,o)=
    out.focus=focusList().map(f=>f.title).filter(t=>/Check in/.test(t));
    out.checked=await tool('update_client').execute({client:'won',checked_in:true});
    S.drawer='mission';openDrawer('mission');await W(200);S.mcTab='clients';renderMission();await W(200);const body=document.querySelector('#drB').innerText;
+   await W(500);out.mem=__g().S.mem.filter(m=>m.kind&&/decision|pricing|lesson|goal|business/.test(m.kind)).map(m=>m.kind+': '+m.text);
    out.tab={add:!!document.querySelector('#drB [data-act="c_add"]'),grow:document.querySelectorAll('#drB [data-act="c_grow"]').length,dental:/Won Dental/.test(body),checkin:document.querySelectorAll('#drB [data-cnext]').length};
    document.querySelector('#cnew').value='Fresh Client LLC';document.querySelector('#drB [data-act="c_add"]').click();await W(400);out.addedViaUi=!!window.__store['clients/fresh-client-llc'];
    return out})()}catch(e){out.ERROR=String(e.stack||e).slice(0,400);return out}});
