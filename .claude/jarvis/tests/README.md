@@ -24,3 +24,4 @@ a fake Claude and a fake Spotify. The voice models are real: they load from `../
     node run34.js             # Money and Clients particles: revenue list, pending, client tabs
     node news_test.js         # which questions are news, and the Google News / Reddit / Hacker News feed backup
     node run35.js             # news when web search fails, Reddit, learn a skill from YouTube and guides
+    node run36.js             # Growth agent: sales and marketing plans, this week's actions to directives

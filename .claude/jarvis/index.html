@@ -392,6 +392,7 @@ const AGENTS={
   {id:'autolab',name:'Automation Lab',job:'Designs automations you can sell or run yourself.'},
   {id:'radar',name:'Market Radar',job:'Watches AI news and what competitors ship.'},
   {id:'content',name:'Content',job:'Turns your week into posts and scripts, and makes the clips and images with Higgsfield and Canva.'},
+  {id:'growth',name:'Growth',job:'Writes your marketing and sales plans from your real numbers and fresh market research, turns them into this week\'s actions, and rewrites the sales plan every Sunday from the results.'},
   {id:'strategy',name:'Advisor',job:'Reads what every agent gathered and did, and tells you what to focus on. Runs the 6 PM debrief and the weekly review.'}]
 };
 const AG=Object.fromEntries([...AGENTS.jarvis.map(a=>[a.id,{...a,persona:'jarvis'}]),...AGENTS.astra.map(a=>[a.id,{...a,persona:'astra'}])]);
@@ -1702,7 +1703,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','get_news','learn_skill','play_on_tv','youtube_on_tv','spotify_control','business_status','log_money','money','add_invoice','mark_invoice_paid','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth','get_incidents','resolve_incident'];
+const TOOL_PRI=['search_web','get_news','learn_skill','growth_plan','get_plan','play_on_tv','youtube_on_tv','spotify_control','business_status','log_money','money','add_invoice','mark_invoice_paid','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth','get_incidents','resolve_incident','plan_to_tasks'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -2429,6 +2430,7 @@ function focusList(){const F=[],t=today(),add=(score,title,why,action)=>F.push({
   {const os=outStats();if(os.sent30>=20&&os.replies===0)add(58,'Change the outreach pitch',`${os.sent30} emails in 30 days and no replies. The list or the message isn't landing.`,'Ask Astra for a new first-email angle, or call 5 of the people you emailed.')}
   {const last=S.leads.reduce((a,l)=>String(l.at||'')>a?String(l.at):a,'');if(S.leads.length&&last&&ddiff(last.slice(0,10),t)>=3)add(57,'The pipeline has stalled',`No new leads since ${last.slice(0,10)}.`,'Leads → Find 10 now, or check the morning shift ran.')}
   for(const c of S.clients.filter(c=>c.stage!=='past')){const o=(c.opportunities||[]).find(o=>o.status==='idea');if(o){add(55,`Upsell ${c.name}: ${o.title}`,o.why||'It fits what they do by hand.',`Pitch it at the next check-in${o.price?' ('+o.price+')':''}.`);break}}
+  {const sp=latestPlan('sales');if(!sp||ddiff(String(sp.at).slice(0,10),t)>7)add(52,sp?'Refresh your sales plan':'Get a sales plan',sp?'Last one is over a week old.':'You\'re selling without a written plan worked back from your goal.','Open the Growth agent and tap Write my sales plan.')}
   const nw=S.leads.filter(l=>lstage(l)==='new');if(nw.length>=5)add(50,`Review ${nw.length} new leads`,'Approve the good ones so outreach can start.','Leads → New.');
   const dev=S.ideas.filter(i=>i.source==='idea-engine'&&i.status==='approved');if(dev.length)add(45,`Start building ${dev[0].title}`,'You approved it and the launch package is ready.','Make it a project in Ideas.');
   return F.sort((a,b)=>b.score-a.score).slice(0,5).map(({score,...x})=>x)}
@@ -2602,7 +2604,56 @@ async function qnAction(a,id,b){if(a==='q_sec'){S.qnSec=+id;renderMission();$('#
   if(a==='q_voice'){closeDrawer();S.lastVia='voice';qnStart('voice');return}
   if(a==='q_copy'){copy(S.vision&&S.vision.summary||'',b);return}
   if(a==='q_file'){try{const r=await qnFile();toast(r.error||`Saved: summary, ${r.memories} memories, ${r.rules} rules${r.goals?', this month\'s goals':''}.`)}catch(e){toast(String(e.message||e))}renderMission();return}}
+/* =============== Growth: marketing and sales plans built from his real numbers (Astra) ===============
+   plans/<kind>-<date>: {kind: marketing|sales, plan: {...sections}, week: [{text, day}], at, basedOn}. Each plan reads the business
+   (money, goals and pace, pipeline, outreach results, clients, prices, lessons, his questionnaire) and researches the market on the
+   web, so it's specific to Loopright, not generic advice. "Add this week's actions" turns the plan into directives. Nothing is sent
+   or spent from here: outreach still goes through approval. */
+const PLAN_SECT={marketing:[['positioning','Positioning'],['audience','Who to go after'],['offers','Offers to lead with'],['channels','Channels'],['content','Content plan'],['leadMagnet','Lead magnet'],['partners','Partnerships and referrals'],['budget','Budget'],['kpis','What to measure']],
+  sales:[['math','The math to your goal'],['targets','Weekly targets'],['routine','Daily sales routine'],['pipeline','Working the pipeline'],['scripts','Scripts'],['objections','Objections and answers'],['closing','Closing and pricing'],['followup','Follow-up system'],['kpis','What to measure']]};
+const latestPlan=k=>(S.plans||[]).filter(p=>p.kind===k).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;
+async function growthPlan(kind){kind=kind==='sales'?'sales':'marketing';if(!sample||!db)throw new Error('Needs Claude and the brain.');S.planBusy=S.planBusy||{};if(S.planBusy[kind])return {note:'Already writing it.'};S.planBusy[kind]=true;if(S.drawer==='agent')renderDrawer();
+  try{const b=bizStatus(),prev=latestPlan(kind);const ctx=JSON.stringify({money:b.money,goals:b.goals,pipeline:b.pipeline,outreach:b.outreach,clients:b.clients.map(c=>({name:c.name,mrr:c.mrr,stage:c.stage})),ideasApproved:S.ideas.filter(i=>i.source==='idea-engine'&&/approved|in_development|launched/.test(i.status||'')).map(i=>`${i.title} (${i.setupFee||''} + ${i.mrr||''})`).slice(0,5),focus:b.focus.map(f=>f.title)}).slice(0,6000);
+    const sect=PLAN_SECT[kind].map(([k,n])=>`"${k}": ${n} (specific, plain text, short paragraphs or dash lists)`).join(',\n ');
+    const j=await sample.json(`You are Astra, ${NAME()}'s growth strategist. Loopright Automations: done-for-you AI automation for small businesses in the Tacoma / Seattle area, solo founder, sells to CPA, bookkeeping and marketing firms, also builds websites. It is ${nowLine()}.
+His goals and plan (his own words): ${(S.vision&&S.vision.text)||'not filled in yet (Goals questionnaire)'}
+His profile: ${(S.profile&&S.profile.text||'').slice(0,1200)}
+What he has decided and learned:\n${bizMemory(12)||'- nothing yet'}
+The business right now (real data): ${ctx}
+${prev?`Last ${kind} plan (${String(prev.at).slice(0,10)}), improve on it with what changed since: ${JSON.stringify(prev.plan).slice(0,2500)}`:''}
+Use web search to ground it: what similar small agencies and competitors near him charge and do, which channels are working for selling automation and web services to small firms right now, and timing (tax season for CPA firms, January budgets).
+Write his ${kind==='sales'?'SALES plan for the next 30 days: how he turns leads into paying clients, with the numbers worked backwards from his goal and his real reply rate':'MARKETING plan for the next 30 days: how he gets known and gets inbound and warm leads, using his own time first and little or no money'}. Be specific to his situation and numbers; no generic advice. Call out what isn't working (e.g. cold email with no replies) and what to change. Never invent his numbers; say "unknown" where data is missing.
+Reply with only JSON: {"headline":"the strategy in one sentence","why":"2-3 sentences on why this, from his data and the research",
+ ${sect},
+ "week":[{"day":"Mon|Tue|Wed|Thu|Fri|Sat|Sun","text":"one concrete action for this week"}] (7-12 actions),
+ "sources":["URLs used"]}`,{webSearch:true,modelTier:'complex',cache:false});countCall();
+    if(!j||!j.headline)return {error:'Claude came back without a plan. Try again.'};
+    const plan={headline:String(j.headline).slice(0,300),why:String(j.why||'').slice(0,800)};for(const [k] of PLAN_SECT[kind])plan[k]=(Array.isArray(j[k])?j[k].map(x=>typeof x==='string'?x:JSON.stringify(x)).join('\n'):typeof j[k]==='object'&&j[k]?Object.entries(j[k]).map(([a,v])=>`${a}: ${typeof v==='string'?v:JSON.stringify(v)}`).join('\n'):String(j[k]||'')).slice(0,4000);
+    const week=(Array.isArray(j.week)?j.week:[]).filter(x=>x&&x.text).slice(0,12).map(x=>{const d=String(x.day||'').slice(0,3);return {day:/^(mon|tue|wed|thu|fri|sat|sun)$/i.test(d)?d[0].toUpperCase()+d.slice(1).toLowerCase():'Any',text:String(x.text).slice(0,200)}});
+    const id=`${kind}-${today()}`;const doc={kind,plan,week,sources:(Array.isArray(j.sources)?j.sources:[]).filter(u=>/^https?:\/\//.test(u)).slice(0,12),at:nowIso(),basedOn:{revenue:b.money.revenue,sentThisWeek:b.outreach.sentThisWeek,replyRate:b.outreach.replyRate,openLeads:b.pipeline.openLeads}};
+    await write(()=>db.doc('plans/'+id).set(doc));S.plans=[{id,...doc},...(S.plans||[]).filter(p=>p.id!==id)];noteBiz(`${kind==='sales'?'Sales':'Marketing'} plan (${today()}): ${plan.headline}`,'decision');
+    toast(`${kind==='sales'?'Sales':'Marketing'} plan ready`);return {kind,headline:plan.headline,why:plan.why,thisWeek:week.map(w=>`${w.day}: ${w.text}`),note:'Saved under the Growth agent. Say "add this week\'s actions" to put them in your directives.'}}
+  finally{delete S.planBusy[kind];if(S.drawer==='agent')renderDrawer()}}
+// the week's actions become directives with real dates
+async function planToTasks(kind){const ks=kind?[kind]:['sales','marketing'];let n=0;const DAYS=['sun','mon','tue','wed','thu','fri','sat'];
+  for(const k of ks){const p=latestPlan(k);if(!p)continue;for(const w of p.week||[]){const di=DAYS.indexOf(String(w.day).toLowerCase().slice(0,3));const due=di<0||di===new Date().getDay()?today():leadDate(['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][di]);
+      if(await addTask(w.text,due,'growth-'+k))n++}}
+  return {added:n,note:n?'In your directives with their days.':'Nothing new to add (already there, or no plan yet).'}}
+function planCard(p,open){const L=PLAN_SECT[p.kind]||[];return `<div class="card"><div class="h"><span>${esc(p.kind==='sales'?'Sales plan':'Marketing plan')}</span><span class="s">${esc(ago(p.at))}</span></div><p><b>${esc(p.plan.headline)}</b></p>${p.plan.why?`<p class="s">${esc(p.plan.why)}</p>`:''}
+  ${(p.week||[]).length?`<h3>This week</h3>${p.week.map(w=>`<div class="ev"><span>${esc(w.day||'')}</span><span>${esc(w.text)}</span></div>`).join('')}`:''}
+  ${L.filter(([k])=>p.plan[k]).map(([k,n])=>`<details${open&&k===L[0][0]?' open':''}><summary class="s" style="cursor:pointer">${n}</summary><p style="white-space:pre-wrap">${esc(p.plan[k])}</p></details>`).join('')}
+  ${(p.sources||[]).length?`<details><summary class="s" style="cursor:pointer">Sources (${p.sources.length})</summary>${p.sources.map(u=>`<div class="s"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//,'').slice(0,70))}</a></div>`).join('')}</details>`:''}</div>`}
+function growthPanel(){const m=latestPlan('marketing'),sp=latestPlan('sales'),busy=k=>S.planBusy&&S.planBusy[k];
+  return `<div class="brow"><button class="btn p" type="button" data-act="g_plan" data-id="sales"${busy('sales')?' disabled':''}>${busy('sales')?'Writing the sales plan…':sp?'New sales plan':'Write my sales plan'}</button><button class="btn p" type="button" data-act="g_plan" data-id="marketing"${busy('marketing')?' disabled':''}>${busy('marketing')?'Writing the marketing plan…':m?'New marketing plan':'Write my marketing plan'}</button>${m||sp?'<button class="btn" type="button" data-act="g_tasks">Add this week\'s actions to my directives</button>':''}</div>
+    <p class="note">Built from your real numbers (revenue, goals, pipeline, reply rate, prices, what you've learned) plus fresh research on your market. ${S.vision?'':'Fill in the Goals questionnaire (Mission Control → Goals) and the plans get much sharper. '}Astra rewrites the sales plan every Sunday night from the week's results.</p>
+    ${sp?planCard(sp,true):''}${m?planCard(m,!sp):''}${!m&&!sp?'<p class="note">No plans yet. Each one takes a minute or two.</p>':''}
+    ${(S.plans||[]).length>2?`<details><summary class="s" style="cursor:pointer">Older plans</summary>${(S.plans||[]).filter(p=>p!==m&&p!==sp).slice(0,6).map(p=>planCard(p,false)).join('')}</details>`:''}`}
+async function growthAction(a,id){if(a==='g_plan'){growthPlan(id).then(r=>toast(r.error||r.note&&!r.headline?r.note:`${id==='sales'?'Sales':'Marketing'} plan ready`)).catch(e=>toast('Plan failed: '+(e.message||e)));return}
+  if(a==='g_tasks'){const r=await planToTasks();toast(r.added?`${r.added} actions added to your directives`:r.note);return}}
 const TOOLS_V5=[
+ {name:'growth_plan',description:'Astra writes a strategic plan for the next 30 days from his real numbers and fresh market research: kind "sales" (the math to his goal, weekly targets, daily routine, scripts, objections, closing, follow-up) or "marketing" (positioning, audience, offers, channels, content plan, lead magnet, partnerships, budget). Takes a minute or two; saved under the Growth agent.',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['sales','marketing']}},required:['kind']},execute:i=>growthPlan(i.kind)},
+ {name:'get_plan',description:'His current sales or marketing plan (headline, this week\'s actions and each section).',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['sales','marketing']}},required:['kind']},execute:i=>{const p=latestPlan(i.kind);return p?{written:p.at,...p.plan,thisWeek:p.week}:{none:true,note:'No plan yet; growth_plan writes one.'}}},
+ {name:'plan_to_tasks',description:'Put this week\'s actions from his sales and/or marketing plan into his directives with their days.',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['sales','marketing']}}},execute:i=>planToTasks(i.kind)},
  {name:'get_incidents',description:'Open problems with his automations and systems (Make scenarios, client sites, jobs, shifts, connectors), with likely cause and suggested fix, plus recently fixed ones.',inputSchema:{type:'object',properties:{}},
   execute:()=>({open:incOpen().map(i=>({id:i.id,title:i.title,source:i.source,severity:i.severity,detail:i.detail,cause:i.cause||undefined,fix:i.fix||undefined,since:i.at,times:i.count||1})),fixedRecently:(S.incidents||[]).filter(i=>i.status==='resolved').slice(0,5).map(i=>i.title)})},
  {name:'resolve_incident',description:'Mark an incident resolved once he says it is fixed (by title words, id, "it" or "all"). Kept as history.',inputSchema:{type:'object',properties:{which:{type:'string'},how:{type:'string'}},required:['which']},execute:i=>resolveIncident(i.which,i.how)},
@@ -2749,6 +2800,7 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   if(/^o_/.test(a)){await outAction(a,id,b);return}
   if(/^h_/.test(a)){await healthAction(a,id);return}
   if(/^q_/.test(a)){await qnAction(a,id,b);return}
+  if(/^g_/.test(a)){await growthAction(a,id);return}
   if(a==='n_hopen'){S.mcTab='health';renderMission();return}
   if(a==='n_oopen'){S.mcTab='outreach';S.outFilter='review';renderMission();return}
   if(a==='n_lopen'){S.mcTab='leads';S.leadFilter='due';renderMission();return}
@@ -2846,6 +2898,7 @@ async function runAgent(id){
   if(id==='radar'){refreshWire(true);openAgent(id);return}
   if(id==='agenda'){runSkill('update');return}
   if(id==='strategy'){runSkill('review');return}
+  if(id==='growth'){openAgent('growth');(async()=>{try{await growthPlan('sales');await growthPlan('marketing')}catch(e){toast('Plan failed: '+(e.message||e))}})();return}
   if(id==='followup'){ask('Who do I need to follow up with today, and what do I say to each? Use the overnight report, my email queue, leads and directives. Add a directive for each follow-up that is due.',{persona:'jarvis',tier:'default',label:'Follow-ups'});return}
   if(!sample){toast('Needs Claude in this view');return}if(!db){toast('Needs the brain store');return}
   S.running[id]=true;setAgent(id,{status:'working',last:nowIso()});setState('working');caption(`${a.name} is working…`,true);
@@ -3054,6 +3107,7 @@ function clientsPanel(){const C=S.clients.filter(c=>c.stage!=='past'),cur=S.clTa
     ${S.clients.some(c=>c.stage==='past')?`<h3>Past clients</h3><div class="tabs">${S.clients.filter(c=>c.stage==='past').map(x=>`<button type="button" class="${x.id===cur?'on':''}" data-ctab="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:''}`}
 function agentBody(id){
   if(id==='money')return moneyPanel();
+  if(id==='growth')return growthPanel();
   if(id==='clients')return clientsPanel();
   const s=S.agents[id]||{};
   if(id==='inbox'){const open=S.mail.filter(m=>m.status==='open');const done=S.mail.filter(m=>m.status!=='open').length;
@@ -3195,7 +3249,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
 $('#drB').addEventListener('click',async e=>{
   const ctb=e.target.closest('[data-ctab]');if(ctb){S.clTab=ctb.dataset.ctab;renderDrawer();return}
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="q_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="q_"],button[data-act^="g_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -3347,6 +3401,7 @@ else{
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/questionnaire'),s=>{if(typingInDrawer()&&S.mcTab==='plan'){S.qn=s.exists?{...s.data(),answers:{...(s.exists?s.data().answers:{}),...qnAns()}}:S.qn;return}S.qn=s.exists?s.data():null;if(S.drawer==='mission'&&S.mcTab==='plan')renderMission()});
     on(d.doc('brain/vision'),s=>{S.vision=s.exists?s.data():null});
+    on(d.collection('plans').orderBy('at','desc').limit(30),s=>{S.plans=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent'&&S.agentId==='growth'&&!typingInDrawer())renderDrawer()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
     on(d.collection('reports').orderBy('at','desc').limit(20),s=>{S.reports=s.docs.map(x=>({id:x.id,...x.data()}));renderSkills();buildAstraItems()});

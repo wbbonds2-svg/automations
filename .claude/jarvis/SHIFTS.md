@@ -140,6 +140,10 @@ Open with today's **scorecard** in numbers (the page's business_status → today
 
 Compare this morning's agenda (`runs/<date>-morning`, `agents/agenda`) with what got done today: directives completed, jobs done, emails sent (`outbox`, `mail` sent), calls and follow-ups, leads worked. Write `runs/<date>-debrief` (persona astra): what got done, what slipped, one honest call-out if he dodged the important work, and tomorrow's top 3, each added as a directive due tomorrow. Then look across everything the agents gathered and name the one thing to double down on. Push one line: "Debrief: X of Y done. Top 3 for tomorrow are set." If no goals are set for the month, ask him for them in the debrief (revenue, monthly recurring, new clients) — never make them up.
 
+## Growth review (Sunday debrief) — Astra
+
+On Sundays, after the debrief: read the latest `plans/sales-*` and `plans/marketing-*`, compare their weekly targets with what actually happened this week (emails sent, replies, calls logged in directives, audits and meetings, new clients, revenue in `ledger`), and write a new `plans/sales-<date>` in the same shape the page uses (`{kind, plan: {headline, why, math, targets, routine, pipeline, scripts, objections, closing, followup, kpis}, week: [{day, text}], sources, at}`), research included. Say plainly what didn't work and what changes. Add next week's actions as directives with their days. Push one line with the new headline.
+
 ## Health (every shift)
 
 - Make: any scenario with status `error`, any failed execution in the last 24 hours on an active scenario.
