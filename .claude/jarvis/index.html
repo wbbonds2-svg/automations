@@ -1717,7 +1717,7 @@ HOUSE RULES (always follow these):
 ${rulesBlock()}
 
 WHO THEY ARE (brain profile):
-${prof}
+${prof}${S.vision&&S.vision.text?`\n\nHIS GOALS AND PLAN (from his questionnaire, ${String(S.vision.at||'').slice(0,10)}):\n${S.vision.text}`:''}
 
 RELEVANT MEMORIES:
 ${memBlock(q)||'- (brain is empty so far)'}
@@ -2495,6 +2495,68 @@ async function healthAction(a,id){if(a==='h_explain'){explainIncident(id).then(r
    into the business manager, outreach drafts, client proposals and the Idea Engine. */
 function bizMemory(n){return live().filter(m=>/^(decision|pricing|lesson|goal|business)$/.test(m.kind)).sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,n||12).map(m=>`- ${m.text}`).join('\n')}
 function noteBiz(text,kind){if(db)addMem(text,kind,'jarvis',['business']).catch(()=>{})}
+/* =============== Goals questionnaire: 60 questions that teach Jarvis what Lucas is building and why ===============
+   Answers save as he goes (brain/questionnaire {answers: {n: text}, at}), typed or by voice ("Jarvis, start my questionnaire":
+   Jarvis asks each unanswered question out loud and saves what he says; "skip", "stop"). "Save to the brain" turns the answers
+   into brain/vision (a short summary every Claude call reads), goal and business memories, his rules for Jarvis, and this
+   month's goals if he gave numbers. Nothing is invented: unanswered questions stay unknown. */
+const QN=[
+ ['The big picture',['In one sentence, what are you trying to build?','Why does Loopright matter to you? What\'s the real reason you\'re doing this?','Who are you doing this for: yourself, your family, someone else?','What does "winning" look like to you, in your own words?','What would make you quit, and how should Jarvis help keep that from happening?','What are you most proud of so far?','What\'s the biggest thing holding you back right now?','If everything works, what does your life look like in 5 years?']],
+ ['The next 12 months',['What\'s your revenue goal for the next 12 months?','How many paying clients do you want by the end of 2027?','What monthly recurring revenue do you want by the end of 2027?','What has to be true by the end of tax season (April 15)?','What are your goals for this month: revenue, recurring revenue and new clients?','What are your top 3 goals for January?','What one skill do you want to get much better at this year?','What would make 2027 a failure?']],
+ ['The long game',['Where do you want Loopright to be in 3 years: size, team, revenue?','Do you want to stay solo, build a team, or turn it into a bigger agency or a product?','Someday: sell the company, run it forever, or build something else after?','Is there a software product you want to build, beyond done-for-you services?','What other businesses or ideas do you want to run alongside Loopright?','Where do you want to live, and how do you want to spend your days?','What does financial freedom mean to you? Is there a number?']],
+ ['Money',['What do you charge now for a typical automation (setup and monthly)?','What do you want to be charging in 12 months?','What\'s the lowest price you\'ll accept, and when do you walk away from a deal?','How much do you need to make a month to feel safe?','How much are you willing to spend a month on tools, ads or help?','What would you reinvest profit into first?','How do you want to get paid: upfront, a deposit, monthly?','Any money goals outside the business (saving for something)?']],
+ ['Your offer and your customers',['Who is your ideal client: industry, size, location?','Which industries or clients do you NOT want to work with?','What is your core offer, in one sentence?','Which automations do you most want to sell?','What makes you different from other automation agencies?','When someone doubts you\'re experienced enough, what do you tell them?','Who is your best client so far, and why?','When prospects say no, what\'s usually the reason?','Rank how you want to find clients: cold email, phone calls, referrals, content, partnerships, in person.']],
+ ['Your plan and how you work',['How many hours a week can you put in, and when (around school and everything else)?','When are your best hours for sales calls?','How many outreach emails a day do you want going out?','How many sales calls a week are you aiming for?','Which tasks do you hate and want Jarvis to take over?','Which tasks must always stay yours?','What\'s your plan for content (TikTok, LinkedIn, YouTube), and how often?','What\'s your plan for the next 30 days, step by step?']],
+ ['You',['What else is going on in your life that Jarvis should plan around?','What are your goals outside the business this year?','What keeps you going on bad days?','How do you want to be pushed: gentle reminders or hard call-outs?','What does a perfect workday look like?','Who are the people who matter most to your business (mentors, partners, clients)?']],
+ ['How Jarvis should help',['What should Jarvis do every morning without you asking?','What should Jarvis never do without asking you first?','How should Jarvis talk to you: tone, length, how often?','Which numbers do you want to see every day?','What should Jarvis remind you of when you\'re slacking?','Anything else Jarvis should know about you or your plans?']]];
+const QN_ALL=QN.flatMap(([sec,qs])=>qs.map(q=>({sec,q}))); // 60
+const qnAns=()=>(S.qn&&S.qn.answers)||{};
+const qnCount=()=>Object.values(qnAns()).filter(v=>String(v||'').trim()).length;
+async function qnSave(n,text){if(!db)return;const answers={...qnAns(),[n]:String(text||'').trim().slice(0,3000)};if(!answers[n])delete answers[n];S.qn={...(S.qn||{}),answers,at:nowIso()};
+  await write(()=>db.doc('brain/questionnaire').set({answers,at:nowIso(),savedAt:(S.qn&&S.qn.savedAt)||''}))}
+const qnNext=from=>{for(let i=Math.max(0,from||0);i<QN_ALL.length;i++)if(!String(qnAns()[i+1]||'').trim())return i+1;return 0};
+// voice interview: Jarvis asks, his next words are the answer
+function qnAsk(n,via){const old=S.qnVoice;if(old)clearTimeout(old.t);S.qnVoice={n,until:Date.now()+30*60e3};S.convo={until:Date.now()+5*60e3};const it=QN_ALL[n-1];
+  sayQuick(`Question ${n}`,`${n===1||QN_ALL[n-2].sec!==it.sec?it.sec+'. ':''}Question ${n}. ${it.q}`,via||'voice','questionnaire')}
+function qnStart(via){const n=qnNext(0);if(!n){sayQuick('questionnaire','You\'ve answered all 60. Say "save my questionnaire" and I\'ll file it in the brain.',via||'voice');return}
+  sayQuick('questionnaire',`Let's do it. ${qnCount()?`You've answered ${qnCount()} so far. `:''}Answer each one in your own words. Say "skip" to skip one, or "stop" to pause.`,via||'voice','questionnaire');setTimeout(()=>qnAsk(n,via),4200)}
+async function qnHeard(v,via){const st=S.qnVoice;if(!st||Date.now()>st.until)return false;const l=String(v).replace(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)\b[\s,]*/i,'').trim();
+  if(/^(stop|pause|that'?s (enough|all)( for now)?|done for now|let'?s stop|end( the)? questionnaire)\b/i.test(l)){clearTimeout(st.t);S.qnVoice=null;S.convo=null;sayQuick(v,`Paused at ${qnCount()} of 60. Say "continue my questionnaire" any time.`,via,'questionnaire');return true}
+  if(/^(skip|next|pass|i don'?t know|not sure)\b[.!]?$/i.test(l)){clearTimeout(st.t);const n=qnNext(st.n);if(!n){S.qnVoice=null;sayQuick(v,'That was the last one. Say "save my questionnaire" to file it.',via);return true}qnAsk(n,via);return true}
+  // a pause can split one answer in two: anything said within 3 seconds joins the same answer before the next question
+  const prev=st.saved===st.n&&Date.now()-(st.savedAt||0)<3500?String(qnAns()[st.n]||''):'';await qnSave(st.n,(prev?prev+' ':'')+l);st.saved=st.n;st.savedAt=Date.now();
+  clearTimeout(st.t);st.t=setTimeout(()=>{if(S.qnVoice!==st)return;const n=qnNext(st.n);if(!n){S.qnVoice=null;S.convo=null;sayQuick(v,`Got it. That's all of them: ${qnCount()} answered. Say "save my questionnaire" and I'll summarize it into the brain.`,via,'questionnaire');return}qnAsk(n,via)},3000);
+  setState('listening');return true}
+// turn the answers into what Jarvis keeps
+async function qnFile(){if(!sample||!db)throw new Error('Needs Claude and the brain.');const A=qnAns();const got=QN_ALL.map((x,i)=>({n:i+1,...x,a:String(A[i+1]||'').trim()})).filter(x=>x.a);
+  if(got.length<5)return {error:'Answer at least 5 questions first.'};S.qnBusy=true;if(S.drawer==='mission')renderMission();
+  try{const j=await sample.json(`${NAME()} answered a questionnaire about his goals, plans and how he wants his AI assistant (Jarvis) to help. Turn it into what Jarvis should keep. Use only what he said; where he gave no answer, leave it out (don't guess). Write in second person to Jarvis about him ("He wants…").
+Answers:
+${got.map(x=>`[${x.sec}] Q${x.n}. ${x.q}\nA: ${x.a}`).join('\n\n')}
+Reply with only JSON:
+{"summary":"a clear summary for him to read, 250-500 words, plain text with short labelled paragraphs: Mission and why; Goals (12 months, 3-5 years); Money and pricing; Ideal client and offer; Plan and schedule; How to push him; How Jarvis should help",
+ "brief":"the same in under 900 characters, dense, for Jarvis to read before every answer",
+ "memories":[{"text":"one standalone sentence with numbers and dates where given","kind":"goal|business|pricing|preference|decision|profile|routine|person"}] (8-30 of the most useful facts),
+ "rules":["instructions he gave for how Jarvis should behave, in his words, as imperatives"] (only from what he said, 0-10),
+ "monthGoals":{"revenue":number or null,"mrr":number or null,"clients":number or null} (only if he named numbers for THIS month)}`,{modelTier:'complex',cache:false});
+    const summary=String(j&&j.summary||'').trim().slice(0,6000),brief=String(j&&j.brief||'').trim().slice(0,1200);if(!summary)return {error:'Claude came back empty. Try again.'};
+    await write(()=>db.doc('brain/vision').set({text:brief||summary.slice(0,1200),summary,answered:got.length,at:nowIso()}));S.vision={text:brief||summary.slice(0,1200),summary,answered:got.length,at:nowIso()};
+    let m=0;for(const x of (Array.isArray(j.memories)?j.memories:[]).slice(0,30)){if(x&&x.text&&await addMem(String(x.text),KINDS.includes(x.kind)?x.kind:'goal','questionnaire',['vision']))m++}
+    let r=0;for(const t of (Array.isArray(j.rules)?j.rules:[]).slice(0,10)){if(await addRule(String(t),'questionnaire'))r++}
+    let g=null;const mg=j.monthGoals||{};if(mg&&(mg.revenue||mg.mrr||mg.clients)){g=await setGoals({revenue:mg.revenue,mrr:mg.mrr,clients:mg.clients});if(g.error)g=null}
+    await write(()=>db.doc('brain/questionnaire').set({answers:A,at:(S.qn&&S.qn.at)||nowIso(),savedAt:nowIso()}));S.qn={...(S.qn||{}),savedAt:nowIso()};
+    return {summary,memories:m,rules:r,goals:g&&g.goals}}
+  finally{S.qnBusy=false;if(S.drawer==='mission')renderMission()}}
+function qnBody(){const A=qnAns(),n=qnCount(),sec=Math.max(0,Math.min(QN.length-1,S.qnSec||0));let base=0;for(let i=0;i<sec;i++)base+=QN[i][1].length;const [name,qs]=QN[sec];const v=S.vision;
+  return `<h3>Your goals and plan · ${n} of 60 answered</h3><p class="note">Answer in your own words; it saves as you type. Or say "Jarvis, start my questionnaire" and answer out loud. When you're done, Save to the brain: Jarvis writes a summary of your goals and plan, files the key facts as memories, and reads it before every answer.</p>
+    <div class="brow">${QN.map(([s,q],i)=>{let b=0;for(let k=0;k<i;k++)b+=QN[k][1].length;const d=q.filter((_,k)=>String(A[b+k+1]||'').trim()).length;return `<button class="btn${i===sec?' p':''}" type="button" data-act="q_sec" data-id="${i}">${esc(s)} ${d}/${q.length}</button>`}).join('')}</div>
+    <h3>${esc(name)}</h3>${qs.map((q,k)=>{const no=base+k+1;return `<div class="card"><div class="h"><span>${no}. ${esc(q)}</span></div><textarea class="inp" rows="3" data-qn="${no}" aria-label="Answer ${no}">${esc(A[no]||'')}</textarea></div>`}).join('')}
+    <div class="brow">${sec>0?`<button class="btn" type="button" data-act="q_sec" data-id="${sec-1}">Back</button>`:''}${sec<QN.length-1?`<button class="btn" type="button" data-act="q_sec" data-id="${sec+1}">Next section</button>`:''}<button class="btn" type="button" data-act="q_voice">Ask me out loud</button><button class="btn p" type="button" data-act="q_file"${S.qnBusy||n<5?' disabled':''}>${S.qnBusy?'Summarizing…':'Save to the brain'}</button></div>
+    ${v&&v.summary?`<h3>What Jarvis knows about your plan${S.qn&&S.qn.savedAt?' · saved '+esc(ago(S.qn.savedAt)):''}</h3><div class="card"><p style="white-space:pre-wrap">${esc(v.summary)}</p><div class="brow"><button class="btn" type="button" data-act="q_copy">Copy summary</button></div></div>`:''}`}
+async function qnAction(a,id,b){if(a==='q_sec'){S.qnSec=+id;renderMission();$('#drB').scrollTop=0;return}
+  if(a==='q_voice'){closeDrawer();S.lastVia='voice';qnStart('voice');return}
+  if(a==='q_copy'){copy(S.vision&&S.vision.summary||'',b);return}
+  if(a==='q_file'){try{const r=await qnFile();toast(r.error||`Saved: summary, ${r.memories} memories, ${r.rules} rules${r.goals?', this month\'s goals':''}.`)}catch(e){toast(String(e.message||e))}renderMission();return}}
 const TOOLS_V5=[
  {name:'get_incidents',description:'Open problems with his automations and systems (Make scenarios, client sites, jobs, shifts, connectors), with likely cause and suggested fix, plus recently fixed ones.',inputSchema:{type:'object',properties:{}},
   execute:()=>({open:incOpen().map(i=>({id:i.id,title:i.title,source:i.source,severity:i.severity,detail:i.detail,cause:i.cause||undefined,fix:i.fix||undefined,since:i.at,times:i.count||1})),fixedRecently:(S.incidents||[]).filter(i=>i.status==='resolved').slice(0,5).map(i=>i.title)})},
@@ -2578,7 +2640,7 @@ function countCall(){usagePending++;clearTimeout(usageT);usageT=setTimeout(async
   await write(async()=>{const ref=db.doc('usage/calls');const snap=await ref.get();const cur=snap.exists?{...snap.data()}:{};const days={...(cur.days||{})};days[d]=(days[d]||0)+n;const keys=Object.keys(days).sort().slice(-60);const keep={};for(const k of keys)keep[k]=days[k];await ref.set({days:keep,at:nowIso()})})},15000)}
 
 /* mission control */
-const MC_TABS=[['needs','Needs you'],['leads','Leads'],['outreach','Outreach'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
+const MC_TABS=[['needs','Needs you'],['leads','Leads'],['outreach','Outreach'],['ideas','Ideas'],['projects','Projects'],['runs','Runs'],['clients','Clients'],['money','Money'],['plan','Goals'],['specs','Specs'],['sessions','Sessions'],['memory','Memory'],['usage','Usage'],['health','Health']];
 function needCard(n,i){const act=(a,label,p)=>`<button class="btn${p?' p':''}" type="button" data-act="${a}" data-i="${i}">${label}</button>`;
   const btns={mail:act('n_open','Open')+act('n_send','Send reply',1)+act('n_done','Done'),outbox:act('n_osend','Send',1)+act('n_odrop','Drop'),outdrafts:act('n_oopen','Review them',1),jobq:act('n_open','Answer',1),spec:act('n_build','Approve & build',1)+act('n_open','Read spec')+act('n_drop','Discard'),
     creq:act('n_cjob','Do it',1)+act('n_cdrop','Dismiss'),proj:act('n_pok','Approve',1)+act('n_popen','Read plan')+act('n_pno','Not now'),link:(/^https:\/\//.test(n.url||'')?`<a class="btn p" href="${esc(n.url)}" target="_blank" rel="noopener">Connect</a>`:'')+act('n_lskip2','Later'),lead:act('n_lok','Approve',1)+act('n_lskip','Skip'),leaddue:act('n_lopen','Open leads',1),batch:act('n_batch','Approve batch',1),inv:act('n_remind','Send reminder',1)+act('n_paid','Mark paid'),health:act('n_ok','Resolved'),inc:act('n_hopen','Open',1)}[n.k]||'';
@@ -2587,6 +2649,7 @@ function mcBody(t){
   if(t==='projects')return projectsBody();
   if(t==='ideas')return ideasBody();
   if(t==='leads')return leadsBody();
+  if(t==='plan')return qnBody();
   if(t==='outreach')return outreachBody();
   if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails wait for your OK before they go out.</p>${focusBlock()}${focusList().length?'<h3>Waiting on you</h3>':''}${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
     <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===true?' checked':''}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
@@ -2631,6 +2694,7 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   if(/^l_/.test(a)){await leadAction(a,id,b);return}
   if(/^o_/.test(a)){await outAction(a,id,b);return}
   if(/^h_/.test(a)){await healthAction(a,id);return}
+  if(/^q_/.test(a)){await qnAction(a,id,b);return}
   if(a==='n_hopen'){S.mcTab='health';renderMission();return}
   if(a==='n_oopen'){S.mcTab='outreach';S.outFilter='review';renderMission();return}
   if(a==='n_lopen'){S.mcTab='leads';S.leadFilter='due';renderMission();return}
@@ -3012,6 +3076,7 @@ $('#drX').addEventListener('click',closeDrawer);
 $('#dr').addEventListener('click',e=>{if(e.target.id==='dr')closeDrawer()});
 $('#drB').addEventListener('focusout',()=>setTimeout(()=>{if(S.pendingRender&&!typingInDrawer()){S.pendingRender=false;renderDrawer()}},60));
 $('#drB').addEventListener('input',e=>{if(e.target.id==='bq'){S.brainQ=e.target.value;renderBrainParts()}});
+$('#drB').addEventListener('input',e=>{const ta=e.target.closest('[data-qn]');if(!ta)return;clearTimeout(S.qnT);S.qnT=setTimeout(()=>qnSave(+ta.dataset.qn,ta.value).catch(()=>{}),700)});
 $('#drB').addEventListener('change',e=>{
   if(e.target.id==='ffile'&&e.target.files[0])importFile(e.target.files[0]);
   const cn=e.target.closest('[data-cnext]');if(cn){updateClient(cn.dataset.cnext,{next_check:cn.value}).then(r=>toast(r.error||(r.nextCheck?`${r.client}: next check-in ${r.nextCheck}`:`${r.client}: no check-in date`)));return}
@@ -3042,7 +3107,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
     toast(a==='send'&&(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')?'Not sure it went out. Check Gmail\'s Sent folder before trying again.':c==='no_mid'?'Couldn\'t find the message to reply to. Open it in Gmail.':c?errText(e):'That didn\'t work. Nothing was sent.')}}
 $('#drB').addEventListener('click',async e=>{
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="q_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -3095,6 +3160,9 @@ $('#drB').addEventListener('click',async e=>{
 $('#askf').addEventListener('submit',e=>{e.preventDefault();let v=$('#q').value.trim();if(!v)return;$('#q').value='';autoGrow();
   if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder=S.persona==='astra'?'Ask Astra…':'Ask Jarvis…';$('#q').value=v;runSkill(id);return}
   const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;S.heardRaw='';
+  if(via==='voice'&&S.qnVoice&&Date.now()<S.qnVoice.until){qnHeard(v,via);return}
+  if(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)?[\s,]*(?:let'?s\s+)?(?:start|begin|continue|resume|do)\s+(?:my|the)\s+(?:goals?\s+)?questionnaire\b/i.test(v)){qnStart(via);return}
+  if(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)?[\s,]*(?:save|file|summarize)\s+(?:my|the)\s+(?:goals?\s+)?questionnaire\b/i.test(v)){sayQuick(v,'Summarizing your answers into the brain. Give me a minute.',via,'questionnaire');qnFile().then(r=>sayQuick(v,r.error||`Done. Your plan is in the brain: ${r.memories} memories${r.rules?', '+r.rules+' rules for me':''}${r.goals?', and this month\'s goals':''}. Open Mission Control, Goals, to read the summary.`,via,'questionnaire')).catch(e=>sayQuick(v,String(e.message||e),via));return}
   if(via==='voice'){const ans=HEAR.answer(v);if(ans&&ans.say){sayQuick(v,ans.say,via,'checking');return}
     if(ans&&ans.run)v=ans.run;else{const h0=hearFix(v),h=HEAR.fix(h0);if(h.unsure.length){HEAR.ask(v,h.text,h.unsure,via);return}if(h.text!==h0)S.heardRaw=v;v=h.text}
     HEAR.refresh().catch(()=>{})}
@@ -3189,6 +3257,8 @@ else{
     on(d.doc('usage/main'),s=>{if(s.exists){S.usage=s.data();renderUsage()}});
     on(d.doc('brain/meta'),s=>{if(!s.exists&&s.metadata.fromCache)return;const first=!S.metaReady;S.meta=s.exists?{...s.data()}:{};S.metaReady=true;$('#speakAll').checked=!!S.meta.speakAll;if(first&&S.onMeta){const f=S.onMeta;S.onMeta=null;f()}if(first){TIMERS.load();renderTimers();if(!S.meta.approvalV2)saveMeta({autoSend:false,approvalV2:nowIso()});setTimeout(maybeGreet,6000)}renderVoiceUI();if(first&&S.meta.persona)setPersona(S.meta.persona,true);renderVitals();maybeAuto()});
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
+    on(d.doc('brain/questionnaire'),s=>{if(typingInDrawer()&&S.mcTab==='plan'){S.qn=s.exists?{...s.data(),answers:{...(s.exists?s.data().answers:{}),...qnAns()}}:S.qn;return}S.qn=s.exists?s.data():null;if(S.drawer==='mission'&&S.mcTab==='plan')renderMission()});
+    on(d.doc('brain/vision'),s=>{S.vision=s.exists?s.data():null});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
     on(d.collection('reports').orderBy('at','desc').limit(20),s=>{S.reports=s.docs.map(x=>({id:x.id,...x.data()}));renderSkills();buildAstraItems()});

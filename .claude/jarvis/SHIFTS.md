@@ -17,6 +17,8 @@ Lucas's Jarvis is the new HQ. Scheduled shifts and the job runner fire into the 
 | trig_01LF2yqgCcbzRqEfJQu7Ngfq | 8:23 AM, 10:23 AM, 2:23 PM, 4:23 PM weekdays | Business watch |
 | trig_01B2Fry3nMpJbCCMC1xiSQHE | 2:17 AM Sunday and Wednesday | Deep Lab (Astra + Jarvis) |
 
+**His goals and plan:** read `brain/vision` (`text` is the short version, `summary` the full one) from his 60-question questionnaire before planning anything; it says what he's building, his targets and how he wants to be pushed.
+
 ## Lucas's standing rules (2026-12-18)
 
 1. **Sending needs his approval (changed 2026-12-18 evening, Jarvis 2.0).** Lucas now wants every outgoing message approved first: cold outreach, follow-ups and replies are written as drafts (`outbox/<id>` with `status: "review"`, or `mail/<threadId>` with a `draft`) and sent only after he approves them in Jarvis (`status: "queued"`). The Make send batches he already approved (Dec 21, 22, 23) still run. This replaces the earlier "no email approvals" rule.
