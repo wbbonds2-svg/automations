@@ -1,0 +1,4 @@
+if(o&&o.webSearch)throw Object.assign(new Error('Web search is not available here'),{code:'no_web'});window.__jsonIn=(window.__jsonIn||[]).concat([String(input).slice(-2500)]);
+if(/growth strategist/.test(input))return {headline:'Calls over cold email',why:'0 replies',math:'4 clients',week:[{day:'Mon',text:'Call 10 firms'}],sources:['https://brave-result.example/pricing','https://made-up.example/x']};
+if(/He wants to learn:/.test(input))return {title:'Cold calling',summary:'s',steps:['a'],videos:[{title:'Real video',url:'https://www.youtube.com/watch?v=REALREAL123'},{title:'Invented video',url:'https://www.youtube.com/watch?v=FAKEFAKE999'}],lessons:['x']};
+if(/Research \d+ real small businesses/.test(input))return [{firm:'Real CPA Co',website:'https://realcpa.example',city:'Tacoma',score:8},{firm:'Imagined Tax',website:'https://imagined.example',city:'Tacoma',score:9}];
