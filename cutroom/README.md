@@ -20,6 +20,7 @@ Needs Node 20+ and ffmpeg (`brew install ffmpeg` / `apt install ffmpeg`).
 cd cutroom
 npm install
 cp .env.example .env   # then fill it in
+npm run check          # tests every key + the bucket before you spend money
 npm start              # http://localhost:3000
 ```
 
