@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cutroom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <div class="logo"><span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E0E11" stroke-width="2.5"><path d="M6 4l12 8-12 8z"/></svg></span>Cutroom</div>
+    <button class="nav on" data-tab="create">New edit</button>
+    <button class="nav" data-tab="edits">Edits <span id="edit-count" class="count"></span></button>
+    <div class="proj">
+      <label for="project">Project</label>
+      <select id="project"></select>
+      <button id="new-project" class="ghost small">+ New project</button>
+    </div>
+  </nav>
+
+  <main>
+    <div id="warnings"></div>
+
+    <!-- NEW EDIT -->
+    <section id="tab-create" class="tab">
+      <h1>Drop your footage. Get the edit.</h1>
+      <p class="sub">Upload raw clips, pick a style, tell it what you want.</p>
+
+      <div id="drop" class="drop" tabindex="0">
+        <div class="drop-left">
+          <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#C6F24E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+          <div class="drop-title">Drag clips here or browse</div>
+          <div class="muted">MP4, MOV, HEVC · many files at once</div>
+          <label class="btn primary">Browse files<input id="file" type="file" accept="video/*" multiple hidden></label>
+          <div id="upload-status" class="muted" role="status"></div>
+        </div>
+        <div id="clips" class="clips"></div>
+      </div>
+
+      <h2>Pick a style</h2>
+      <div id="styles" class="styles"></div>
+
+      <div class="row">
+        <div class="brief">
+          <label for="brief-text" class="h">Describe what you want</label>
+          <textarea id="brief-text" rows="5" placeholder="LA weekend vlog. Open on the pier, fast cuts through coffee + shopping, slow down for sunset, end on &quot;link in bio&quot;."></textarea>
+        </div>
+        <div class="card output">
+          <div class="h">Output</div>
+          <div class="field"><span class="muted">Length</span><div id="lengths" class="seg"></div></div>
+          <div class="field"><span class="muted">Format</span><div id="aspects" class="seg"></div></div>
+          <button id="generate" class="btn primary big">Generate edit</button>
+          <div id="gen-msg" class="muted" role="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EDITS -->
+    <section id="tab-edits" class="tab" hidden>
+      <h1>Edits</h1>
+      <p class="sub">Newest first. Renders take a few minutes; this page updates itself.</p>
+      <div id="edit-list"></div>
+    </section>
+  </main>
+</div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
