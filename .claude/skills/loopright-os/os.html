@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loopright OS</title>
+<meta name="claude:search" content="A personal sales command center for a small automation agency's tax-season outreach sprint. It reads the sprint spreadsheet and calendar, says what to do right now, and gives a call queue with openers and one-tap call logging, a scoreboard, data checks and an assistant you can type or talk to. Warm cream and ink console with an orange accent; also called an agentic OS, Jarvis dashboard or sales cockpit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f1ea;--bg2:#ebe6db;--card:#fffdf8;--ink:#161513;--ink2:#4a463f;--mute:#6c665b;--line:#d9d2c3;--acct:#b43c0b;--ok:#1f7a45;--warn:#8a5200;--band:#161513;--acc:#ff5b1f;--bink:#f4f1ea;--bmute:#a8a194;--bline:#3a3631;--bcard:#211f1c}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121110;--bg2:#191816;--card:#1e1c1a;--ink:#f2eee6;--ink2:#c9c3b7;--mute:#9a9387;--line:#34302b;--acct:#ff8a5c;--ok:#4cc982;--warn:#f0b44c;--band:#0b0a09}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121110;--bg2:#191816;--card:#1e1c1a;--ink:#f2eee6;--ink2:#c9c3b7;--mute:#9a9387;--line:#34302b;--acct:#ff8a5c;--ok:#4cc982;--warn:#f0b44c;--band:#0b0a09}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'Inter Tight',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400}
+.mute{color:var(--mute)}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+:is(button,a,input,textarea,label):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
+
+claude-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:60px;padding:8px max(5vw,16px);background:var(--band);color:var(--bink);border-bottom:1px solid var(--bline);--claude-color:var(--bink);--claude-background:transparent;--claude-font-family:'Inter Tight',sans-serif}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand b{font:400 26px/1 'Instrument Serif',Georgia,serif;letter-spacing:.01em}
+.sync{font-size:14px;color:var(--bmute);display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bmute);flex:none}
+.dot.ok{background:#4cc982}.dot.err{background:var(--acc)}
+.hb{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--bline);background:transparent;color:var(--bink);cursor:pointer;font-weight:600;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#161513}
+.btn.s{min-height:38px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+
+.hero{background:var(--band);color:var(--bink)}
+.hero .wrap{display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.now{display:flex;align-items:center;gap:8px;color:var(--bmute);font-size:15px}
+.now .dot{background:var(--acc)}
+.hero h1{font:400 clamp(38px,6vw,56px)/1.04 'Instrument Serif',Georgia,serif;margin:10px 0 12px}
+.hero .sub{color:#ddd7cb;font-size:17px;max-width:58ch;margin:0}
+.hero .desc{color:var(--bmute);font-size:15px;max-width:60ch;margin:10px 0 0}
+.pace{margin:14px 0 0;color:#ffb08f;font-size:15px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.hero .btn:not(.p){background:transparent;color:var(--bink);border-color:var(--bline)}
+.setup{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.setup input{flex:1 1 260px;min-height:46px;border-radius:12px;border:1px solid var(--bline);background:var(--bcard);color:var(--bink);padding:0 14px;font-size:16px}
+.meters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.m{background:var(--bcard);border:1px solid var(--bline);border-radius:18px;padding:16px 16px 14px}
+.m .l{font-size:14px;color:var(--bmute)}
+.m .v{font:400 clamp(46px,7vw,64px)/1 'Instrument Serif',Georgia,serif;margin:6px 0 10px}
+.m .v small{font-size:.42em;color:var(--bmute)}
+.m .n{font-size:13px;color:var(--bmute);margin-top:8px}
+.bar{height:8px;border-radius:8px;background:#38342e;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:8px}
+.bar.g i{background:#4cc982}
+.sprint{grid-column:1/-1;background:var(--bcard);border:1px solid var(--bline);border-radius:18px;padding:16px}
+.sprint .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--bmute)}
+.sprint .top b{color:var(--bink);font-weight:600}
+.track{position:relative;height:10px;border-radius:10px;background:#38342e;margin:26px 0 30px}
+.track>i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:10px}
+.mk{position:absolute;top:-6px;width:2px;height:22px;background:var(--bink)}
+.mk span{position:absolute;top:26px;transform:translateX(-50%);white-space:nowrap;font-size:13px;color:var(--bmute)}
+.mk.today{background:var(--acc);width:4px;border-radius:4px}
+.mk.today span{top:-24px;color:#ffb08f;font-weight:600}
+.mk.s span{transform:none;left:0}.mk.e span{transform:none;right:0;left:auto}
+
+.main .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
+@media(max-width:900px){.main .wrap{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card h2{font-size:20px;line-height:1.2;margin:0;font-weight:700}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.hint{color:var(--mute);font-size:14px;margin:0}
+.err{color:var(--acct);font-size:14px;margin:8px 0 0}
+
+#queue{list-style:none;margin:12px 0 0;padding:0}
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q:first-child{border-top:0}
+.q.done{opacity:.55}
+.qh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.qh b{font-size:18px}
+.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--bg2);color:var(--ink2);white-space:nowrap}
+.tag.next{background:var(--acc);color:#161513}
+.tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.qc{font-size:15px;color:var(--ink2);margin-top:2px}
+.qc .ph{font-weight:600;color:var(--ink);white-space:nowrap}
+.gap{margin:6px 0 0;font-size:15px;color:var(--ink2)}
+.last{font-size:14px;color:var(--mute);margin:4px 0 0}
+.qa{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.op{margin-top:10px;background:var(--bg2);border-radius:14px;padding:14px;white-space:pre-wrap;font-size:15px}
+.op .btn{margin-top:10px}
+.more{margin-top:8px}
+
+.sr{padding:10px 0;border-top:1px solid var(--line)}
+.sr:first-of-type{border-top:0}
+.sr .t{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.sr .t b{font-size:17px;white-space:nowrap}
+.sr .bar{background:var(--bg2);margin-top:6px}
+.big{display:flex;align-items:baseline;gap:10px;margin:8px 0 4px}
+.big .serif{font-size:48px;line-height:1}
+
+.flag{border-top:1px solid var(--line);padding:12px 0}
+.flag:first-of-type{border-top:0}
+.flag b{display:block;font-size:16px}
+.flag.bad b{color:var(--acct)}
+.flag p{margin:4px 0 8px;font-size:15px;color:var(--ink2)}
+.flag pre{white-space:pre-wrap;background:var(--bg2);border-radius:12px;padding:10px;font:14px/1.45 'Inter Tight',sans-serif;margin:6px 0 8px}
+
+.ev{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:0}
+.ev .tm{font-size:14px;color:var(--mute);white-space:nowrap}
+.ev b{font-size:15px;font-weight:600}
+.ev p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.ev.cur .tm{color:var(--acct);font-weight:600}
+.day{font-size:14px;font-weight:600;color:var(--ink2);margin:12px 0 2px}
+
+.rp{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.rp:first-of-type{border-top:0}
+.rp a{font-weight:600}
+
+.lg{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.lg:first-of-type{border-top:0}
+.lg div{flex:1}
+.lg .x{min-width:44px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer;font-size:20px;border-radius:10px}
+
+.ask{background:var(--bg2)}
+.ask h2{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:400;font-family:'Instrument Serif',Georgia,serif}
+.ab{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.ab textarea{flex:1 1 320px;min-height:52px;max-height:200px;resize:vertical;border-radius:16px;border:1px solid var(--line);background:var(--card);padding:13px 16px;font-size:16px;line-height:1.4}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px;font-weight:600}
+.ans{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.ans .meta{font-size:14px;color:var(--mute);display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.ans .txt{white-space:pre-wrap;font-size:16px;margin-top:8px}
+.route{font-weight:600;color:var(--acct)}
+.mic.on{background:var(--acc);border-color:var(--acc);color:#161513}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:15px;cursor:pointer;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+
+.bk .wrap>h2{font:400 clamp(28px,4vw,40px)/1.05 'Instrument Serif',Georgia,serif;margin:0 0 6px}
+.sk{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));margin-top:16px}
+.sk .card{display:flex;flex-direction:column;gap:8px}
+.sk h3{margin:0;font-size:17px}
+.sk p{margin:0;font-size:15px;color:var(--ink2)}
+.sk code{display:block;background:var(--bg2);border-radius:12px;padding:10px 12px;font:15px/1.4 'Inter Tight',sans-serif;overflow-wrap:anywhere}
+.sk .card .btn{margin-top:auto;align-self:flex-start}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:15px;color:var(--ink2)}
+.flow span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.flow i{font-style:normal;color:var(--acct);font-weight:700}
+
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+@media(min-width:700px){.ov{align-items:center}}
+.panel{background:var(--card);color:var(--ink);border-radius:22px;padding:20px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.panel h3{margin:0 0 12px;font-size:20px}
+.panel label.f{display:block;font-size:14px;font-weight:600;color:var(--ink2);margin:12px 0 6px}
+.panel input[type=text],.panel textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+.rad{display:flex;flex-wrap:wrap;gap:8px}
+.rad input{position:absolute;opacity:0;width:1px;height:1px}
+.rad label{min-height:42px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--line);cursor:pointer;font-size:15px;font-weight:600}
+.rad input:checked+label{background:var(--acc);border-color:var(--acc);color:#161513}
+.rad input:focus-visible+label{outline:3px solid var(--acc);outline-offset:2px}
+.panel .btns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+#copybox textarea{min-height:180px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:15px;z-index:60;max-width:calc(100% - 32px)}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<claude-header>
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#f4f1ea"/><circle cx="16" cy="16" r="8" fill="none" stroke="#ff5b1f" stroke-width="3.5" stroke-dasharray="38 12"/></svg>
+    <b>Loopright OS</b>
+  </div>
+  <span class="sync" id="sync"><span class="dot"></span><span>Starting up</span></span>
+  <a class="hb" id="sheetlink" href="#" target="_blank" rel="noopener" hidden>Open sheet</a>
+  <button class="hb" id="refresh" type="button">Refresh</button>
+</claude-header>
+
+<main>
+<section class="band hero" aria-label="Right now">
+  <div class="wrap">
+    <div>
+      <div class="now"><span class="dot pulse"></span><span id="clock">Right now</span></div>
+      <h1 id="h1">Loading your sprint</h1>
+      <p class="sub" id="hsub">Reading the Tax Season Sprint sheet and today's calendar.</p>
+      <p class="desc" id="hdesc" hidden></p>
+      <p class="pace" id="hpace" hidden></p>
+      <div class="btns" id="hbtns"></div>
+      <form class="setup" id="setup" hidden>
+        <input id="sheetin" name="sheetin" type="text" inputmode="url" autocomplete="off" placeholder="Paste the sprint sheet's Google Sheets link" aria-label="Sprint sheet link">
+        <button class="btn p" type="submit">Connect sheet</button>
+      </form>
+    </div>
+    <div class="meters">
+      <div class="m"><div class="l">Emails sent today</div><div class="v" id="me">–</div><div class="bar"><i id="mebar" style="width:0"></i></div><div class="n" id="men"></div></div>
+      <div class="m"><div class="l">Calls, DMs, walk-ins today</div><div class="v" id="mc">–</div><div class="bar"><i id="mcbar" style="width:0"></i></div><div class="n" id="mcn"></div></div>
+      <div class="sprint" id="sprint" hidden>
+        <div class="top"><span id="sday"></span><span id="sleft"></span></div>
+        <div class="track" id="track"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band main">
+  <div class="wrap">
+    <div class="col">
+      <div class="card">
+        <div class="hd"><h2>Call queue</h2><span class="hint" id="qhint"></span></div>
+        <p class="hint">Contact-by-hand firms first, then firms emailed a day or two ago, the order from your calls block. Tap Log after each one.</p>
+        <p class="err" id="qerr" hidden></p>
+        <ol id="queue"></ol>
+        <button class="btn s more" id="qmore" type="button" hidden>Show the rest</button>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>Logged here</h2><span class="hint" id="lhint"></span></div>
+        <p class="hint">Calls you log here count toward today's number right away. Paste them into the Calls &amp; DMs tab so the sheet's scoreboard sees them too.</p>
+        <p class="err" id="lerr" hidden></p>
+        <div id="logs"></div>
+        <div class="qa" id="lact" hidden>
+          <button class="btn s p" id="lcopy" type="button">Copy rows for the sheet</button>
+          <button class="btn s" id="lmark" type="button">Mark as pasted</button>
+          <button class="btn s" id="lnew" type="button">Log something else</button>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div class="hd"><h2>Sprint scoreboard</h2><span class="hint" id="shint"></span></div>
+        <div class="big"><span class="serif" id="mrr">–</span><span class="mute" id="mrrg"></span></div>
+        <div id="score"></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>Data check</h2></div>
+        <div id="checks"><p class="hint">Waiting for the sheet.</p></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>Schedule</h2><span class="hint">Today and tomorrow</span></div>
+        <p class="err" id="cerr" hidden></p>
+        <div id="sched"><p class="hint">Reading your calendar.</p></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>Prospect replies</h2><span class="hint">Last 3 weeks</span></div>
+        <div id="radar"><p class="hint">Checks once the prospect list loads.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band ask" aria-label="Ask">
+  <div class="wrap">
+    <h2>Ask the OS</h2>
+    <p class="hint">Type or talk. Short lookups go to a fast model, drafting to a standard one, strategy to the deepest. It reads your sheet, calendar and call log, and can log a call for you.</p>
+    <form class="ab" id="askf">
+      <textarea id="ask" name="ask" rows="1" placeholder="Who do I call next and what do I say?" aria-label="Ask the OS"></textarea>
+      <button class="btn mic" id="mic" type="button" hidden aria-pressed="false">Talk</button>
+      <button class="btn p" id="askb" type="submit">Ask</button>
+    </form>
+    <div class="chips">
+      <button class="chip" type="button" data-q="brief">Brief me</button>
+      <button class="chip" type="button" data-q="Who do I call next, and give me the opener.">Who's next?</button>
+      <button class="chip" type="button" data-q="A CPA just told me 'we already have a system for that.' Give me two ways to respond that get me the free audit.">Handle an objection</button>
+      <button class="chip" type="button" data-q="Review my sprint so far. Where am I behind, what's the one change that gets me more audits booked this week? Be blunt.">Review my sprint</button>
+      <label class="tog" id="voicet" hidden><input type="checkbox" id="voice"> Read answers aloud</label>
+    </div>
+    <div class="ans" id="ans" hidden>
+      <div class="meta"><span id="ameta"></span><span class="qa" style="margin:0"><button class="btn s" id="acopy" type="button">Copy</button><button class="btn s" id="aspeak" type="button" hidden>Speak</button><button class="btn s" id="astop" type="button" hidden>Stop</button></span></div>
+      <div class="txt" id="atxt"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band bk" aria-label="Skill backbone">
+  <div class="wrap">
+    <h2>Skill backbone</h2>
+    <p class="hint">The work under the dashboard. Copy a line, paste it into Claude, and the skill runs. What it produces lands back here.</p>
+    <div class="flow"><span>Skills in Claude</span><i>→</i><span>Sprint sheet and calendar</span><i>→</i><span>This OS</span><i>→</i><span>You call, log, send</span><i>→</i><span>Sheet scoreboard</span></div>
+    <div class="sk" id="skills"></div>
+    <footer style="margin-top:22px">Never sends email or messages. Drafts and logs only; anything that goes out still needs your OK.</footer>
+  </div>
+</section>
+</main>
+
+<div class="ov" id="logp" hidden>
+  <form class="panel" id="logf" aria-label="Log a call">
+    <h3>Log it</h3>
+    <label class="f" for="lf">Firm or person</label>
+    <input type="text" id="lf" name="lf" autocomplete="off">
+    <label class="f">Channel</label>
+    <div class="rad" id="chs"></div>
+    <label class="f">What happened</label>
+    <div class="rad" id="ocs"></div>
+    <label class="f" for="ln">Next step</label>
+    <input type="text" id="ln" name="ln" autocomplete="off" placeholder="Call back Thursday 10am">
+    <div class="btns"><button class="btn" type="button" id="lcancel">Cancel</button><button class="btn p" type="submit" id="lsave">Save</button></div>
+  </form>
+</div>
+
+<div class="ov" id="copybox" hidden>
+  <div class="panel">
+    <h3>Copy this</h3>
+    <p class="hint">Your browser blocked automatic copying. Select all and copy.</p>
+    <textarea id="cbt" readonly aria-label="Text to copy"></textarea>
+    <div class="btns"><button class="btn p" type="button" id="cbclose">Done</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js"></script>
+<script>
+{
+const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const OFFER='Free 45-minute automation audit (always the ask; you get a written plan either way). $750 setup per automation, first automation free for founding clients. $300/month per automation, or $750/month for up to 3. Founding clients get 30% off monthly for life. No long-term contract. Demo hook: the Instant Lead Response demo (they submit a form and the reply arrives in seconds).';
+const CHANNELS=['Call','DM','Walk-in','Email reply'];
+const OUTCOMES=['No answer','Left voicemail','Front desk','Talked to owner','Audit booked','Call back later','Not interested','DM sent'];
+const FREE=/^(gmail|yahoo|outlook|hotmail|icloud|aol|comcast|msn|live|me|proton|protonmail)\./i;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd(new Date());
+const pdate=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const ddiff=(a,b)=>Math.round((pdate(b)-pdate(a))/864e5);
+const num=v=>{if(typeof v==='number')return v;const n=parseFloat(String(v??'').replace(/[$,%\s]/g,''));return isNaN(n)?0:n};
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const fmtT=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const fmtD=s=>pdate(s).toLocaleDateString([],{month:'short',day:'numeric'});
+const clean=s=>String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim();
+const plain=s=>String(s||'').replace(/\*\*|__/g,'').replace(/^#{1,6}\s*/gm,'').replace(/^\s*[-*]\s+/gm,'• ');
+const textOf=h=>{try{return new DOMParser().parseFromString(String(h||''),'text/html').body.textContent||''}catch(e){return String(h||'')}};
+const pct=(a,b)=>b>0?Math.max(0,Math.min(100,a/b*100)):0;
+const leftStr=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`};
+const ago=s=>{const n=ddiff(s,today());return n<=0?'today':n===1?'yesterday':`${n} days ago`};
+const toSerialYmd=v=>{
+  if(typeof v==='number'&&v>20000&&v<90000){const d=new Date(Date.UTC(1899,11,30)+Math.round(v*864e5));return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`}
+  const m=String(v??'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return `${m[3]}-${pad(m[1])}-${pad(m[2])}`;
+  const i=String(v??'').match(/^(\d{4})-(\d{2})-(\d{2})/);return i?`${i[1]}-${i[2]}-${i[3]}`:'';
+};
+const sheetIdOf=s=>{const m=String(s||'').match(/\/d\/([A-Za-z0-9_-]{20,})/)||String(s||'').trim().match(/^([A-Za-z0-9_-]{20,})$/);return m?m[1]:''};
+const tel=p=>{const d=String(p||'').replace(/\D/g,'');return d.length===10?'tel:+1'+d:d.length===11&&d[0]==='1'?'tel:+'+d:''};
+
+const S={settings:{},sheetId:'',score:{},prospects:[],sheetCalls:[],loaded:false,full:false,sheetErr:'',sheetCode:'',sheetAt:0,
+  events:[],calLoaded:false,calErr:'',calCode:'',logs:[],logsReady:false,logErr:'',replies:null,repErr:'',radarKey:'',
+  brief:null,openers:{},opBusy:{},showAll:false,chat:[],dbOk:null,day:today()};
+let db=null,mcp=null,sample=null,dict=null,tts=null,unSheet=null,unCal=null,askAC=null,dictBase='',listening=false;
+const sc=k=>S.score[k]||['',''];
+
+/* ---------- small UI helpers ---------- */
+let toastT=0;
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,2600)}
+async function copy(text,btn){
+  try{await navigator.clipboard.writeText(text);if(btn){const o=btn.textContent;btn.textContent='Copied';setTimeout(()=>btn.textContent=o,1400)}else toast('Copied')}
+  catch(e){$('#cbt').value=text;$('#copybox').hidden=false;$('#cbt').focus();$('#cbt').select()}
+}
+$('#cbclose').addEventListener('click',()=>$('#copybox').hidden=true);
+
+function errMsg(server,e){
+  const c=e&&e.code;
+  if(c==='needs_reauth')return `Reconnect ${server} in claude.ai Settings → Connectors.`;
+  if(c==='server_not_connected'||c==='selection_required'||c==='server_not_found')return `${server} isn't connected. Check claude.ai Settings → Connectors.`;
+  if(c==='approval_required'||c==='not_in_manifest')return `${server} isn't allowed for this page yet.`;
+  if(c==='blocked_by_policy')return `${server} is unavailable to this page.`;
+  if(c==='held_export')return (e&&e.message)||`Connectors can't run on this page here.`;
+  if(c==='tool_error')return `${server} reported an error: ${String((e&&e.message)||'').slice(0,160)}`;
+  if(c==='not_granted'||c==='capability_disabled'||c==='capability_removed')return `Connectors aren't available in this view.`;
+  return `Couldn't reach ${server} just now.`;
+}
+const AUTHZ=/^(needs_reauth|server_not_connected|blocked_by_policy|approval_required|not_in_manifest|selection_required|server_not_found)$/;
+
+/* ---------- sheet parsing ---------- */
+function findStr(o,test,depth=0){
+  if(o==null||depth>7)return null;
+  if(typeof o==='string')return test(o)?o:null;
+  if(Array.isArray(o)){for(const x of o){const r=findStr(x,test,depth+1);if(r)return r}return null}
+  if(typeof o==='object'){for(const k of Object.keys(o)){const r=findStr(o[k],test,depth+1);if(r)return r}}
+  return null;
+}
+function parseScore(rows){const s={};for(const r of rows){const k=String(r[0]??'').trim().toLowerCase();if(k&&!(k in s))s[k]=[r[1]??'',r[2]??'']}return s}
+function parseProspects(rows){
+  const hi=rows.findIndex(r=>r.some(c=>String(c).trim().toLowerCase()==='firm'));
+  if(hi<0)return [];
+  const head=rows[hi].map(c=>String(c).trim().toLowerCase());
+  const col=k=>head.findIndex(h=>h.startsWith(k));
+  const C={n:col('#'),firm:col('firm'),city:col('city'),type:col('type'),contact:col('contact'),email:col('email'),phone:col('phone'),web:col('website'),gap:col('gap'),channel:col('channel'),subject:col('subject'),draft:col('email draft'),fu:col('follow-up'),status:col('status'),sent:col('date sent'),fud:col('date followed'),replied:col('replied'),audit:col('audit'),client:col('became'),notes:col('notes')};
+  return rows.slice(hi+1).map((r,i)=>{
+    const g=k=>C[k]>=0?r[C[k]]??'':'';const t=k=>String(g(k)).trim();
+    return {row:hi+2+i,n:t('n'),firm:t('firm'),city:t('city'),type:t('type'),contact:t('contact'),email:t('email'),phone:t('phone'),web:t('web'),gap:t('gap'),channel:t('channel'),subject:t('subject'),draft:t('draft'),fu:t('fu'),status:t('status'),sent:toSerialYmd(g('sent')),fud:toSerialYmd(g('fud')),replied:/^y/i.test(t('replied')),audit:/^y/i.test(t('audit')),client:/^y/i.test(t('client')),notes:t('notes')};
+  }).filter(p=>p.firm);
+}
+function parseCalls(rows){return rows.slice(1).filter(r=>r[1]&&!/^example/i.test(String(r[1]))).map(r=>({date:toSerialYmd(r[0]),firm:String(r[1]),channel:String(r[2]??''),what:String(r[3]??''),next:String(r[4]??'')}))}
+function applyWb(wb){
+  const rows=n=>{const ws=n&&wb.Sheets[n];return ws?XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}):[]};
+  const names=wb.SheetNames;
+  S.score=parseScore(rows(names.find(n=>/score/i.test(n))||names[0]));
+  S.prospects=parseProspects(rows(names.find(n=>/prospect/i.test(n))));
+  S.sheetCalls=parseCalls(rows(names.find(n=>/call/i.test(n))));
+}
+function csvRows(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);out.push(row)}return out}
+function mdTables(txt){
+  const out={};let name=null;
+  for(const line of String(txt).split('\n')){
+    const m=line.match(/^#+\s*Sheet Name:\s*(.+)$/i);if(m){name=m[1].trim();out[name]=[];continue}
+    if(!name||!/^\s*\|/.test(line)||/^\s*\|\s*:?-/.test(line))continue;
+    const cells=line.trim().replace(/^\|/,'').replace(/\|$/,'').split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\(.)/g,'$1'));
+    if(cells.some(c=>c))out[name].push(cells);
+  }
+  return out;
+}
+
+async function sheetFallback(){
+  if(!mcp||!S.sheetId||S.fbBusy)return;S.fbBusy=true;
+  let gotScore=false,gotPros=false;
+  try{
+    const r=await mcp.callTool('Google Drive','download_file_content',{fileId:S.sheetId,exportMimeType:'text/csv'},{cache:{staleTime:60000,gcTime:36e5}});
+    let csv=findStr(r,s=>/where you are/i.test(s));
+    if(!csv){const b=findStr(r,s=>s.length>60&&/^[A-Za-z0-9+/=\r\n]+$/.test(s));if(b){try{csv=new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)))}catch(e){}}}
+    if(csv&&/where you are/i.test(csv)){S.score=parseScore(csvRows(csv));gotScore=true}
+  }catch(e){if(AUTHZ.test(e&&e.code||'')){S.sheetErr=errMsg('Google Drive',e);S.sheetCode=e.code}}
+  try{
+    const r=await mcp.callTool('Google Drive','read_file_content',{fileId:S.sheetId},{cache:{staleTime:60000,gcTime:36e5}});
+    const txt=findStr(r,s=>/sheet name:/i.test(s));
+    if(txt){const t=mdTables(txt);const k=n=>Object.keys(t).find(x=>n.test(x));
+      if(k(/prospect/i)){S.prospects=parseProspects(t[k(/prospect/i)]);gotPros=S.prospects.length>0}
+      if(!gotScore&&k(/score/i)){S.score=parseScore(t[k(/score/i)]);gotScore=true}
+      if(k(/call/i))S.sheetCalls=parseCalls(t[k(/call/i)]);
+    }
+  }catch(e){if(!S.sheetErr)S.sheetErr=errMsg('Google Drive',e),S.sheetCode=e&&e.code}
+  S.fbBusy=false;
+  if(gotScore||gotPros){S.loaded=true;S.full=false;S.sheetAt=Date.now();if(!S.sheetErr)S.sheetErr='Showing a partial copy of the sheet: Drive only sent a preview, so some prospects may be missing.'}
+  render();radar();
+}
+function onSheet(res){
+  const b64=findStr(res,s=>s.length>200&&/^UEsDB/.test(s));
+  if(!b64){sheetFallback();return}
+  if(!window.XLSX){S.sheetErr='The spreadsheet reader did not load. Check your connection, then Refresh.';render();return}
+  try{applyWb(XLSX.read(b64.replace(/\s+/g,''),{type:'base64'}));S.loaded=true;S.full=true;S.sheetErr='';S.sheetCode='';S.sheetAt=(res.cache&&res.cache.storedAt)||Date.now()}
+  catch(e){S.sheetErr='Could not read the sheet file. Refresh to try again.'}
+  render();radar();
+}
+function onSheetErr(e){
+  S.sheetCode=e&&e.code||'';S.sheetErr=errMsg('Google Drive',e);
+  if(AUTHZ.test(S.sheetCode)){S.loaded=false;S.score={};S.prospects=[];S.sheetCalls=[]}
+  render();
+}
+async function startSheet(){
+  if(unSheet){unSheet();unSheet=null}
+  if(!mcp||!S.sheetId){render();return}
+  const input={fileId:S.sheetId,exportMimeType:XMIME},cache={staleTime:60000,gcTime:6*36e5};
+  try{onSheet(await mcp.callTool('Google Drive','download_file_content',input,{cache}))}
+  catch(e){onSheetErr(e);if(e&&e.code==='approval_required')return}
+  unSheet=mcp.watchTool('Google Drive','download_file_content',input,ev=>{if(ev.type==='data')onSheet(ev.result);else if(AUTHZ.test(ev.error&&ev.error.code||''))onSheetErr(ev.error)},{cache,refetchInterval:180000});
+}
+
+/* ---------- calendar ---------- */
+function onCal(res){
+  let p=res&&res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p={}}}
+  const evs=(p&&p.events)||[];
+  S.events=evs.filter(e=>e&&e.status!=='cancelled'&&e.start).map(e=>{
+    const allDay=!e.start.dateTime;
+    return {summary:clean(e.summary)||'Busy',desc:textOf(e.description).replace(/\s+/g,' ').trim(),allDay,
+      start:new Date(e.start.dateTime||(e.start.date+'T00:00:00')),end:new Date((e.end&&(e.end.dateTime||(e.end.date+'T00:00:00')))||e.start.dateTime),
+      url:/^https:\/\//.test(e.htmlLink||'')?e.htmlLink:''};
+  }).sort((a,b)=>a.start-b.start);
+  S.calLoaded=true;S.calErr='';S.calCode='';render();
+}
+function onCalErr(e){S.calCode=e&&e.code||'';S.calErr=errMsg('Google Calendar',e);if(AUTHZ.test(S.calCode)){S.events=[];S.calLoaded=false}render()}
+async function startCal(){
+  if(unCal){unCal();unCal=null}
+  if(!mcp)return;
+  const d0=new Date(),d1=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+1);
+  const input={startTime:ymd(d0)+'T00:00:00',endTime:ymd(d1)+'T23:59:59',orderBy:'startTime',pageSize:25},cache={staleTime:120000,gcTime:36e5};
+  try{onCal(await mcp.callTool('Google Calendar','list_events',input,{cache}))}
+  catch(e){onCalErr(e);if(e&&e.code==='approval_required')return}
+  unCal=mcp.watchTool('Google Calendar','list_events',input,ev=>{if(ev.type==='data')onCal(ev.result);else if(AUTHZ.test(ev.error&&ev.error.code||''))onCalErr(ev.error)},{cache,refetchInterval:300000});
+}
+
+/* ---------- reply radar (Gmail) ---------- */
+async function radar(force){
+  if(!mcp||!S.prospects.length)return;
+  const doms=[...new Set(S.prospects.map(p=>(p.email.split('@')[1]||'').toLowerCase().trim()).filter(d=>d&&!FREE.test(d)))].slice(0,40);
+  if(!doms.length){S.replies=[];renderRadar();return}
+  const key=doms.join(',');if(key===S.radarKey&&!force)return;S.radarKey=key;
+  try{
+    const r=await mcp.callTool('Gmail','search_threads',{query:`from:(${doms.join(' OR ')}) newer_than:21d`,pageSize:10,view:'THREAD_VIEW_SUMMARY'},{cache:force?{staleTime:0,gcTime:36e5,refresh:true}:{staleTime:300000,gcTime:36e5}});
+    let p=r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p={}}}
+    S.replies=((p&&p.threads)||[]).map(t=>{const m=(t.messages||[])[0]||{};const n=(m.addressDisplayNames||[])[0]||{};
+      return {from:n.displayName||m.sender||'',subject:m.subject||'(no subject)',snippet:textOf(m.snippet),date:m.date?new Date(m.date):null,url:/^https:\/\//.test(t.viewUrl||'')?t.viewUrl:''}});
+    S.repErr='';
+  }catch(e){S.repErr=errMsg('Gmail',e);S.repCode=e&&e.code;S.radarKey=''}
+  renderRadar();
+}
+
+/* ---------- derived ---------- */
+function stats(){
+  const t=today();
+  const uns=S.logs.filter(l=>!l.synced);
+  const unsToday=uns.filter(l=>l.date===t).length;
+  const eG=num(sc('emails per day (target)')[0])||10,cG=num(sc('calls / dms / walk-ins per day (target)')[0])||5;
+  const start=toSerialYmd(sc('sprint start')[0]),end=toSerialYmd(sc('sprint end')[0]);
+  return {t,eG,cG,eT:num(sc('emails sent today')[0]),cT:num(sc('calls / dms today')[0])+unsToday,unsToday,uns,
+    start,end,day:start?Math.max(0,Math.min(ddiff(start,t),ddiff(start,end))+1):num(sc('days into sprint')[0]),total:start&&end?ddiff(start,end)+1:0,
+    eSent:num(sc('emails sent')[0]),eTD:num(sc('emails sent')[1]),
+    cAll:num(sc('calls / dms / walk-ins logged')[0])+uns.length,cTD:num(sc('calls / dms / walk-ins logged')[1]),
+    replies:num(sc('replies')[0]),audits:num(sc('audits booked')[0]),aG:num(sc('audits booked (goal)')[0])||num(sc('audits booked')[1]),
+    founding:num(sc('founding clients signed')[0]),fG:num(sc('founding clients signed (goal)')[0])||num(sc('founding clients signed')[1]),
+    mrr:num(sc('monthly recurring revenue ($)')[0]),mrrG:num(sc('monthly recurring revenue ($)')[1]),
+    need:num(sc('clients needed to cover la')[0]),toGo:num(sc('clients still to go for la')[0]),
+    verdict:String(sc("today's verdict")[0]||'')};
+}
+function lastLogs(){const last={};for(const l of S.logs){const k=String(l.firm).toLowerCase();if(!last[k]||l.at>last[k].at)last[k]=l}return last}
+function queue(){
+  const t=today(),last=lastLogs();
+  const dead=/not interested|client|do not|wrong number|closed/i;
+  const lk=p=>last[p.firm.toLowerCase()]||null;
+  const ok=p=>!p.client&&!p.audit&&!p.replied&&!dead.test(p.status)&&!(lk(p)&&/not interested|audit booked/i.test(lk(p).outcome));
+  const hand=S.prospects.filter(p=>ok(p)&&!/email/i.test(p.channel)&&/hand|call|walk|dm|form/i.test(p.channel)).map(p=>({...p,why:'By hand'}));
+  hand.sort((a,b)=>((lk(a)&&lk(a).at)||'').localeCompare((lk(b)&&lk(b).at)||''));
+  const em=S.prospects.filter(p=>ok(p)&&/^sent/i.test(p.status)&&p.phone).map(p=>({...p,why:p.sent?`Emailed ${ago(p.sent)}`:'Emailed, date not logged',pri:p.sent?Math.abs(ddiff(p.sent,t)-1.5):5}));
+  em.sort((a,b)=>a.pri-b.pri);
+  const q=[...hand,...em].map(p=>({...p,last:lk(p),done:!!(lk(p)&&lk(p).date===t)}));
+  return [...q.filter(p=>!p.done),...q.filter(p=>p.done)];
+}
+function rowsRange(list){
+  const r=list.map(p=>p.row).sort((a,b)=>a-b),out=[];
+  for(let i=0;i<r.length;i++){let j=i;while(j+1<r.length&&r[j+1]===r[j]+1)j++;out.push(j>i?`${r[i]}–${r[j]}`:`${r[i]}`);i=j}
+  return out.join(', ');
+}
+function dueFollowups(){const t=today();return S.prospects.filter(p=>p.sent&&!p.fud&&!p.replied&&!p.audit&&!p.client&&ddiff(p.sent,t)>=3)}
+function checks(){
+  const f=[],st=stats();
+  const noDate=S.prospects.filter(p=>/^sent/i.test(p.status)&&!p.sent);
+  if(noDate.length)f.push({bad:true,title:`${noDate.length} prospects say Sent but have no Date sent`,
+    body:`The scoreboard counts emails by the Date sent column, so it shows ${st.eSent} sent. Follow-ups can't come due for these either. Sheet rows ${rowsRange(noDate)}.`,
+    copy:`In my Loopright Tax Season Sprint sheet, Prospects rows ${rowsRange(noDate)} are marked Sent but Date sent (column O) is blank. Find the real send date for each one in the outreach inbox's sent mail and fill it in.`,copyLabel:'Copy the fix for Claude'});
+  const due=dueFollowups();
+  if(due.length)f.push({bad:true,title:`${due.length} follow-up${due.length>1?'s':''} due`,body:due.slice(0,6).map(p=>`${p.firm}: sent ${fmtD(p.sent)}`).join('\n'),
+    copy:`Draft today's follow-ups from my Tax Season Sprint sheet for: ${due.map(p=>p.firm).join(', ')}. Use the Follow-up column text, and put them in for my OK.`,copyLabel:'Copy for Claude'});
+  if(st.uns.length)f.push({bad:false,title:`${st.uns.length} logged here, not in the sheet yet`,body:'The OS counts them now. Paste them into the Calls & DMs tab (or ask Claude to sync) so the sheet agrees.',copyRows:true});
+  const left=S.prospects.filter(p=>/email/i.test(p.channel)&&/not contacted/i.test(p.status)&&p.email).length;
+  if(S.loaded){
+    const days=st.eG?Math.floor(left/st.eG):0;
+    f.push({bad:left<st.eG*3,title:`${left} email prospects not contacted`,body:left<st.eG*3?`That's ${days} day${days===1?'':'s'} of sends at ${st.eG} a day. Refill the list before it runs dry.`:`About ${days} days of sends at ${st.eG} a day.`,
+      copy:left<st.eG*3?`Find 10 more CPA, bookkeeping and marketing firms in Tacoma, Olympia and Seattle for my Tax Season Sprint sheet. Real email addresses only; mark form-only firms "contact by hand". Check the sheet first so no firm is added twice.`:'',copyLabel:'Copy the refill for Claude'});
+  }
+  return f;
+}
+
+/* ---------- render ---------- */
+function renderHeader(){
+  const el=$('#sync');let cls='',txt='';
+  if(!S.sheetId)txt=S.dbOk===false?'Sheet not connected':'Waiting for settings';
+  else if(S.sheetErr&&!S.loaded){cls='err';txt='Sheet unavailable'}
+  else if(S.loaded){cls=S.full&&!S.sheetErr?'ok':'err';txt=`Sheet read ${fmtT(new Date(S.sheetAt))}`}
+  else txt='Reading sheet';
+  el.innerHTML=`<span class="dot ${cls}"></span><span>${esc(txt)}</span>`;
+  const a=$('#sheetlink');if(S.sheetId){a.href=`https://docs.google.com/spreadsheets/d/${encodeURIComponent(S.sheetId)}/edit`;a.hidden=false}else a.hidden=true;
+}
+function renderHero(){
+  const now=new Date(),st=stats(),q=queue().filter(p=>!p.done);
+  $('#clock').textContent=`Right now · ${now.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}, ${fmtT(now)}`;
+  $('#setup').hidden=!!S.sheetId||S.dbOk===null;
+  const cur=S.events.find(e=>!e.allDay&&e.start<=now&&now<e.end);
+  const nxt=S.events.find(e=>!e.allDay&&e.start>now&&ymd(e.start)===ymd(now));
+  let h='',sub='',desc='',btns=[];
+  const callBtn=p=>p&&tel(p.phone)?`<a class="btn p" href="${esc(tel(p.phone))}">Call ${esc(p.firm.length>26?p.firm.slice(0,24)+'…':p.firm)}</a>`:'';
+  const logBtn=`<button class="btn" type="button" data-hlog>Log a call</button>`;
+  if(!S.sheetId){h=S.dbOk===null?'Starting up':'Connect your sprint sheet';sub=S.dbOk===null?'Loading your settings.':'Paste the link to your Tax Season Sprint sheet. The OS reads it live and never edits it.'}
+  else if(!S.loaded&&S.sheetErr){h='Can\'t read the sprint sheet';sub=S.sheetErr;if(S.sheetCode==='approval_required')btns.push(`<button class="btn p" type="button" data-allow="sheet">Allow Google Drive</button>`)}
+  else if(!S.loaded){h='Loading your sprint';sub='Reading the Tax Season Sprint sheet and today\'s calendar.'}
+  else if(cur&&/call|dm|walk/i.test(cur.summary)){
+    h=`Calls block: ${leftStr(cur.end-now)} left`;
+    sub=`${st.cT} of ${st.cG} calls, DMs and walk-ins logged today.${q[0]?` Start with ${q[0].firm}${q[0].phone?`, ${q[0].phone}`:''}.`:''}`;
+    btns.push(callBtn(q[0]),logBtn);
+  }else if(cur&&/email|approve|send/i.test(cur.summary)){
+    h='Approve today\'s emails';sub=`${st.eT} of ${st.eG} sent today. Open Claude and say "send today's emails".`;
+    btns.push(`<button class="btn p" type="button" data-copy="send today's emails">Copy "send today's emails"</button>`);
+  }else if(cur){h=cur.summary;sub=`${leftStr(cur.end-now)} left in this block.`;desc=cur.desc}
+  else if(st.verdict&&/^done/i.test(st.verdict)&&st.cT>=st.cG){h='Done for today';sub=st.verdict+(nxt?` Next on the calendar: ${nxt.summary} at ${fmtT(nxt.start)}.`:'')}
+  else{
+    const eL=Math.max(0,st.eG-st.eT),cL=Math.max(0,st.cG-st.cT);
+    h=eL||cL?`${[eL?`${eL} email${eL>1?'s':''}`:'',cL?`${cL} call${cL>1?'s':''}`:''].filter(Boolean).join(' and ')} left today`:'Numbers hit for today';
+    sub=nxt?`Next on the calendar: ${nxt.summary} at ${fmtT(nxt.start)}.`:(q[0]?`Next call: ${q[0].firm}${q[0].phone?`, ${q[0].phone}`:''}.`:'');
+    if(cL)btns.push(callBtn(q[0]),logBtn);
+    if(eL)btns.push(`<button class="btn" type="button" data-copy="send today's emails">Copy "send today's emails"</button>`);
+  }
+  $('#h1').textContent=h;$('#hsub').textContent=sub;
+  const d=$('#hdesc');d.hidden=!desc;d.textContent=desc.length>240?desc.slice(0,238)+'…':desc;
+  const p=$('#hpace');
+  if(S.loaded&&st.day>1&&(st.eSent<st.eTD||st.cAll<st.cTD)){p.hidden=false;p.textContent=`Day ${st.day} of the sprint and behind pace: ${st.eSent} of ${st.eTD} emails and ${st.cAll} of ${st.cTD} calls logged so far.`}
+  else p.hidden=true;
+  $('#hbtns').innerHTML=btns.filter(Boolean).join('');
+  const has=S.loaded;
+  $('#me').innerHTML=has?`${st.eT}<small> / ${st.eG}</small>`:'–';$('#mebar').style.width=pct(st.eT,st.eG)+'%';
+  $('#men').textContent=has?(st.eT>=st.eG?'Done for today':`${st.eG-st.eT} to go`):'';
+  $('#mc').innerHTML=has?`${st.cT}<small> / ${st.cG}</small>`:'–';$('#mcbar').style.width=pct(st.cT,st.cG)+'%';
+  $('#mcn').textContent=has?(st.unsToday?`${st.unsToday} logged here, not in the sheet yet`:st.cT>=st.cG?'Done for today':`${st.cG-st.cT} to go`):'';
+  const sp=$('#sprint');
+  if(has&&st.start&&st.end&&st.total>0){
+    sp.hidden=false;
+    const pos=s=>Math.max(0,Math.min(100,ddiff(st.start,s)/(st.total-1)*100));
+    const t=today();const yr=pdate(st.start).getFullYear();const jan=`${yr+1}-01-01`;
+    $('#sday').innerHTML=`<b>Day ${Math.min(st.day,st.total)} of ${st.total}</b> · Tax Season Sprint`;
+    const toJan=ddiff(t,jan),toEnd=ddiff(t,st.end);
+    $('#sleft').textContent=toJan>0?`${toJan} days until January`:toEnd>=0?`${toEnd} days left in the sprint`:'Sprint over';
+    const marks=[[st.start,'s',fmtD(st.start)],[st.end,'e',fmtD(st.end)]];
+    if(jan>st.start&&jan<st.end)marks.push([jan,'','Tax season']);
+    $('#track').innerHTML=`<i style="width:${pos(t)}%"></i>`+marks.map(([d,c,l])=>`<span class="mk ${c}" style="left:${pos(d)}%"><span>${esc(l)}</span></span>`).join('')+(t>=st.start&&t<=st.end?`<span class="mk today" style="left:${pos(t)}%"><span>Today</span></span>`:'');
+  }else sp.hidden=true;
+}
+function renderQueue(){
+  const q=queue(),open=q.filter(p=>!p.done),st=stats();
+  $('#qhint').textContent=S.loaded?`${open.length} to work`:'';
+  const e=$('#qerr');e.hidden=!S.sheetErr;e.textContent=S.sheetErr;
+  if(!S.loaded){$('#queue').innerHTML=`<li class="q"><p class="hint">${S.sheetId?'Waiting for the sheet.':'Connect the sprint sheet to fill this.'}</p></li>`;$('#qmore').hidden=true;return}
+  if(!q.length){$('#queue').innerHTML='<li class="q"><p class="hint">Nobody left to call from the sheet. Refill the prospect list from the skill backbone below.</p></li>';$('#qmore').hidden=true;return}
+  const shown=S.showAll?q:q.slice(0,Math.max(6,st.cG+1));
+  $('#queue').innerHTML=shown.map((p,i)=>{
+    const t=tel(p.phone),op=S.openers[p.firm];
+    return `<li class="q${p.done?' done':''}" data-firm="${esc(p.firm)}">
+      <div class="qh">${i===0&&!p.done?'<span class="tag next">Next</span>':''}<b>${esc(p.firm)}</b><span class="tag">${esc(p.why)}</span>${p.done?'<span class="tag ok">Logged today</span>':''}</div>
+      <div class="qc">${esc([p.city,p.type].filter(Boolean).join(' · '))}${p.contact?` · ${esc(p.contact)}`:''}${p.phone?` · <span class="ph">${esc(p.phone)}</span>`:''}</div>
+      ${p.gap?`<p class="gap">${esc(p.gap)}</p>`:''}
+      ${p.last?`<p class="last">Last: ${esc(p.last.outcome)}${p.last.next?`, next: ${esc(p.last.next)}`:''} (${esc(fmtD(p.last.date))})</p>`:''}
+      <div class="qa">${t?`<a class="btn s p" href="${esc(t)}">Call</a>`:''}<button class="btn s" type="button" data-op>${op?'Hide opener':'Opener'}</button><button class="btn s" type="button" data-log>Log</button></div>
+      ${op?`<div class="op">${esc(op)}${S.opBusy[p.firm]?'':'\n'}<button class="btn s" type="button" data-opcopy>Copy</button></div>`:''}
+    </li>`}).join('');
+  $('#qmore').hidden=S.showAll||q.length<=shown.length;
+  $('#qmore').textContent=`Show the rest (${q.length-shown.length})`;
+}
+function renderScore(){
+  const st=stats();
+  if(!S.loaded){$('#score').innerHTML='<p class="hint">Waiting for the sheet.</p>';$('#mrr').textContent='–';$('#mrrg').textContent='';$('#shint').textContent='';return}
+  $('#mrr').textContent=money(st.mrr);$('#mrrg').textContent=st.mrrG?`of ${money(st.mrrG)} monthly recurring goal`:'monthly recurring';
+  $('#shint').textContent=st.total?`Day ${Math.min(st.day,st.total)} of ${st.total}`:'';
+  const rows=[
+    ['Emails sent',st.eSent,st.eTD,'target to date'],
+    ['Calls, DMs, walk-ins',st.cAll,st.cTD,'target to date'],
+    ['Replies',st.replies,0,st.eSent?`${Math.round(st.replies/st.eSent*100)}% reply rate`:''],
+    ['Audits booked',st.audits,st.aG,'sprint goal'],
+    ['Founding clients',st.founding,st.fG,'sprint goal'],
+  ];
+  $('#score').innerHTML=rows.map(([l,a,b,n])=>`<div class="sr"><div class="t"><span>${esc(l)}</span><b>${esc(a)}${b?` / ${esc(b)}`:''}</b></div>${b?`<div class="bar${a>=b?' g':''}"><i style="width:${pct(a,b)}%"></i></div>`:''}${n?`<div class="hint">${esc(n)}</div>`:''}</div>`).join('')
+    +(st.need?`<div class="sr"><div class="t"><span>Clients to cover LA</span><b>${esc(st.toGo)} to go</b></div><div class="hint">${esc(st.need)} needed at the sheet's price per client</div></div>`:'');
+}
+function renderChecks(){
+  if(!S.loaded){$('#checks').innerHTML=`<p class="hint">${S.sheetId?'Waiting for the sheet.':'Connect the sprint sheet to run checks.'}</p>`;return}
+  const f=checks();
+  $('#checks').innerHTML=f.length?f.map((x,i)=>`<div class="flag${x.bad?' bad':''}"><b>${esc(x.title)}</b><p style="white-space:pre-wrap">${esc(x.body)}</p>${x.copy?`<button class="btn s" type="button" data-fix="${i}">${esc(x.copyLabel||'Copy')}</button>`:''}${x.copyRows?'<button class="btn s" type="button" data-rows>Copy rows for the sheet</button>':''}</div>`).join(''):'<p class="hint">Nothing off. The sheet and this OS agree.</p>';
+  S._checks=f;
+}
+function renderSched(){
+  const e=$('#cerr');e.hidden=!S.calErr;e.textContent=S.calErr;
+  if(S.calCode==='approval_required')e.innerHTML=`${esc(S.calErr)} <button class="btn s" type="button" data-allow="cal">Allow Google Calendar</button>`;
+  if(!S.calLoaded){$('#sched').innerHTML=S.calErr?'':'<p class="hint">Reading your calendar.</p>';return}
+  const now=new Date(),t=today();
+  const groups=[[t,'Today'],[ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)),'Tomorrow']];
+  $('#sched').innerHTML=groups.map(([d,l])=>{
+    const evs=S.events.filter(x=>ymd(x.start)===d&&(x.allDay||x.end>now||d!==t));
+    return `<div class="day">${l}</div>`+(evs.length?evs.map(x=>{const cur=!x.allDay&&x.start<=now&&now<x.end;
+      return `<div class="ev${cur?' cur':''}"><span class="tm">${x.allDay?'All day':cur?'Now':esc(fmtT(x.start))}</span><div><b>${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.summary)}</a>`:esc(x.summary)}</b>${x.desc?`<p>${esc(x.desc.length>130?x.desc.slice(0,128)+'…':x.desc)}</p>`:''}</div></div>`}).join(''):'<p class="hint">Nothing else on the calendar.</p>');
+  }).join('');
+}
+function renderRadar(){
+  const el=$('#radar');
+  if(S.repErr){el.innerHTML=`<p class="err">${esc(S.repErr)}</p>${S.repCode==='approval_required'?'<button class="btn s" type="button" data-allow="gmail">Allow Gmail</button>':''}`;return}
+  if(S.replies==null){el.innerHTML='<p class="hint">Checks once the prospect list loads.</p>';return}
+  el.innerHTML=(S.replies.length?S.replies.map(r=>`<div class="rp">${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.subject)}</a>`:`<b>${esc(r.subject)}</b>`}<div class="hint">${esc(r.from)}${r.date?` · ${esc(r.date.toLocaleDateString([],{month:'short',day:'numeric'}))}`:''}</div>${r.snippet?`<div>${esc(r.snippet.slice(0,140))}</div>`:''}</div>`).join(''):'<p class="hint">Nothing from your prospects\' domains in this inbox.</p>')
+    +'<p class="hint" style="margin-top:8px">This watches the Gmail account connected to Claude. Replies to your outreach inbox only show up here if that inbox forwards to it.</p>';
+}
+function renderLogs(){
+  const t=today(),st=stats();
+  const e=$('#lerr');e.hidden=!S.logErr;e.textContent=S.logErr;
+  const rec=S.logs.filter(l=>l.date===t||!l.synced);
+  $('#lhint').textContent=S.logsReady?`${S.logs.filter(l=>l.date===t).length} today`:'';
+  $('#logs').innerHTML=!db?'<p class="hint">Logging needs this page\'s data store, which isn\'t available in this view.</p>':
+    rec.length?rec.map(l=>`<div class="lg"><div><b>${esc(l.firm)}</b> · ${esc(l.channel)} · ${esc(l.outcome)}${l.next?`<div class="hint">Next: ${esc(l.next)}</div>`:''}<div class="hint">${esc(l.date===t?'Today':fmtD(l.date))} ${esc(fmtT(new Date(l.at)))}${l.synced?' · in sheet':' · not in sheet yet'}</div></div><button class="x" type="button" data-del="${esc(l.id)}" aria-label="Delete this log">×</button></div>`).join(''):
+    `<p class="hint">${S.logsReady?'Nothing logged yet today.':'Loading.'}</p>`;
+  $('#lact').hidden=!db;
+  $('#lcopy').disabled=$('#lmark').disabled=!st.uns.length;
+}
+const SKILLS=[
+  ['Approve and send today\'s emails','Your 7:00 block. Claude drafts the day\'s 10 plus any follow-ups due; nothing goes out until you OK it.',"send today's emails"],
+  ['Brief me','Chief of staff: Gmail, calendar, client sites and Loopright in one phone-sized list.','brief me'],
+  ['Sync this OS into the sheet','Moves calls logged here into the Calls & DMs tab and marks them done, so the scoreboard agrees.','Read the unsynced call log in my Loopright OS artifact, add each one as a row in the Calls & DMs tab of my Loopright Tax Season Sprint sheet, then mark them synced in the OS.'],
+  ['Refill the prospect list','Outreach skill: new CPA, bookkeeping and marketing firms with real emails, no repeats.','Find 10 more CPA, bookkeeping and marketing firms in Tacoma, Olympia and Seattle for my Tax Season Sprint sheet. Real email addresses only; mark form-only firms "contact by hand". Check the sheet first so no firm is added twice.'],
+  ['Check client sites','Site ops: are your client sites up and their contact forms working?','Check all my client sites are up and their contact forms work.'],
+];
+function renderSkills(){$('#skills').innerHTML=SKILLS.map(([h,p,c],i)=>`<div class="card"><h3>${esc(h)}</h3><p>${esc(p)}</p><code>${esc(c)}</code><button class="btn s p" type="button" data-skill="${i}">Copy</button></div>`).join('')}
+function render(){renderHeader();renderHero();renderQueue();renderScore();renderChecks();renderSched();renderRadar();renderLogs()}
+
+/* ---------- logging ---------- */
+$('#chs').innerHTML=CHANNELS.map((c,i)=>`<input type="radio" name="ch" id="ch${i}" value="${esc(c)}"${i?'':' checked'}><label for="ch${i}">${esc(c)}</label>`).join('');
+$('#ocs').innerHTML=OUTCOMES.map((c,i)=>`<input type="radio" name="oc" id="oc${i}" value="${esc(c)}"><label for="oc${i}">${esc(c)}</label>`).join('');
+function openLog(firm){
+  if(!db){toast('Logging isn\'t available in this view');return}
+  $('#lf').value=firm||'';$('#ln').value='';$('#ch0').checked=true;document.querySelectorAll('[name=oc]').forEach(r=>r.checked=false);
+  $('#logp').hidden=false;(firm?$('#oc0'):$('#lf')).focus();
+}
+async function saveLog(l){
+  if(!db)throw new Error('no db');
+  const now=new Date();
+  await db.collection('calls').add({date:ymd(now),at:now.toISOString(),firm:String(l.firm||'').trim().slice(0,120),channel:String(l.channel||'Call').slice(0,30),outcome:String(l.outcome||'').slice(0,200),next:String(l.next||'').slice(0,200),synced:false});
+}
+$('#logf').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const firm=$('#lf').value.trim(),oc=document.querySelector('[name=oc]:checked');
+  if(!firm){$('#lf').focus();return}if(!oc){toast('Pick what happened');return}
+  $('#lsave').disabled=true;
+  try{await saveLog({firm,channel:document.querySelector('[name=ch]:checked').value,outcome:oc.value,next:$('#ln').value.trim()});$('#logp').hidden=true;toast(`Logged ${firm}`)}
+  catch(err){toast(err&&err.code==='quota_exceeded'?'The log is full. Sync and delete old rows.':'Couldn\'t save. Try again.')}
+  $('#lsave').disabled=false;
+});
+$('#lcancel').addEventListener('click',()=>$('#logp').hidden=true);
+$('#logp').addEventListener('click',e=>{if(e.target.id==='logp')$('#logp').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#logp').hidden=true;$('#copybox').hidden=true}});
+const tsv=()=>stats().uns.slice().sort((a,b)=>a.at.localeCompare(b.at)).map(l=>{const d=pdate(l.date);return [`${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`,l.firm,l.channel,l.outcome,l.next].map(x=>String(x||'').replace(/[\t\n]/g,' ')).join('\t')}).join('\n');
+async function markSynced(){
+  const u=stats().uns;if(!u.length||!db)return;
+  $('#lmark').disabled=true;
+  try{for(const l of u)await db.doc('calls/'+l.id).update({synced:true});toast('Marked as in the sheet')}catch(e){toast('Couldn\'t update all of them. Try again.')}
+}
+$('#lcopy').addEventListener('click',e=>copy(tsv(),e.currentTarget));
+$('#lmark').addEventListener('click',markSynced);
+$('#lnew').addEventListener('click',()=>openLog(''));
+
+/* ---------- Claude: openers, brief, ask ---------- */
+const NAME=()=>S.settings.name||'Lucas';
+function sys(){
+  const n=new Date();
+  return `You are Loopright OS, the sales chief of staff for ${NAME()}, solo founder of Loopright (Loopright Automations), a done-for-you AI automation service for small businesses, based in Lake Tapps near Tacoma, WA. Current focus: the Tax Season Sprint. Cold email (10 a day at most, new sending account) plus calls, DMs and walk-ins (5 a day) to CPA, bookkeeping and marketing firms in Tacoma, Olympia and Seattle, to book free 45-minute automation audits before tax season hits in January.
+Offer (owner-approved, never improvise): ${OFFER} Quote prices only when asked.
+Use the tools for facts. Never invent prospects, numbers, replies or meetings. You cannot send anything; never say something was sent.
+He reads this on his phone: casual, direct, short lines, no headings, no tables. If he is behind on today's numbers, say so plainly in one line. Now: ${n.toLocaleString([],{weekday:'long',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}.`;
+}
+const slim=p=>({firm:p.firm,city:p.city,type:p.type,contact:p.contact,phone:p.phone,channel:p.channel,status:p.status,gap:p.gap,emailed:p.sent||(/^sent/i.test(p.status)?'yes, date not logged':'no'),last_logged:p.last?`${p.last.outcome} on ${p.last.date}${p.last.next?`, next: ${p.last.next}`:''}`:null});
+function sprintSummary(){
+  const st=stats(),by={};for(const p of S.prospects)by[p.status||'blank']=(by[p.status||'blank']||0)+1;
+  return {loaded:S.loaded,full_sheet:S.full,day_of_sprint:st.day,sprint_days:st.total,sprint_start:st.start,sprint_end:st.end,
+    today:{emails_sent:st.eT,email_target:st.eG,calls_dms_walkins:st.cT,call_target:st.cG,logged_in_os_not_in_sheet:st.unsToday},
+    to_date:{emails_sent:st.eSent,email_target_to_date:st.eTD,calls_logged:st.cAll,call_target_to_date:st.cTD,replies:st.replies,audits_booked:st.audits,audit_goal:st.aG,founding_clients:st.founding,founding_goal:st.fG},
+    money:{mrr:st.mrr,mrr_goal:st.mrrG,clients_still_needed_for_LA:st.toGo},sheet_verdict:st.verdict,prospects_by_status:by,
+    problems:checks().map(f=>`${f.title}: ${f.body}`)};
+}
+const TOOLS=[
+  {name:'get_sprint_status',description:'Scoreboard numbers, targets, data problems and prospect counts by status from the Tax Season Sprint sheet, plus calls logged in this OS.',inputSchema:{type:'object',properties:{}},execute:()=>sprintSummary()},
+  {name:'get_call_queue',description:'Ordered list of who to call next (by-hand firms first, then recently emailed), with phone, contact and the gap to open with.',inputSchema:{type:'object',properties:{limit:{type:'number',description:'How many, up to 15'}}},execute:(i)=>queue().filter(p=>!p.done).slice(0,Math.min((i&&i.limit)||8,15)).map(slim)},
+  {name:'get_prospect',description:'Everything the sheet holds on one firm, including its email draft and follow-up text.',inputSchema:{type:'object',properties:{name:{type:'string'}},required:['name']},execute:(i)=>{const n=String(i&&i.name||'').toLowerCase();const p=S.prospects.find(x=>x.firm.toLowerCase()===n)||S.prospects.find(x=>x.firm.toLowerCase().includes(n)||n.includes(x.firm.toLowerCase()));if(!p)return {found:false};return {...slim(p),email:p.email,website:p.web,subject:p.subject,email_draft:p.draft.slice(0,1200),follow_up:p.fu.slice(0,600),date_followed_up:p.fud,replied:p.replied,audit_booked:p.audit,notes:p.notes,sheet_row:p.row}}},
+  {name:'get_schedule',description:'Calendar events today and tomorrow.',inputSchema:{type:'object',properties:{}},execute:()=>S.events.map(e=>({title:e.summary,start:e.allDay?ymd(e.start):e.start.toLocaleString(),end:e.allDay?'':e.end.toLocaleTimeString(),notes:e.desc.slice(0,300)}))},
+  {name:'get_call_log',description:'Calls, DMs and walk-ins logged in this OS, newest first, plus the sheet\'s Calls & DMs tab.',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:(i)=>{const d=(i&&i.days)||7,t=today();return {os_log:S.logs.filter(l=>ddiff(l.date,t)<d).slice(0,40).map(l=>({date:l.date,firm:l.firm,channel:l.channel,outcome:l.outcome,next:l.next,in_sheet:!!l.synced})),sheet_tab:S.sheetCalls.slice(-20)}}},
+  {name:'log_call',description:'Log a call, DM or walk-in that the user says they just did. Only when they clearly say it happened.',inputSchema:{type:'object',properties:{firm:{type:'string'},channel:{type:'string',enum:CHANNELS},outcome:{type:'string',description:'What happened, a few words'},next_step:{type:'string'}},required:['firm','outcome']},execute:async(i)=>{await saveLog({firm:i.firm,channel:i.channel||'Call',outcome:i.outcome,next:i.next_step||''});return {saved:true}}},
+];
+function route(q){
+  const s=q.toLowerCase();
+  if(q.length>240||/\b(plan|strateg\w*|why|should i|review|prioriti\w*|pricing|price|objection|pushback|week|pace|behind)\b/.test(s))return 'complex';
+  if(q.length<90&&/^(what|when|who|how many|which|list|show|next|is|did|log|logged)\b/.test(s))return 'quick';
+  return 'default';
+}
+const TIER={quick:'fast model',default:'standard model',complex:'deep model'};
+function sampleErr(e){const c=e&&e.code;if(c==='not_granted')return 'Asking Claude is turned off for this page.';if(c==='rate_limited')return 'Claude is busy right now. Try again in a minute.';return 'Claude couldn\'t answer just now. Try again.'}
+async function speak(text){if(!tts||!$('#voice').checked)return;try{await tts.speak(plain(text).slice(0,1900))}catch(e){}}
+async function ask(q,mode){
+  q=String(q||'').trim();if(!q)return;
+  if(!sample){$('#ans').hidden=false;$('#ameta').textContent='';$('#atxt').textContent='Asking Claude isn\'t available in this view.';return}
+  if(askAC)askAC.abort();askAC=new AbortController();
+  const tier=mode==='brief'?'default':route(q);
+  $('#ans').hidden=false;$('#ameta').innerHTML=`<span>Routed to the <span class="route">${esc(TIER[tier])}</span></span>`;$('#atxt').textContent='Thinking…';$('#askb').disabled=true;
+  const hist=S.chat.slice(-4).map(m=>`${m.role==='user'?'He asked':'You answered'}: ${m.content}`).join('\n');
+  const prompt=mode==='brief'
+    ?`${sys()}\n\nGive his brief now. Call get_sprint_status, get_call_queue, get_schedule and get_call_log first. Format, under 12 lines total:\nDo now (max 3): action, who it's for, why it matters.\nToday: a short list.\nWaiting on others: only if there is something.\nCall out any miss plainly. Skip empty sections.`
+    :`${sys()}${hist?`\n\nEarlier in this conversation:\n${hist}`:''}\n\nHis message: ${q}`;
+  try{
+    const r=await sample(prompt,{modelTier:tier,tools:TOOLS,cache:false,signal:askAC.signal,onText:({text})=>{$('#atxt').textContent=plain(text)}});
+    const text=plain(r.text||'');$('#atxt').textContent=text+(r.truncated?'\n…(cut off)':'');
+    if(mode==='brief'){if(db){try{await db.doc('brief/latest').set({text,at:new Date().toISOString(),by:'Loopright OS'})}catch(e){}}}
+    else{S.chat.push({role:'user',content:q.slice(0,400)},{role:'assistant',content:text.slice(0,600)});S.chat=S.chat.slice(-8)}
+    speak(text);
+  }catch(e){if(e&&e.name==='AbortError')return;$('#atxt').textContent=sampleErr(e)}
+  finally{$('#askb').disabled=false}
+}
+async function opener(firm){
+  const p=S.prospects.find(x=>x.firm===firm);if(!p)return;
+  if(S.openers[firm]&&!S.opBusy[firm]){delete S.openers[firm];renderQueue();return}
+  if(!sample){S.openers[firm]='Writing openers needs Claude, which isn\'t available in this view.';renderQueue();return}
+  S.opBusy[firm]=true;S.openers[firm]='Writing…';renderQueue();
+  const emailed=/^sent/i.test(p.status);
+  const prompt=`Write a cold-call opener for ${NAME()} of Loopright (done-for-you AI automation for small businesses, based in Lake Tapps near Tacoma). He is calling ${p.firm}${p.contact?`, contact: ${p.contact}`:''} (${p.type||'firm'}, ${p.city||'WA'}).
+The gap he spotted: ${p.gap||'none recorded'}.
+${emailed?'He already emailed them a day or two ago, so open with "I sent you a note…".':'They have no usable email, so this call is the first touch.'}
+Rules: the first 15 seconds, then ONE question. Casual, direct, confident, under 60 words. The ask is always the free 45-minute automation audit before tax season; he can offer the 10-second Instant Lead Response demo. No prices. Plain text, no quotes or labels.
+Then a blank line and "If they're slammed:" with a one-line reply that still gets a date on the calendar.`;
+  try{const r=await sample(prompt,{modelTier:'quick',cache:true,onText:({text})=>{S.openers[firm]=plain(text);const li=[...document.querySelectorAll('.q')].find(x=>x.dataset.firm===firm);const o=li&&li.querySelector('.op');if(o)o.firstChild.textContent=S.openers[firm]}});S.openers[firm]=plain(r.text||'')}
+  catch(e){S.openers[firm]=sampleErr(e)}
+  S.opBusy[firm]=false;renderQueue();
+}
+
+/* ---------- events ---------- */
+$('#askf').addEventListener('submit',e=>{e.preventDefault();const v=$('#ask').value;ask(v);$('#ask').value=''});
+$('#ask').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#askf').requestSubmit()}});
+document.querySelector('.chips').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;q==='brief'?ask('Brief me','brief'):ask(q)});
+$('#acopy').addEventListener('click',e=>copy($('#atxt').textContent,e.currentTarget));
+$('#aspeak').addEventListener('click',()=>{if(tts)tts.speak(plain($('#atxt').textContent).slice(0,1900)).catch(()=>{})});
+$('#astop').addEventListener('click',()=>{if(tts)tts.stop()});
+$('#queue').addEventListener('click',e=>{
+  const li=e.target.closest('.q');if(!li||!li.dataset.firm)return;const firm=li.dataset.firm;
+  if(e.target.closest('[data-op]'))opener(firm);
+  else if(e.target.closest('[data-log]'))openLog(firm);
+  else if(e.target.closest('[data-opcopy]'))copy(S.openers[firm]||'',e.target.closest('button'));
+});
+$('#qmore').addEventListener('click',()=>{S.showAll=true;renderQueue()});
+$('#hbtns').addEventListener('click',e=>{const q=queue().filter(p=>!p.done);if(e.target.closest('[data-hlog]'))openLog(q[0]?q[0].firm:'');const c=e.target.closest('[data-copy]');if(c)copy(c.dataset.copy,c)});
+$('#checks').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(b){const f=(S._checks||[])[+b.dataset.fix];if(f)copy(f.copy,b)}if(e.target.closest('[data-rows]'))copy(tsv(),e.target.closest('button'))});
+$('#logs').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b||!db)return;try{await db.doc('calls/'+b.dataset.del).delete();toast('Deleted')}catch(err){toast('Couldn\'t delete')}});
+$('#skills').addEventListener('click',e=>{const b=e.target.closest('[data-skill]');if(b)copy(SKILLS[+b.dataset.skill][2],b)});
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-allow]');if(!a||!mcp)return;
+  if(a.dataset.allow==='sheet'){S.sheetErr='';startSheet()}else if(a.dataset.allow==='cal'){S.calErr='';startCal()}else{S.repErr='';radar(true)}
+});
+$('#refresh').addEventListener('click',async()=>{
+  if(!mcp){toast('Connectors aren\'t available in this view');return}
+  toast('Refreshing');
+  try{await mcp.invalidate('Google Drive');await mcp.invalidate('Google Calendar')}catch(e){startSheet();startCal()}
+  radar(true);
+});
+$('#setup').addEventListener('submit',async e=>{
+  e.preventDefault();const id=sheetIdOf($('#sheetin').value);
+  if(!id){toast('That doesn\'t look like a Google Sheets link');return}
+  S.sheetId=id;startSheet();
+  if(db){try{const ref=db.doc('settings/main');const snap=await ref.get();await ref.set({...(snap.exists?snap.data():{}),sheetId:id})}catch(err){toast('Connected for now, but couldn\'t save it')}}
+  $('#sheetin').value='';
+});
+addEventListener('claude:export',e=>e.detail.setRows('#queue',queue().map(p=>({Firm:p.firm,City:p.city,Type:p.type,Contact:p.contact,Phone:p.phone,Why:p.why,Gap:p.gap,Status:p.status,'Last logged':p.last?`${p.last.outcome} ${p.last.date}`:''}))));
+setInterval(()=>{if(today()!==S.day){S.day=today();S.openers={};startCal()}renderHero();if(S.calLoaded)renderSched()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderHero()}});
+
+/* ---------- boot ---------- */
+renderSkills();render();
+const C=window.claude;
+if(C&&C.use){
+  C.use('db').then(d=>{
+    db=d;S.dbOk=!!d;
+    if(!d){render();return}
+    const tm=setTimeout(()=>{if(!S.logsReady){S.logErr='The log can\'t be reached yet. It will appear when it loads.';renderLogs()}},10000);
+    d.collection('calls').orderBy('at','desc').limit(400).onSnapshot(s=>{S.logs=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache){S.logsReady=true;S.logErr='';clearTimeout(tm)}render()},e=>{clearTimeout(tm);S.logErr='The call log stopped updating. Reload the page to reconnect.';renderLogs()});
+    d.doc('settings/main').onSnapshot(s=>{
+      if(!s.exists&&s.metadata.fromCache)return;
+      S.settings=s.exists?{...s.data()}:{};
+      const id=sheetIdOf(S.settings.sheetId||'');
+      if(id&&id!==S.sheetId){S.sheetId=id;startSheet()}else if(!id&&!S.sheetId){S.dbOk=true;render()}
+    },()=>{render()});
+    d.doc('brief/latest').onSnapshot(s=>{
+      if(!s.exists)return;const b=s.data();S.brief=b;
+      if($('#ans').hidden&&b&&b.text){$('#ans').hidden=false;$('#ameta').textContent=`Last brief · ${new Date(b.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}`;$('#atxt').textContent=String(b.text)}
+    },()=>{});
+  }).catch(()=>{S.dbOk=false;render()});
+  C.use('mcp').then(m=>{mcp=m;if(!m){S.sheetErr=S.sheetId?'Connectors aren\'t available in this view.':'';S.calErr='Connectors aren\'t available in this view.';render();return}startCal();if(S.sheetId)startSheet()}).catch(()=>{});
+  C.use('sample').then(s=>{sample=s;if(!s)document.querySelector('.ask .hint').textContent='Asking Claude isn\'t available in this view. The rest of the OS still works.'}).catch(()=>{});
+  C.use('tts').then(t=>{tts=t;if(!t)return;$('#voicet').hidden=false;$('#aspeak').hidden=false;t.onState(({state})=>{$('#astop').hidden=state!=='speaking';$('#aspeak').hidden=state==='speaking'})}).catch(()=>{});
+  C.use('dictation').then(d=>{
+    dict=d;if(!d)return;const mic=$('#mic');mic.hidden=false;
+    d.onPartial(({text})=>{$('#ask').value=(dictBase+' '+text).trim()});
+    d.onFinal(({text})=>{dictBase=(dictBase+' '+text).trim();$('#ask').value=dictBase});
+    d.onState(({state})=>{const on=state==='listening';mic.classList.toggle('on',on);mic.setAttribute('aria-pressed',String(on));mic.textContent=on?'Stop':'Talk';
+      if(listening&&!on){listening=false;if($('#ask').value.trim())$('#askf').requestSubmit()}listening=on});
+    mic.addEventListener('click',()=>{
+      if(listening){d.stop().catch(()=>{});return}
+      dictBase=$('#ask').value.trim();
+      d.start().catch(e=>{if(e&&e.code==='not_granted')mic.hidden=true;else toast('Couldn\'t start the mic')});
+    });
+  }).catch(()=>{});
+}else{
+  S.dbOk=false;S.calErr='Open this page on claude.ai to connect your sheet and calendar.';render();
+}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
