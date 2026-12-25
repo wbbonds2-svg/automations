@@ -26,3 +26,4 @@ a fake Claude and a fake Spotify. The voice models are real: they load from `../
     node run35.js             # news when web search fails, Reddit, learn a skill from YouTube and guides
     node run36.js             # Growth agent: sales and marketing plans, this week's actions to directives
     node run37.js             # web search through Brave when Claude's search is refused: plans, search, skills, leads (only real results kept)
+    node run38.js             # questions: ask_lucas, cards with a pick and a default, tap/type/voice answers, memories, daily questionnaire question

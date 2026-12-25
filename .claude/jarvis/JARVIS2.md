@@ -72,3 +72,12 @@ Memory kinds now include pricing and lesson. Jarvis saves a memory when he appro
 - **A postal address for the email footer** (CAN-SPAM). A PO box or virtual mailbox works.
 - **Monthly goals:** revenue, new clients, MRR.
 - **Optional connectors in claude.ai** for Parts 7 and 1: Notion, Google Sheets, HubSpot or another CRM, a smart-home hub.
+
+## Questions (2026-12-25) — done
+Lucas sent a video: "you're not getting good outcomes from AI because it doesn't ask you enough questions; computers have to learn us." Built:
+- `questions/*` with options, a recommended pick, a default if he doesn't answer, and a due date. Cards at the top of Mission Control → Needs you (tap, type, or "Not relevant"); "Answered lately" list.
+- Voice: "ask me my questions" / "any questions for me?" / "ask me more" reads them one at a time with the options ("One: …, my pick"); answers by number, by option name, "your pick", or free text; "skip" and "stop". The morning greeting says how many are waiting.
+- Chat: the system prompt tells Jarvis and Astra to ask 1-3 multiple-choice questions before guessing, end substantial answers with one learning question, and save decisions that can wait with `ask_lucas`; `answer_question`, `get_questions` tools; open questions and recent answers are in every prompt.
+- Every answer is saved as a memory; questionnaire questions also fill `brain/questionnaire`; a mailing-address answer fills the email footer. One unanswered questionnaire question is asked a day.
+- Shifts: SHIFTS.md rule 7 and "Questions" section: apply answers at the start of a shift, apply defaults when due, ask up to 3 per shift instead of guessing.
+- Test: tests/run38.js.

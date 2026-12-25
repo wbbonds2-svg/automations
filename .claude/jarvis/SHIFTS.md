@@ -27,6 +27,19 @@ Lucas's Jarvis is the new HQ. Scheduled shifts and the job runner fire into the 
 3. Never delete Lucas's data. Archive instead (`archived: true`). Never store passwords, keys, card or account numbers.
 4. Saved house rules in `rules/*` apply to every shift and job.
 5. Finish every shift with one `runs/<YYYYMMDD>-<shift>` doc and the `agents/<id>` updates. Keep the chat reply to about 3 lines.
+7. **Ask him questions (added 2026-12-25).** Lucas wants his AI to ask him far more questions so it learns what he wants ("computers have to learn us"). Never guess silently on something only he can decide, and never stall waiting for him: ask through `questions/*` with a recommended option and a default, then keep working. See "Questions" below.
+
+## Questions (every shift)
+
+Lucas asked for this on 2026-12-25: every shift and every chat should ask him questions so Jarvis understands him better. The page shows open questions at the top of Mission Control → Needs you (tap an option, type, or say "ask me my questions"), and the greeting tells him how many are waiting.
+
+- **Format**: `questions/<id>` = `{q, why (one line), options: [{label, detail?}] (2-4, empty for a free-text question), rec (index of your pick, -1 for none), fallback (exactly what you'll do if he doesn't answer), due (YYYY-MM-DD), source: "shift:<name>" | "astra" | "jarvis", topic, field? ("postal" saves the answer as `brain/meta.postal`), status: "open", at}`. Ids `q-<shift>-<YYYYMMDD>-<n>`. Short labels he can tap or say ("Draft it now", not a paragraph).
+- **Start of every shift**: read `questions/*`. For each `answered` one without `applied: true` that this kind of shift can act on (a shift asked it, or it's about the business), do what the answer says, set `applied: true` and `appliedAt`, and mention it in the run ("You said wait until Jan 5, so the PSSC nudge is scheduled for then."). For each `open` one past `due` with a fallback, set `status: "defaulted"`, do the fallback, and set `applied: true`. Answers are his instructions; save the durable ones as `mem` (the page already saves each answer as a `decision` memory).
+- **End of every shift**: if you hit a decision only he can make, a guess you had to make, or a gap in what Jarvis knows about him, write 1-3 questions instead of guessing or doing nothing. Prefer multiple choice with your recommendation and a safe default, so nothing waits on him. Skip it when nothing real came up. Never re-ask something answered in `questions/*`, `mem`, `brain/profile` or `brain/vision`, and never ask a near-duplicate of an open one.
+- **Limits**: at most 3 new questions a shift and 12 open in total. Push only when a question blocks money or a client (one line: "Question for you in Jarvis: ...").
+- **Debrief**: end with one question about the day that teaches Astra something about how he works (what got in the way, what he'd change), options plus "other".
+- **Night lab**: one question to understand him or his business better, from what you saw that day. If `brain/questionnaire` has answers newer than `brain/vision.at`, refresh `brain/vision` (`text` under 900 characters, `summary` 250-500 words, his words only) so Jarvis reads the new answers.
+- The page asks one unanswered questionnaire question a day on its own (`source: "qn"`, `qn: <number>`); answers land in `brain/questionnaire` too.
 
 ## Sending email
 

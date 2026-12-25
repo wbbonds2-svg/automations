@@ -368,7 +368,7 @@ async function copy(t,btn){try{await navigator.clipboard.writeText(t);if(btn){co
 /* =============== state =============== */
 const S={persona:'jarvis',state:'idle',preview:null,autoHue:true,paused:matchMedia('(prefers-reduced-motion: reduce)').matches,
   mem:[],memReady:false,memOrder:[],astraItems:[],tasks:[],vitals:[],usage:null,meta:{},metaReady:false,profile:null,digest:null,turnDocs:[],
-  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],dnc:[],incidents:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
+  reports:[],skills:[],wire:null,inbox:[],events:[],calLoaded:false,calErr:'',unread:null,agents:{},runs:[],mail:[],leads:[],dnc:[],incidents:[],questions:[],ideas:[],running:{},music:null,jobs:[],attach:[],jobSeen:null,rules:[],clients:[],ledger:[],invoices:[],outbox:[],sys:{},usageCalls:null,faq:null,connErr:{},connOk:{},mcTab:'needs',projects:[],weather:null,xpulse:null,
   last:null,busy:false,listening:false,cancelVoice:false,limits:null,imp:null,impStop:false,auto:{},drawer:null,brainKind:'all',brainQ:'',editing:null};
 let db=null,mcp=null,sample=null,dict=null,tts=null,assets=null,dictBase='',askAC=null,wq=Promise.resolve();
 const NAME=()=>S.meta.name||'the user';
@@ -1043,6 +1043,7 @@ function greetText(){const h=new Date().getHours(),p=S.persona,name=p==='astra'?
   const now=Date.now(),ev=S.events.filter(e=>!e.allDay&&ymd(e.start)===today()&&e.start>now);
   if(ev.length)out.push(ev.length===1?`You've got ${ev[0].summary} at ${hm(ev[0].start)}.`:`${ev.length} things on the calendar, starting with ${ev[0].summary} at ${hm(ev[0].start)}.`);else if(S.calLoaded)out.push('Your calendar is clear.');
   const n=needsList().length;if(n)out.push(n===1?'One thing needs you.':`${n} things need you.`);
+  const nq=qOpen().length;if(nq)out.push(nq===1?'I have one question for you. Say "ask me" when you have a second.':`I have ${nq} questions for you. Say "ask me" when you have a minute.`);
   const rem=TIMERS.reminders().filter(x=>x.day==='today');if(rem.length)out.push(`Reminder at ${rem[0].at}: ${rem[0].about}.`);
   return out.join(' ')}
 async function maybeGreet(){if(S.meta.greet===false||S.greeted===today()||!inApp()||document.hidden||!S.metaReady)return;const h=new Date().getHours();if(h<5||h>=12)return;if(S.meta.greetDay===today())return;
@@ -1703,7 +1704,7 @@ const TOOLS=[
  {name:'play_music',description:'Play a song, artist, album or playlist on Spotify. Finds it and puts a Play button on screen (the user taps it to start playback).',inputSchema:{type:'object',properties:{query:{type:'string',description:'e.g. "Back in Black AC/DC" or "lofi beats playlist"'}},required:['query']},execute:i=>playMusic(i.query)},
  {name:'get_recent_conversations',description:'What the user and you talked about over the last N days (questions and short answers).',inputSchema:{type:'object',properties:{days:{type:'number'}}},execute:i=>{const d=Math.min(14,Number(i.days)||7);return S.turnDocs.filter(x=>ddiff(x.day,today())<d).flatMap(x=>(x.items||[]).map(t=>({day:x.day,q:String(t.q).slice(0,240),a:String(t.a).slice(0,240)}))).slice(-60)}},
 ];
-const TOOL_PRI=['search_web','get_news','learn_skill','growth_plan','get_plan','play_on_tv','youtube_on_tv','spotify_control','business_status','log_money','money','add_invoice','mark_invoice_paid','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth','get_incidents','resolve_incident','plan_to_tasks'];
+const TOOL_PRI=['search_web','get_news','learn_skill','growth_plan','get_plan','play_on_tv','youtube_on_tv','spotify_control','business_status','ask_lucas','answer_question','log_money','money','add_invoice','mark_invoice_paid','get_queues','send_email','approve_email','get_schedule','search_inbox','start_job','get_leads','update_lead','get_outreach','set_timer','pc_control','tv_control','remember','search_memory','add_directive','get_ideas','set_idea_status','reject_email','edit_email','draft_outreach','add_lead','find_leads','generate_ideas','save_idea','create_project','deep_research','get_weather','save_routine','look_at_screen','open_on_pc','get_projects','project_note','crypto_prices','x_pulse','get_overnight_report','add_rule','clients','use_connector','connectors_list','connector_help','get_jobs','run_agent','play_music','complete_directive','forget','update_vital','list_directives','set_weekly_usage','get_recent_conversations','set_goals','set_client_mrr','client_profile','update_client','add_client','client_growth','get_incidents','resolve_incident','plan_to_tasks','get_questions'];
 function toolSet(){const all=[...TOOLS,...TOOLS_V4,...TOOLS_V5];const max=(S.limits&&S.limits.tools&&S.limits.tools.maxCount)||all.length;if(all.length<=max)return all;return TOOL_PRI.map(n=>all.find(t=>t.name===n)).filter(Boolean).slice(0,max)}
 function personaIntro(p){return p==='astra'
   ?`You are ASTRA (she/her), ${NAME()}'s AI strategist and creative partner. Voice: warm, quick, visionary and a little playful, but always honest. You think in offers, bets and systems; push for the bold move, and say plainly when an idea is weak. You run the Idea Lab, Automation Lab, Market Radar, Content and Strategist agents. JARVIS (he/him) runs operations: inbox, outreach, leads, follow-ups and the agenda.`
@@ -1721,11 +1722,13 @@ function sysPrompt(q,p){
 You both live inside ${NAME()}'s command center and share one memory. They often hear you through text-to-speech, so default to short spoken-style answers (2-6 sentences) unless they ask for depth; no tables, no headings, no emoji, no URLs read aloud.
 You remember. Use the memory below naturally; never claim to remember something that is not there. Durable facts from this conversation are saved automatically after you reply; use remember only when they explicitly ask.
 Honesty over comfort: if something they are doing is off, say so plainly, then help.
-You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv, which turns the TV on itself), turn the LG TV on or off and open apps on it (tv_control), and change the volume, queue songs or say what's playing (spotify_control), look at their screen when they ask about what they're seeing (look_at_screen), control the PC's volume, media keys and lock, and report on the PC (pc_control), open apps and websites on their PC (open_on_pc), set timers and spoken reminders (set_timer), save their own voice routines ("when I say movie time…", save_routine), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email sends from the Loopright Gmail without asking; they don't want to approve emails. Set needs_review only for money disputes, legal, complaints, refunds or promises beyond the standard offer. Only say an email went out after the tool confirms it was queued.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
+You can read the calendar and inbox, run the HQ agents, hand real work to Claude Code (start_job), send email, track money and clients, manage directives, queue music, search the web for anything current (search_web: news, people, prices, sports; never guess), run deep research with a fact-check pass (deep_research), give the home weather (get_weather) and crypto prices, see what's trending on X (x_pulse), play music on their TVs (play_on_tv, which turns the TV on itself), turn the LG TV on or off and open apps on it (tv_control), and change the volume, queue songs or say what's playing (spotify_control), look at their screen when they ask about what they're seeing (look_at_screen), control the PC's volume, media keys and lock, and report on the PC (pc_control), open apps and websites on their PC (open_on_pc), set timers and spoken reminders (set_timer), save their own voice routines ("when I say movie time…", save_routine), run multi-day projects together with your partner (create_project, get_projects), and use every app connected to their Claude through connectors_list and use_connector (Zoho CRM, Books, Projects, Desk, Drive, Docs, Make, Apollo, Canva, Higgsfield, Zoom and more).\nEmail: send_email only writes a draft; he approves every outgoing message (since Dec 18) in Mission Control or by saying "send it". Never say an email went out until it is approved and sent.\nAsk before spending money or credits (Higgsfield, Apollo enrichment, purchases) and before big builds; everything else, just do it.
 Now: ${n.toLocaleString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}.
 
 HOUSE RULES (always follow these):
 ${rulesBlock()}
+
+${askBlock()}
 
 WHO THEY ARE (brain profile):
 ${prof}${S.vision&&S.vision.text?`\n\nHIS GOALS AND PLAN (from his questionnaire, ${String(S.vision.at||'').slice(0,10)}):\n${S.vision.text}`:''}
@@ -2636,6 +2639,88 @@ async function qnAction(a,id,b){if(a==='q_sec'){S.qnSec=+id;renderMission();$('#
   if(a==='q_voice'){closeDrawer();S.lastVia='voice';qnStart('voice');return}
   if(a==='q_copy'){copy(S.vision&&S.vision.summary||'',b);return}
   if(a==='q_file'){try{const r=await qnFile();toast(r.error||`Saved: summary, ${r.memories} memories, ${r.rules} rules${r.goals?', this month\'s goals':''}.`)}catch(e){toast(String(e.message||e))}renderMission();return}}
+/* =============== Questions: Jarvis and Astra ask him, so they understand him (Dec 25) ===============
+   He asked for this after a video: "computers have to learn us, so have your AI ask you way more questions."
+   questions/<id>: {q, why, options: [{label, detail}], rec (index of the recommended option, -1 for none), fallback (what happens with no answer),
+   due (YYYY-MM-DD), source (jarvis|astra|shift:<name>|qn), topic, qn (questionnaire number), field (postal), status: open|answered|defaulted|dismissed,
+   answer, answeredAt, via, applied (a shift acted on it), at}. Chats and shifts ask; he answers with a tap, by typing, or out loud ("ask me my questions").
+   Every answer becomes a memory (and a questionnaire answer when it came from there). Past its due date with no answer, the default stands and the shift
+   that asked applies it. Once a day one unanswered questionnaire question is asked, so the 60 get answered a little at a time. */
+const qWords=t=>new Set(String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2));
+function qSame(a,b){const A=qWords(a),B=qWords(b);if(!A.size||!B.size)return false;let n=0;for(const w of A)if(B.has(w))n++;return n/Math.max(A.size,B.size)>=.75}
+const qOpen=()=>(S.questions||[]).filter(q=>q.status==='open').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||String(a.at).localeCompare(String(b.at)));
+function qOpts(x){return (Array.isArray(x)?x:[]).map(o=>typeof o==='string'?{label:o.trim().slice(0,80)}:o&&o.label?{label:String(o.label).trim().slice(0,80),detail:String(o.detail||'').slice(0,200)}:null).filter(o=>o&&o.label).slice(0,5)}
+const qDoc=x=>{const d={...x};delete d.id;return d};
+async function askQ(i,source){if(!db)return {error:'The brain store is not available.'};const q=String(i.question||i.q||'').trim().slice(0,400);if(q.length<6)return {error:'Ask a real question.'};
+  const dup=(S.questions||[]).find(x=>x.status==='open'&&qSame(x.q,q));if(dup)return {ok:true,id:dup.id,duplicate:true,note:'He already has this question open.'};
+  if(qOpen().length>=12)return {error:'He already has 12 open questions. Wait for answers before asking more.'};
+  const opts=qOpts(i.options);let rec=Number.isInteger(i.recommended)?i.recommended:-1;if(rec<0||rec>=opts.length)rec=-1;
+  const id='q-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const d={q,why:String(i.why||'').trim().slice(0,300),options:opts,rec,fallback:String(i.if_no_answer||i.fallback||'').trim().slice(0,300),due:i.due?leadDate(i.due):'',source:String(source||i.source||'jarvis').slice(0,40),topic:String(i.topic||'').slice(0,40),status:'open',at:nowIso()};
+  if(i.qn)d.qn=+i.qn;if(i.field)d.field=String(i.field);
+  S.questions=[{id,...d},...(S.questions||[])];await write(()=>db.doc('questions/'+id).set(d));qRefresh();return {ok:true,id,open:qOpen().length}}
+async function answerQ(id,ans,via){const x=(S.questions||[]).find(q=>q.id===id);if(!x)return {error:'No such question.'};let a=String(ans||'').trim().slice(0,2000);
+  if(/^\d$/.test(a)&&x.options&&x.options[+a-1])a=x.options[+a-1].label;if(!a)return {error:'The answer is empty.'};
+  Object.assign(x,{status:'answered',answer:a,answeredAt:nowIso(),via:via||'tap'});await write(()=>db.doc('questions/'+id).set(qDoc(x)));
+  if(x.qn)await qnSave(x.qn,a);
+  if(x.field==='postal'&&a.length>8&&/\d/.test(a))await saveMeta({postal:a.slice(0,200)});
+  addMem(`Asked "${x.q}", Lucas answered: ${a}`.slice(0,420),x.qn?'profile':'decision','questions',['asked']).catch(()=>{});
+  qRefresh();return {ok:true,question:x.q,answer:a}}
+async function dismissQ(id){const x=(S.questions||[]).find(q=>q.id===id);if(!x)return;Object.assign(x,{status:'dismissed',answeredAt:nowIso()});await write(()=>db.doc('questions/'+id).set(qDoc(x)));qRefresh()}
+function qDefaults(){const t=today();for(const x of (S.questions||[]).filter(x=>x.status==='open'&&x.due&&x.due<t&&x.fallback)){x.status='defaulted';x.defaultedAt=nowIso();write(()=>db.doc('questions/'+x.id).set(qDoc(x)))}}
+// once a day: one questionnaire question he hasn't answered, so the 60 get done a little at a time
+async function maybeDailyQ(force){if(!db||!S.metaReady||!S.qReady)return null;if(!force&&S.meta.askDay===today())return null;
+  if((S.questions||[]).some(x=>x.status==='open'&&x.qn))return null;const n=qnNext(0);if(!n)return null;
+  if(!force)await saveMeta({askDay:today()});const it=QN_ALL[n-1];
+  return askQ({question:it.q,why:`From your goals questionnaire (${it.sec}, ${n} of 60). One a day, so Jarvis learns what you want without a 60-question sitting.`,if_no_answer:'No rush. It waits here, and I ask a different one tomorrow.',topic:'about you',qn:n},'qn')}
+function qRefresh(){if(S.drawer==='mission'&&(S.mcTab||'needs')==='needs'&&!typingInDrawer())renderMission()}
+function qFrom(x){const s=String(x.source||'');return s==='qn'?'about you':s.startsWith('shift:')?s.slice(6)+' shift':s==='astra'?'Astra':'Jarvis'}
+function qCard(x){const o=x.options||[],late=x.due&&x.due<today(),det=o.filter(p=>p.detail);
+  return `<div class="card"><div class="h"><span>${esc(x.q)}</span><span class="s">${esc(qFrom(x))}</span></div>${x.why?`<p>${esc(x.why)}</p>`:''}
+    ${o.length?`<div class="brow">${o.map((p,k)=>`<button class="btn${k===x.rec?' p':''}" type="button" data-act="a_pick" data-id="${esc(x.id)}" data-k="${k}">${esc(p.label)}${k===x.rec?' (recommended)':''}</button>`).join('')}</div>`:''}
+    ${det.length?`<div class="s">${det.map(p=>`${esc(p.label)}: ${esc(p.detail)}`).join(' · ')}</div>`:''}
+    <div class="brow"><input class="inp" id="qa-${esc(x.id)}" placeholder="${o.length?'Or type your own answer':'Type your answer'}" style="flex:1" aria-label="Your answer"><button class="btn${o.length?'':' p'}" type="button" data-act="a_type" data-id="${esc(x.id)}">Answer</button><button class="btn" type="button" data-act="a_skip" data-id="${esc(x.id)}">Not relevant</button></div>
+    ${x.fallback?`<div class="s">${late?'No answer yet, so the default stands':`If you don't answer${x.due?' by '+esc(x.due):''}`}: ${esc(x.fallback)}</div>`:''}</div>`}
+function qBlock(){const L=qOpen(),done=(S.questions||[]).filter(x=>/answered|defaulted/.test(x.status)).sort((a,b)=>String(b.answeredAt||b.defaultedAt||'').localeCompare(String(a.answeredAt||a.defaultedAt||''))).slice(0,6);
+  return (L.length?`<h3>Questions for you · ${L.length}</h3><p class="note">This is how Jarvis and Astra learn what you want. Tap an option, type your own, or say "ask me my questions".</p>${L.slice(0,8).map(qCard).join('')}`:'')
+    +(done.length?`<details><summary class="s">Answered lately (${done.length})</summary>${done.map(x=>`<div class="card"><div class="h"><span>${esc(x.q)}</span><span class="s">${esc(x.status==='defaulted'?'default':ago(x.answeredAt))}</span></div><p>${esc(x.status==='defaulted'?'No answer: '+(x.fallback||''):x.answer)}</p></div>`).join('')}</details>`:'')}
+async function qAction(a,id,b){
+  if(a==='a_pick'){const x=(S.questions||[]).find(q=>q.id===id);const o=x&&x.options&&x.options[+b.dataset.k];if(!o)return;const r=await answerQ(id,o.label,'tap');toast(r.error||'Got it. That goes in the brain.');renderMission();return}
+  if(a==='a_type'){const el=$('#qa-'+id);const v=el&&el.value.trim();if(!v){toast('Type an answer first');return}const r=await answerQ(id,v,'typed');toast(r.error||'Got it. That goes in the brain.');renderMission();return}
+  if(a==='a_skip'){await dismissQ(id);toast('Dropped.');renderMission();return}}
+// for the chat: what's waiting on him and what he answered lately
+function askBlock(){const L=qOpen().slice(0,6),A=(S.questions||[]).filter(x=>x.status==='answered').sort((a,b)=>String(b.answeredAt).localeCompare(String(a.answeredAt))).slice(0,8);
+  return `ASK HIM QUESTIONS (he asked for this on Dec 25: "computers have to learn us, so have your AI ask way more questions"):
+- Your job is to understand him. When a request is ambiguous, has a real choice in it, or you would be guessing, ask before doing it: 1 to 3 short questions, each with 2 to 4 options, your pick marked, and what you'll do if he doesn't answer. Spoken style: "Quick question: … One, … (my pick). Two, … If you don't say, I'll go with one."
+- After a substantial answer or a finished task, end with one question that teaches you something about him or his business (goals, preferences, clients, what's working), unless you just asked one or he's in a hurry. Never ask what the memory, profile, goals or answers below already tell you.
+- A decision that can wait, or anything he should answer later: save it with ask_lucas (it shows in Mission Control and he can answer by voice). When he answers a saved question in conversation, record it with answer_question.
+OPEN QUESTIONS (waiting on him):
+${L.map(x=>`- [${x.id}] ${x.q}${x.options&&x.options.length?' Options: '+x.options.map(o=>o.label).join(' / '):''}${x.fallback?' Default: '+x.fallback:''}`).join('\n')||'- none'}
+HIS RECENT ANSWERS (use them):
+${A.map(x=>`- ${x.q} → ${x.answer}`).join('\n')||'- none yet'}`}
+// out loud: "ask me my questions"; his next words answer, "skip" moves on, "stop" pauses
+function qSpeakText(x,n,of){const o=x.options||[];const lead=of>1?`Question ${n} of ${of}. `:'';
+  return `${lead}${x.q}${o.length?` ${o.map((p,k)=>`${['One','Two','Three','Four','Five'][k]}: ${p.label}${k===x.rec?', my pick':''}.`).join(' ')} Or say your own.`:''}`}
+async function qVoiceStart(via,more){let L=qOpen();if(!L.length||more){const r=await maybeDailyQ(true);if(r&&r.ok)L=qOpen()}
+  if(!L.length){sayQuick('questions','No questions for you right now. You\'re all caught up.',via||'voice','questions');return}
+  S.qVoice={ids:L.map(x=>x.id),i:0,via:via||'voice',until:Date.now()+10*60e3};S.convo={until:Date.now()+5*60e3};
+  sayQuick('questions',(L.length>1?`I have ${L.length}. `:'')+qSpeakText(L[0],1,L.length),via||'voice','questions')}
+function qNext(v,via){const st=S.qVoice;st.i++;const id=st.ids[st.i];const x=id&&(S.questions||[]).find(q=>q.id===id&&q.status==='open');
+  if(!x){if(st.i<st.ids.length)return qNext(v,via);S.qVoice=null;S.convo=null;return false}
+  st.until=Date.now()+10*60e3;return qSpeakText(x,st.i+1,st.ids.length)}
+function qMatch(x,l){const o=x.options||[];if(!o.length)return null;const t=l.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim();
+  if(/\b(your pick|you pick|recommended|whatever you (think|recommend|said)|go with yours|the default|sounds good|do that|yes|yeah|yep|sure)\b/.test(t)&&x.rec>=0)return x.rec;
+  const ord=[['one','first','1'],['two','second','2'],['three','third','3'],['four','fourth','4'],['five','fifth','5']];
+  for(let k=0;k<o.length;k++)if(new RegExp(`^(?:(?:option|number|the)\\s+)?(?:${ord[k].join('|')})(?:\\s+(?:one|option))?$`).test(t))return k;
+  let best=-1,bs=0;for(let k=0;k<o.length;k++){const W=[...qWords(o[k].label)];if(!W.length)continue;const hit=W.filter(w=>t.includes(w)).length/W.length;if(hit>bs){bs=hit;best=k}}
+  return bs>=.6?best:null}
+async function qHeard(v,via){const st=S.qVoice;if(!st||Date.now()>st.until)return false;const l=String(v).replace(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)\b[\s,]*/i,'').trim();
+  const x=(S.questions||[]).find(q=>q.id===st.ids[st.i]);
+  if(/^(stop|pause|later|not now|that'?s (enough|all)( for now)?|done for now|no more)\b/i.test(l)){S.qVoice=null;S.convo=null;sayQuick(v,`No problem. ${qOpen().length?'They\'ll wait in Mission Control.':''}`,via,'questions');return true}
+  if(!x||/^(skip|next|pass|i don'?t know|not sure|no idea)\b[.!]?$/i.test(l)){const t=qNext(v,via);sayQuick(v,t||'That was the last one.',via,'questions');return true}
+  const k=qMatch(x,l);if(k==null&&(/^(yes|yeah|yep|sure|ok(ay)?|fine|whatever|your pick|you pick|go with your pick|sounds good|no)\b[.!]?$/i.test(l)||(x.field==='postal'&&!/\d/.test(l)))){sayQuick(v,`I need a real answer for that one. ${qSpeakText(x,st.i+1,st.ids.length)}`,via,'questions');st.until=Date.now()+10*60e3;return true}
+  const r=await answerQ(x.id,k!=null?x.options[k].label:l,'voice');const t=qNext(v,via);
+  sayQuick(v,`${r.error?r.error:`Got it: ${String(r.answer).slice(0,90)}.`} ${t||'That\'s all my questions. Thanks, that helps me understand you.'}`,via,'questions');return true}
 /* =============== Growth: marketing and sales plans built from his real numbers (Astra) ===============
    plans/<kind>-<date>: {kind: marketing|sales, plan: {...sections}, week: [{text, day}], at, basedOn}. Each plan reads the business
    (money, goals and pace, pipeline, outreach results, clients, prices, lessons, his questionnaire) and researches the market on the
@@ -2698,6 +2783,9 @@ const TOOLS_V5=[
  {name:'client_growth',description:'For a client: "opportunities" finds automations to sell them from their profile, "proposal" drafts a proposal, "plan" drafts the project plan. Saved on the client for him to edit; nothing is sent.',inputSchema:{type:'object',properties:{client:{type:'string'},what:{type:'string',enum:['opportunities','proposal','plan']}},required:['client','what']},
   execute:i=>clientGrowth(i.client,i.what)},
  {name:'business_status',description:'The whole business in one read: money this month (one-time vs recurring, profit, owed, overdue), MRR, goals and whether he is on pace, the lead pipeline, outreach results, clients, ideas, today\'s scorecard, and "focus": the top things worth his time, each with why and the next step. Use for "how is the business doing", "what should I focus on", "am I on track", "how did today go".',inputSchema:{type:'object',properties:{}},execute:()=>bizStatus()},
+ {name:'ask_lucas',description:'Save a question for him to answer later (shows in Mission Control → Needs you; he can answer by tapping, typing or saying "ask me my questions"). Use for a decision that can wait or anything you need to understand him better. Give 2-4 short options when it is a choice, mark your recommendation, and say what you will do if he does not answer.',inputSchema:{type:'object',properties:{question:{type:'string'},why:{type:'string',description:'one line: why you are asking'},options:{type:'array',items:{type:'string'}},recommended:{type:'number',description:'index of your pick in options, 0-based'},if_no_answer:{type:'string',description:'what happens if he does not answer'},due:{type:'string',description:'answer-by date: YYYY-MM-DD, tomorrow, friday, in 3 days'},topic:{type:'string'}},required:['question']},execute:i=>askQ(i,S.persona==='astra'?'astra':'jarvis')},
+ {name:'answer_question',description:'Record his answer to one of the saved open questions (ids are in OPEN QUESTIONS) when he answers it in conversation.',inputSchema:{type:'object',properties:{id:{type:'string'},answer:{type:'string'}},required:['id','answer']},execute:i=>answerQ(i.id,i.answer,'chat')},
+ {name:'get_questions',description:'List saved questions: open ones waiting on him, or recent answers.',inputSchema:{type:'object',properties:{status:{type:'string',enum:['open','answered','all']}}},execute:i=>{const st=i.status||'open';return (S.questions||[]).filter(x=>st==='all'||x.status===st).slice(0,20).map(x=>({id:x.id,q:x.q,options:(x.options||[]).map(o=>o.label),recommended:x.rec,default:x.fallback,due:x.due,status:x.status,answer:x.answer}))}},
  {name:'set_goals',description:'Set this month\'s business goals: revenue (dollars), mrr (monthly recurring dollars) and/or clients (new clients). Only numbers he gave.',inputSchema:{type:'object',properties:{revenue:{type:'number'},mrr:{type:'number'},clients:{type:'number'}}},execute:i=>setGoals(i)},
  {name:'set_client_mrr',description:'Record what a client pays every month (their retainer), for MRR tracking. 0 if they stopped.',inputSchema:{type:'object',properties:{client:{type:'string'},mrr:{type:'number'}},required:['client','mrr']},execute:i=>setClientMrr(i.client,i.mrr)},
  {name:'get_outreach',description:'Outreach and email approval queue: drafts waiting for his OK, approved/scheduled ones, recent sends, and stats (sent this week, reply rate, meetings, bounces, do-not-contact count).',inputSchema:{type:'object',properties:{}},
@@ -2787,7 +2875,7 @@ function mcBody(t){
   if(t==='leads')return leadsBody();
   if(t==='plan')return qnBody();
   if(t==='outreach')return outreachBody();
-  if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails wait for your OK before they go out.</p>${focusBlock()}${focusList().length?'<h3>Waiting on you</h3>':''}${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
+  if(t==='needs'){const L=needsList();S._needs=L;return `<p class="note">Everything waiting on you. Emails wait for your OK before they go out.</p>${qBlock()}${focusBlock()}${focusList().length?'<h3>Waiting on you</h3>':''}${L.map(needCard).join('')||'<p class="note">Nothing needs you. Go make a call.</p>'}
     <h3>Settings</h3><label class="tog" style="font-size:13px"><input type="checkbox" data-set="autoSend"${S.meta.autoSend===true?' checked':''}> Send emails without asking me (from the Loopright Gmail)</label><br><label class="tog" style="font-size:13px"><input type="checkbox" data-set="outreachAuto"${S.agents.outreach&&S.agents.outreach.auto?' checked':''}> Outreach on autopilot (good leads and batches go out without asking)</label>`}
   if(t==='runs'){const act=S.jobs.filter(j=>['dispatched','running','queued','spec','needs_input'].includes(j.status));const inpage=Object.keys(S.running).filter(k=>S.running[k]&&AG[k]).map(k=>AG[k].name);
     return `<h3>Live</h3>${inpage.map(n=>`<div class="card"><div class="h"><span>${esc(n)}</span><span class="tagx">Working</span></div><div class="s">in this page</div></div>`).join('')}${act.map(jobCard).join('')||(inpage.length?'':'<p class="note">Nothing running.</p>')}
@@ -2834,6 +2922,7 @@ async function mcAction(a,b){const i=+b.dataset.i,n=(S._needs||[])[i],id=b.datas
   if(/^o_/.test(a)){await outAction(a,id,b);return}
   if(/^h_/.test(a)){await healthAction(a,id);return}
   if(/^q_/.test(a)){await qnAction(a,id,b);return}
+  if(/^a_/.test(a)){await qAction(a,id,b);return}
   if(/^g_/.test(a)){await growthAction(a,id);return}
   if(a==='n_hopen'){S.mcTab='health';renderMission();return}
   if(a==='n_oopen'){S.mcTab='outreach';S.outFilter='review';renderMission();return}
@@ -3284,7 +3373,7 @@ async function mailAction(a,id,btn){const m=S.mail.find(x=>x.id===id);if(!m)retu
 $('#drB').addEventListener('click',async e=>{
   const ctb=e.target.closest('[data-ctab]');if(ctb){S.clTab=ctb.dataset.ctab;renderDrawer();return}
   const tb=e.target.closest('[data-tab]');if(tb){S.mcTab=tb.dataset.tab;renderMission();return}
-  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="q_"],button[data-act^="g_"],button[data-act^="c_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
+  const mb=e.target.closest('button[data-act^="n_"],button[data-act^="m_"],button[data-act^="s_"],button[data-act^="r_"],button[data-act^="p_"],button[data-act^="i_"],button[data-act^="l_"],button[data-act^="o_"],button[data-act^="h_"],button[data-act^="q_"],button[data-act^="g_"],button[data-act^="c_"],button[data-act^="a_"],button[data-act="faq_save"]');if(mb){mcAction(mb.dataset.act,mb);return}
   const sb=e.target.closest('[data-skill]');if(sb){runSkill(sb.dataset.skill);return}
   const ab=e.target.closest('[data-agent]');if(ab){openAgent(ab.dataset.agent);return}
   const kb=e.target.closest('[data-kind]');if(kb){S.brainKind=kb.dataset.kind;renderBrainParts();return}
@@ -3340,6 +3429,8 @@ $('#askf').addEventListener('submit',e=>{e.preventDefault();let v=$('#q').value.
   if(S.pendingSkill){const id=S.pendingSkill;S.pendingSkill=null;$('#q').placeholder=S.persona==='astra'?'Ask Astra…':'Ask Jarvis…';$('#q').value=v;runSkill(id);return}
   const via=S.viaVoice?'voice':'text';S.lastVia=via;S.viaVoice=false;S.heardRaw='';
   if(via==='voice'&&S.qnVoice&&Date.now()<S.qnVoice.until){qnHeard(v,via);return}
+  if(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)?[\s,]*(?:(?:go ahead and |ok,? )?ask me(?:\s+(?:my|your|the|some|a|any))?(?:\s+(?:more|another|one|new))?(?:\s+questions?)?|(?:do you have|got|any)\s+(?:any\s+)?questions(?:\s+for me)?|what questions do you have(?:\s+for me)?)\s*[.?!]*\s*$/i.test(v)){qVoiceStart(via,/\b(more|another|new)\b/i.test(v));return}
+  if(S.qVoice&&Date.now()<S.qVoice.until&&via===S.qVoice.via){qHeard(v,via);return}
   if(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)?[\s,]*(?:let'?s\s+)?(?:start|begin|continue|resume|do)\s+(?:my|the)\s+(?:goals?\s+)?questionnaire\b/i.test(v)){qnStart(via);return}
   if(/^\s*(?:(?:hey|ok|okay)\s+)?(?:jarvis|astra)?[\s,]*(?:save|file|summarize)\s+(?:my|the)\s+(?:goals?\s+)?questionnaire\b/i.test(v)){sayQuick(v,'Summarizing your answers into the brain. Give me a minute.',via,'questionnaire');qnFile().then(r=>sayQuick(v,r.error||`Done. Your plan is in the brain: ${r.memories} memories${r.rules?', '+r.rules+' rules for me':''}${r.goals?', and this month\'s goals':''}. Open Mission Control, Goals, to read the summary.`,via,'questionnaire')).catch(e=>sayQuick(v,String(e.message||e),via));return}
   if(via==='voice'){const ans=HEAR.answer(v);if(ans&&ans.say){sayQuick(v,ans.say,via,'checking');return}
@@ -3438,6 +3529,7 @@ else{
     on(d.doc('brain/profile'),s=>{S.profile=s.exists?s.data():null;renderBrainParts()});
     on(d.doc('brain/questionnaire'),s=>{if(typingInDrawer()&&S.mcTab==='plan'){S.qn=s.exists?{...s.data(),answers:{...(s.exists?s.data().answers:{}),...qnAns()}}:S.qn;return}S.qn=s.exists?s.data():null;if(S.drawer==='mission'&&S.mcTab==='plan')renderMission()});
     on(d.doc('brain/vision'),s=>{S.vision=s.exists?s.data():null});
+    on(d.collection('questions').orderBy('at','desc').limit(200),s=>{S.questions=s.docs.map(x=>({id:x.id,...x.data()}));if(!s.metadata.fromCache)S.qReady=true;qDefaults();qRefresh();if(S.qReady&&!S.qDaily){S.qDaily=1;setTimeout(()=>maybeDailyQ().catch(()=>{}),8000)}});
     on(d.collection('plans').orderBy('at','desc').limit(30),s=>{S.plans=s.docs.map(x=>({id:x.id,...x.data()}));if(S.drawer==='agent'&&S.agentId==='growth'&&!typingInDrawer())renderDrawer()});
     on(d.doc('brain/digest'),s=>{S.digest=s.exists?s.data():null;renderBrainParts()});
     on(d.collection('turns').orderBy('day','desc').limit(14),s=>{S.turnDocs=s.docs.map(x=>({id:x.id,...x.data()}));renderVitals();if(S.drawer==='transcript')renderDrawer()});
