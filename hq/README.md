@@ -29,6 +29,10 @@ Requires Node.js 22.13+ (uses the built-in `node:sqlite`; no native build step).
 | `npm run worker` | Background operating system only (run it under systemd/pm2/Docker to keep it alive 24/7) |
 | `npm run check` | End-to-end test of the orchestration engine against a scripted mock of the Claude API (no tokens spent) |
 
+## Run it 24/7 in the cloud
+
+See [docs/cloud-setup.md](docs/cloud-setup.md): `cloud/hq.sh` on a small Ubuntu server, `move-to-cloud.bat` on the PC.
+
 ## Architecture
 
 ```
